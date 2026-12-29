@@ -3,6 +3,9 @@
 #include <algorithm>
 #include <cmath>
 
+/// @file ModEngine.cpp
+/// @brief The LFOs and envelopes, sample by sample.
+
 namespace {
 constexpr double twoPi = 6.283185307179586;
 // slowest first: 8/1 and 4/1 are bars of 4/4 times eight and four

@@ -13,6 +13,7 @@
 ///        hold up whoever asks it anything.
 class MediaWatch {
 public:
+    /// @brief unknown: not looked at yet, or no folder; there: it can be read; gone: it cannot.
     enum class State { unknown, there, gone };
 
     ~MediaWatch();
@@ -28,6 +29,7 @@ public:
     ///        looks like one until it is read. May wait for the drive.
     static bool usable(const std::string& folder);
 
+    /// @brief Looks in a row (a second apart) a drive must be there before it counts as back.
     static constexpr int settled = 3;
 
 private:

@@ -5,6 +5,9 @@
 #include <algorithm>
 #include <cstdio>
 
+/// @file Schaltwerk.cpp
+/// @brief The Schaltwerk: its front panel, its patterns and songs, its tracks running, its memory.
+
 namespace {
 
 constexpr const char* eventNames[Schaltwerk::eventCount] = {"NoteEv", "PolyAft", "Contrl", "MonAft", "PitchB"};

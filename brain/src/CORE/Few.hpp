@@ -11,11 +11,16 @@
 
 /// @brief Up to @p N of @p T, with std::vector's calls; what does not fit is left out.
 template <class T, int N> struct Few {
+    /// @brief The room, and how many of it are in use from the start. What is past @c count is left as it was.
     T item[static_cast<std::size_t>(N)]{};
     int count = 0;
 
     Few() = default;
+    /// @name As std::vector has them
+    /// Nothing here checks an index or an empty list, and nothing allocates.
+    /// @{
     Few(std::initializer_list<T> list) { for (const T& t : list) push_back(t); }
+    /// @brief Add at the end. @return false when it is full and @p t is left out.
     bool push_back(const T& t)
     {
         if (count >= N) return false;
@@ -32,6 +37,7 @@ template <class T, int N> struct Few {
     T& operator[](std::size_t i) { return item[i]; }
     const T& operator[](std::size_t i) const { return item[i]; }
     T& back() { return item[count - 1]; }
+    /// @brief Make it @p n long, @c N at most; what is new is T{}.
     void resize(std::size_t n)
     {
         const int to = std::min(static_cast<int>(n), N);
@@ -46,20 +52,24 @@ template <class T, int N> struct Few {
         for (int k = 0; k < room; ++k) item[from + k] = t;
         count += room;
     }
+    /// @brief Take out [@p from, @p to).
     void erase(T* from, T* to) { count = static_cast<int>(std::copy(to, end(), from) - item); }
     void erase(T* at) { erase(at, at + 1); }
+    /// @}
 };
 
 /// @brief std::pair, copyable as bytes.
 template <class A, class B> struct Two {
-    A first{};
-    B second{};
+    A first{};   ///< as std::pair's
+    B second{};   ///< as std::pair's
+    /// @brief Both equal.
     bool operator==(const Two& o) const { return first == o.first && second == o.second; }
 };
 
 /// @brief A word of up to 15 characters.
 struct Word {
-    char text[16] = {};
+    char text[16] = {};   ///< ends with a 0
+    /// @brief Take @p s, cut at 15 characters.
     Word& operator=(const char* s)
     {
         std::size_t k = 0;
@@ -67,7 +77,10 @@ struct Word {
         text[k] = 0;
         return *this;
     }
+    /// @name As std::string has them
+    /// @{
     bool empty() const { return text[0] == 0; }
     void clear() { text[0] = 0; }
     operator std::string() const { return text; }
+    /// @}
 };

@@ -26,6 +26,7 @@ public:
 
     static std::string noteName(int note);         ///< @brief 60 -> "C4"
     static const char* controllerName(int number); ///< @brief 7 -> "Volume", "" when it has no name
+    /// @brief "90 3C 64", the first @p max bytes; " .." after them when there are more.
     static std::string hex(const unsigned char* bytes, std::size_t count, std::size_t max = 12);
 
 private:
@@ -42,11 +43,13 @@ private:
 ///        ALSA is kept out of this header.
 class MidiMonitor {
 public:
+    /// @brief One line of the list.
     struct Line {
+        /// @brief When ("14:03:07.120", local time), the port's name, and what it was.
         std::string time, source, text;
         int kind = 0;   ///< 0 a message, 1 a decoded (N)RPN, 2 SysEx / system, 3 plugged in, 4 unplugged
     };
-    static constexpr std::size_t maxLines = 400;
+    static constexpr std::size_t maxLines = 400;   ///< lines kept; the oldest goes for a new one
 
     MidiMonitor();
     ~MidiMonitor();
@@ -62,6 +65,7 @@ public:
     void portChanged(const std::string& alsaName, bool plugged, const std::string& text);
     /// @brief The lines, oldest first, and a count that grows with every line added.
     std::vector<Line> lines(std::uint64_t* added = nullptr) const;
+    /// @brief Empty the list. UI thread.
     void clear();
     bool paused = false;          ///< nothing is added while set
     bool showClock = false;       ///< MIDI clock and active sensing (24 a beat: off by default)

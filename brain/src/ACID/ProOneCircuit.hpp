@@ -12,7 +12,7 @@
 
 namespace p1::circuit {
 
-constexpr float pi = 3.14159265358979f;
+constexpr float pi = 3.14159265358979f;   ///< (single precision)
 constexpr float vt = 0.02585f;             ///< kT/q at 300 K.
 constexpr float rail = 13.5f;              ///< Where an op amp on +/-15 V stops.
 
@@ -20,7 +20,8 @@ constexpr float rail = 13.5f;              ///< Where an op amp on +/-15 V stops
 constexpr float sawVolts = 10.0f;          ///< Pin 8: 0 .. 2/3 of the supply.
 constexpr float triVolts = 5.0f;           ///< Pin 10: 0 .. 1/3 of the supply.
 constexpr float pulseVolts = 13.0f;        ///< Pin 4 into its pull-down (OSC B and the LFO: R199, R1103 to ground).
-constexpr float aPulseHigh = 4.0f, aPulseLow = -8.0f;   ///< OSC A's, pulled to -15 V through R177: as SD112 marks it.
+/// OSC A's pulse, high and low (volts), pulled to -15 V through R177: as SD112 marks it.
+constexpr float aPulseHigh = 4.0f, aPulseLow = -8.0f;
 constexpr float tuneVolts = 3.0f + 10.0f / 12.0f;       ///< The summing node at A-440: key A2 (2.833 V) with OCTAVE 1 (para. 5-2, step 32).
 constexpr float lfoTop = 30.0f;            ///< The LFO at 10, Hz.
 constexpr float lfoSquare = 0.486f;        ///< R1108/R1107 at the LFO's PW pin: 2.43 V of 5.
@@ -42,6 +43,7 @@ constexpr float vcaLinearVolts = 0.5f * (15.0f - 0.6f) / 68000.0f * 40500.0f;   
 
 // --- the envelopes (CEM 3310, para. 2-7) ---
 constexpr float envTau = 24000.0f * 0.039e-6f;   ///< Rx Cx: R1197/R1201, C156/C161.
+/// Volts: where the attack turns into the decay, and where it aims.
 constexpr float envPeak = 5.0f, envAim = 6.5f;
 constexpr float attackVolts = 5.0f * 100.0f / 1900.0f;   ///< A pot's end through 1.8M from -5 V (R1196, R1200, R1206, R1208).
 constexpr float decayVolts = 5.0f * 100.0f / 2100.0f;    ///< ... through 2.0M (R1198, R1207).
@@ -50,6 +52,7 @@ constexpr float decayVolts = 5.0f * 100.0f / 2100.0f;    ///< ... through 2.0M (
 constexpr float glideFarads = 0.01e-6f;    ///< C141.
 constexpr float glideSource = (15.0f - 0.62f) / 30000.0f;   ///< Q106's current (R1164), mirrored by Q105 with its base at ground.
 
+/// @brief @p v held within +/- @p limit.
 inline float clip(float v, float limit) { return std::clamp(v, -limit, limit); }
 
 /// @brief 2^x, to better than a millionth.
@@ -94,14 +97,18 @@ inline float diodes(float x)
     return std::copysign(0.8f + 0.4f * (t - 0.5f * t * t), x);
 }
 
+/// @brief ln(1 + e^z): 0 far below 0, z far above it; a junction starting to conduct.
 inline float softplus(float z) { return z > 20.0f ? z : std::log1p(std::exp(z)); }
 
 /// @brief A 3310's time constant at knob @p k whose far end is @p end volts.
 inline float envSeconds(float k, float end) { return envTau * std::exp(end * k / vt); }
+/// @brief The share of the way to its aim an envelope goes in a step, at @p rate steps a second; @p volts as
+///        envSeconds takes them.
 inline float envCoefficient(float knob, float volts, float rate) { return 1.0f - std::exp(-1.0f / (rate * envSeconds(knob, volts))); }
 
 /// @brief The resonance cell's gain for the share @p x of the current at 10: easing off as it rises.
 inline float cellGain(float x) { return x / (1.0f + 0.6f * x); }
+/// @brief The share (0..1) of its full current the resonance cell gets with RESONANCE at @p k.
 inline float resShare(float k) { return pot(k, 15.0f, 200000.0f) / 7.5f; }
 constexpr float perVolt = 2000.0f / 100000.0f;   ///< The filter's CV summer (U115-8, R1174 2K back).
 

@@ -51,7 +51,7 @@ public:
         decayRange,  ///< switch: stock (200 ms .. 2 s), wide (30 ms .. 3 s, the Devil Fish's)
         outLevel,    ///< switch: low, mid, high - the TD-3-MO's output level (-6, 0, +6 dB)
         filterIn,    ///< 0..1: the core's audio input into the filter, with the oscillator
-        shuffle,     ///< 0..1: every second step later, up to a triplet feel
+        shuffle,     ///< 0..0.33 of a step: every second one that much later, up to a triplet feel
         transpose,   ///< semitones, -12..+12: the whole pattern
         length,      ///< steps, 1..16: where the pattern turns round
         ampDecay,    ///< ms, 16..3000: the mods' DECAY knob, the VCA envelope (the stock 303's is fixed)
@@ -76,8 +76,8 @@ public:
     struct Step {
         int key = 0;          ///< 0..12: C .. the C above
         int octave = 0;       ///< -1 DOWN, 0, +1 UP
-        bool accent = false;
-        bool slide = false;
+        bool accent = false;   ///< louder, and the filter pushed
+        bool slide = false;   ///< held on into the next step and gliding to its note, if that one plays
         bool gate = false;    ///< false is a rest
         bool tie = false;     ///< the note before goes on through this step, not played again
     };
@@ -86,6 +86,7 @@ public:
     struct Status {
         std::uint32_t steps = 0;   ///< steps played since start: a change means a new one
         int note = -1;             ///< MIDI note of the step, -1 on a rest
+        /// The step's own, as in Step.
         bool gate = false, accent = false, slide = false, tie = false;
         double stepSeconds = 0.125;   ///< how long the step is, at the tempo
     };
@@ -136,7 +137,7 @@ public:
     /// @brief Switch the voice off altogether (not just muted): it renders nothing, its notes
     ///        are dropped, and the engine skips its mixer track - no CPU at all. Any thread.
     void setEnabled(bool on) { enabled.store(on, std::memory_order_relaxed); }
-    bool isEnabled() const { return enabled.load(std::memory_order_relaxed); }
+    bool isEnabled() const { return enabled.load(std::memory_order_relaxed); }   ///< as @ref setEnabled left it. Any thread
 
 private:
     void apply();                                     ///< take what the UI set, on the audio thread

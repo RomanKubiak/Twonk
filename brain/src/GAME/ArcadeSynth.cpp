@@ -4,6 +4,9 @@
 #include <cmath>
 #include <cstdio>
 
+/// @file ArcadeSynth.cpp
+/// @brief The game's sounds: their factory settings and their synth (ArcadeSynth.hpp).
+
 namespace arcade {
 
 namespace {

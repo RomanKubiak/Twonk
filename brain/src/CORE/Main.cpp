@@ -7,6 +7,9 @@
 #include <cstdlib>
 #include <cstring>
 
+/// @file Main.cpp
+/// @brief The command line, then the App.
+
 namespace {
 
 void printUsage(const char* program)

@@ -23,10 +23,13 @@
 /// they are looked for a few times when chosen and when lost, and connect by themselves later.
 class BtHeadphones {
 public:
+    /// @brief off: none chosen; waiting: chosen, but not playing; playing.
     enum class Phase { off, waiting, playing };
+    /// @brief How it stands, for the screen: a copy, as of the call.
     struct Status {
-        Phase phase = Phase::off;
-        std::string address, name;
+        Phase phase = Phase::off;   ///< see @ref Phase
+        /// @brief The Bluetooth address of the headphones chosen, "" for none.
+        std::string address, name;   ///< as the screen shows it
         unsigned rate = 0;       ///< the headphones' sample rate
         float delayMs = 0.0f;    ///< from the engine's block to the ear, as far as they say
         unsigned gaps = 0;       ///< times the sound broke off since they connected
@@ -41,13 +44,17 @@ public:
     BtHeadphones& operator=(const BtHeadphones&) = delete;
 
     /// @brief Play to @p address from now on, "" to none. Any thread.
+    /// @param address the Bluetooth address, "38:18:4C:00:11:22".
+    /// @param name what to call them on the screen and in the log.
     /// @param look go and connect it (false: somebody just did).
     void choose(const std::string& address, const std::string& name, bool look = true);
     /// @brief The user disconnected them: do not go after them. They stay chosen.
     void leave();
     void setLevel(float level01) { level.store(level01, std::memory_order_relaxed); }   ///< any thread
-    float levelNow() const { return level.load(std::memory_order_relaxed); }
+    float levelNow() const { return level.load(std::memory_order_relaxed); }   ///< the gain set, 0..1; any thread
+    /// @brief The state now. Any thread.
     Status status() const;
+    /// @brief Stop playing and join the thread, for good: a @ref choose after it does nothing.
     void stop();
 
     /// @brief Tests: play to this ALSA PCM instead of BlueALSA's, always there.

@@ -48,6 +48,7 @@ public:
     struct FxParam {
         const char* key;    ///< Uniform suffix.
         const char* label;  ///< Display name.
+        /// @brief The range, and the value it has before it is touched.
         float min, max, def;
     };
     /// @brief One post effect (eyes/c2/src/main.c has its GLSL under the same id).
@@ -55,7 +56,7 @@ public:
         const char* id;     ///< "pixelate"
         const char* name;   ///< "PIXELATE"
         int count;          ///< Parameters used (1 or 2).
-        FxParam params[fxParams];
+        FxParam params[fxParams];   ///< the first @ref count are used
     };
     static const Fx& fx(int index);   ///< @brief The catalog entry @p index (0 .. fxCount-1).
     /// @brief The slot of effect @p index's parameter @p param.
@@ -114,8 +115,8 @@ public:
         down = touchDown;
         return true;
     }
-    /// @brief A sound NEON SIEGE on the C2 asks for ("/c2/sfx ,ifff": the sound, pan -1..1,
-    ///        pitch, gain): the core plays it, on the GAME strip.
+    /// @brief A sound NEON SIEGE on the C2 asks for ("/c2/sfx ,ifff": the arcade::Sound, pan -1..1,
+    ///        pitch 0.25..4, gain 0..2): the core plays it, on the GAME strip.
     struct Sfx { int sound = 0; float pan = 0.0f, pitch = 1.0f, gain = 1.0f; };
     /// @brief The sounds asked for since the last call.
     std::vector<Sfx> takeSfx() { std::vector<Sfx> out; out.swap(sfx); return out; }

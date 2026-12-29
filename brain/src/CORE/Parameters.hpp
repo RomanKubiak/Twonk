@@ -70,19 +70,26 @@ enum class ParamRole {
 /// (UI widget, MIDI CC, I2C-HUI), which is the whole point - control is decoupled from the UI.
 class Parameter {
 public:
+    /// @brief Made by Parameters::add. @p value is the default and the first value; @p step what one
+    ///        @ref nudge moves; @p index what @p role says it counts; @p options the names of an option's values.
     Parameter(std::string id, std::string label, ParamKind kind, float min, float max, float step,
               float value, ParamRole role, int index, std::vector<std::string> options = {});
 
+    /// @name What it was registered as
+    /// Fixed from then on, but for the range (@ref setRange) and the options (@ref setOptions). Any thread
+    /// may read what is fixed.
+    /// @{
     const std::string& id() const { return paramId; }
     const std::string& label() const { return paramLabel; }
     ParamKind kind() const { return paramKind; }
     float min() const { return paramMin; }
     float max() const { return paramMax; }
-    float step() const { return paramStep; }
+    float step() const { return paramStep; }   ///< what one @ref nudge moves
     float defaultValue() const { return paramDefault; }  ///< @brief The value it was registered with.
-    ParamRole role() const { return paramRole; }
-    int index() const { return paramIndex; }
+    ParamRole role() const { return paramRole; }   ///< what it controls
+    int index() const { return paramIndex; }   ///< which one of those: what it counts is said at the role
     const std::vector<std::string>& options() const { return paramOptions; }
+    /// @}
     /// @brief New names for the options (as many as there are values). Control thread.
     void setOptions(std::vector<std::string> names) { paramOptions = std::move(names); }
     /// @brief The folder it is listed in, as a path ("CTRLR/EVOLVER 1/OSCILLATORS"), or "" for
@@ -98,8 +105,8 @@ public:
 
     /// @brief Current value (RT-safe atomic load).
     float value() const { return currentValue.load(std::memory_order_relaxed); }
-    int intValue() const;
-    bool boolValue() const { return value() >= 0.5f; }
+    int intValue() const;   ///< the value rounded, for integers and options
+    bool boolValue() const { return value() >= 0.5f; }   ///< on: 0.5 and up
     /// @brief Label of the current option (for ParamKind::option), or "".
     const char* optionLabel() const;
 
@@ -142,9 +149,9 @@ private:
 
 /// @brief A folder of parameters: the ones in it (by index) and the folders under it.
 struct ParamFolder {
-    std::string name;
-    std::vector<int> params;
-    std::vector<ParamFolder> folders;
+    std::string name;   ///< its last level: "OSCILLATORS"; "" for the root
+    std::vector<int> params;   ///< indexes for Parameters::at
+    std::vector<ParamFolder> folders;   ///< the folders under it
     /// @brief The folder at @p path ("CTRLR/EVOLVER 1"), or nullptr.
     const ParamFolder* find(const std::string& path) const;
     int total() const;   ///< @brief The parameters in it and in every folder under it.
@@ -190,8 +197,11 @@ public:
     /// @brief Look up a parameter by id, or nullptr.
     const Parameter* find(const std::string& id) const;
 
+    /// @brief Parameters ever registered, retired ones too: the indexes are 0 .. count() - 1.
     int count() const { return static_cast<int>(list.size()); }
+    /// @brief Parameter @p i, unchecked. The reference stays good for as long as the registry lives.
     Parameter& at(int i) { return *list[i]; }
+    /// @brief Parameter @p i, unchecked.
     const Parameter& at(int i) const { return *list[i]; }
 
 private:

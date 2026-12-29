@@ -35,6 +35,9 @@
 #include <cstring>
 #include <cstdio>
 
+/// @file MixerView.cpp
+/// @brief The MIX screen's drawing and touch: see MixerView.hpp.
+
 namespace {
 
 constexpr float trackTopDb = 6.0f;    ///< Top of a track strip's scale (matches the fader's range).

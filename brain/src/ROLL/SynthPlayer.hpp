@@ -19,16 +19,17 @@
 /// stops. UI thread only.
 class SynthPlayer {
 public:
-    static constexpr int voiceCount = OdysseyLink::voiceCount;
+    static constexpr int voiceCount = OdysseyLink::voiceCount;   ///< the odyssey board's, a roll each
     static constexpr int maxSounding = 32;   ///< Notes one voice can hold at once.
 
     /// @brief Where the notes go. @p frame 0: now.
     struct Out {
         virtual ~Out() = default;
-        virtual void on(int voice, int note, int velocity, std::uint64_t frame) = 0;
-        virtual void off(int voice, int note, std::uint64_t frame) = 0;
+        virtual void on(int voice, int note, int velocity, std::uint64_t frame) = 0;   ///< @p voice from 0, @p note as MIDI has it
+        virtual void off(int voice, int note, std::uint64_t frame) = 0;   ///< the same note let go of
         /// @brief A note with events or a sound begins; @p key names it until @ref end. Before its @ref on.
         virtual void begin(int voice, const SynthPattern::Note& note, std::uint64_t key, std::uint64_t frame) { (void)voice, (void)note, (void)key, (void)frame; }
+        /// @brief What @ref begin named so ends; after its @ref off.
         virtual void end(int voice, std::uint64_t key, std::uint64_t frame) { (void)voice, (void)key, (void)frame; }
     };
 
@@ -49,7 +50,7 @@ public:
 
     /// @brief It plays every note of a chord (over MIDI), not only the two the board would sound.
     void setPoly(int voice, bool on);
-    bool poly(int voice) const;
+    bool poly(int voice) const;   ///< as @ref setPoly left it
 
 private:
     /// @brief A note we have pressed and must release.

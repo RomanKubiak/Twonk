@@ -16,6 +16,9 @@
 #include <cstdlib>
 #include <vector>
 
+/// @file LamaPanel.cpp
+/// @brief The ACID LAMA drawn and played (LamaPanel.hpp).
+
 namespace {
 using N = widgets::Neon;
 constexpr float pi = 3.14159265f, tau = 6.28318531f;

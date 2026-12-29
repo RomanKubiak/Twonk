@@ -13,6 +13,8 @@
 ///
 /// Each frame goes in with a stamp; each encoded frame comes out with the stamp it went in
 /// with (the V4L2 timestamp carries it through). Linux only; elsewhere open() fails.
+
+/// @brief One encoder, and the buffers it shares with the driver. For one thread.
 class HwH264 {
 public:
     HwH264() = default;
@@ -28,8 +30,9 @@ public:
     /// @param[out] error why it failed, when it returns false.
     /// @return whether the encoder is open.
     bool open(int width, int height, int fps, int kbps, std::string& error, const std::string& device = "");
+    /// @brief Give it back; what is still in it is lost. Harmless when it is not open.
     void close();
-    bool isOpen() const { return fd >= 0; }
+    bool isOpen() const { return fd >= 0; }   ///< between a good @ref open and @ref close, or a failure
 
     /// @brief One frame in (YUYV, @p width * 2 bytes a row), and what has come out by now,
     ///        waiting up to @p waitMs for at least one encoded frame: (stamp, Annex B bytes).

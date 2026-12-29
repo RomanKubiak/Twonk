@@ -102,7 +102,7 @@ public:
     /// @brief The 14-bit value a parameter holds.
     int raw(std::uint8_t target, std::uint8_t index) const;
 
-    /// @brief One block: @p in[stripCount][frames] to @p out[outputCount][frames], frames <= @ref maxBlock.
+    /// @brief One block: @p in[stripCount][frames] to @p out[outputCount][frames], frames <= @c maxBlock.
     void process(const float* const* in, float* const* out, int frames);
 
     // meters: peaks since last read, 0..1+; read and cleared from the other thread

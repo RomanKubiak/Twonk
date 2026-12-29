@@ -17,32 +17,38 @@
 /// touches others can combine its pattern with theirs (AND, OR, XOR, NOT).
 namespace hive {
 
-constexpr int maxOctagons = 8;
+constexpr int maxOctagons = 8;      ///< octagons a hive can have
 constexpr int cols = 4, rows = 3;   ///< the grid they sit on
-constexpr int maxSteps = 64;
+constexpr int maxSteps = 64;        ///< the longest pattern, LENGTH reckoned in
 
 /// @brief How an octagon is clocked: with the hive (the page's STEP), at a division of its own
 ///        locked to the transport, or free at a tempo of its own.
 enum Clock { clockHive, clockSync, clockFree, clockCount };
+/// @brief "HIVE", "SYNC" or "FREE".
 const char* clockName(int clock);
 /// @brief SYNC's divisions, coarse to fine: straight, dotted and triplet, each a whole number of
 ///        the transport's 24-a-beat ticks.
-struct SyncDivision { const char* label; int ticks; };
-constexpr int syncDivisionCount = 16;
+struct SyncDivision {
+    const char* label;   ///< "1/16T"
+    int ticks;           ///< a step's length, 24 a beat
+};
+constexpr int syncDivisionCount = 16;   ///< how many there are
+/// @brief Division @p index, held to 0 .. syncDivisionCount - 1.
 const SyncDivision& syncDivision(int index);
 constexpr int defaultSyncDivision = 11;   ///< 1/16
 
 /// @brief Where an octagon is.
 struct Cell {
-    bool on = false;
-    int col = 0, row = 0;
+    bool on = false;   ///< whether the octagon is in the hive
+    int col = 0, row = 0;   ///< its square of the grid, 0 .. cols - 1 and 0 .. rows - 1
 };
+/// @brief Where each octagon is, by its number from 0.
 using Layout = std::array<Cell, maxOctagons>;
 
 /// @brief A side of an octagon: 0 E, 1 SE, 2 S, 3 SW, 4 W, 5 NW, 6 N, 7 NE (clockwise on screen).
 struct Side {
-    int octagon = 0;
-    int side = 0;
+    int octagon = 0;   ///< its number, from 0
+    int side = 0;   ///< 0..7 as above
 };
 
 /// @brief The octagon touching @p octagon across straight side @p side (0, 2, 4, 6), or -1.
@@ -72,24 +78,25 @@ std::vector<int> metricWeight(int steps, bool twosOnTop);
 
 /// @brief What an octagon generates.
 enum Algorithm { euclid, metric, indisp, bitwise, modulo, algorithmCount };
-const char* algorithmName(int algorithm);
+const char* algorithmName(int algorithm);   ///< "INDISP", for the screen
 /// @brief BITWISE: r = i OP A, a hit where r & B is not zero.
 enum BitOp { bitAnd, bitOr, bitXor, bitShiftXor, bitMul, bitOpCount };
-const char* bitOpName(int op);
+const char* bitOpName(int op);   ///< "i XOR A"
 /// @brief How an octagon takes the patterns of the octagons it touches (their OR).
 enum Logic { logicNone, logicAnd, logicOr, logicXor, logicNot, logicCount };
-const char* logicName(int logic);
+const char* logicName(int logic);   ///< "AND"; "OWN" for none
 
 /// @brief One octagon's settings.
 struct Generator {
-    int algorithm = euclid;
+    int algorithm = euclid;   ///< an @ref Algorithm
     int fill = 3;      ///< EUCLID's pulses; METRIC's / INDISP's strongest; MODULO's threshold
     int rotate = 0;    ///< the pattern later by this many steps
     int a = 1, b = 1;  ///< BITWISE's operands, MODULO's multiplier and modulus
     int op = bitAnd;   ///< BITWISE's operation
-    int logic = logicNone;
+    int logic = logicNone;   ///< a @ref Logic
 };
 
+/// @brief Which steps are hits. Only the first ones, as many as the pattern has steps, count.
 using Pattern = std::array<bool, maxSteps>;
 /// @brief @p g's own pattern over @p steps (rotated, before any logic).
 Pattern generate(const Generator& g, int steps, bool twosOnTop);

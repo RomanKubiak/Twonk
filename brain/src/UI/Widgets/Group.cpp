@@ -6,6 +6,9 @@
 
 #include <algorithm>
 
+/// @file Group.cpp
+/// @brief Boxes round a group of controls.
+
 namespace widgets {
 
 ImVec4 colourBox(ImVec2 pos, ImVec2 size, const char* name, ImU32 colour)

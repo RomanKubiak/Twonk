@@ -140,9 +140,11 @@ public:
     /// @brief Write @p value of @p param as short text, such as "48Hz" or "120ms".
     static void valueText(int param, float value, char* out, std::size_t size);
 
-    /// @brief Model @p model's cell: its program, its first parameter, and how many controls it has.
+    /// @brief The program of model @p model's cell; as the two below, @p model is brought within the range.
     static const char* cellProgram(int model);
+    /// @brief The first of the model's parameters.
     static int firstParam(int model);
+    /// @brief How many it has: they follow one another from @ref firstParam.
     static int controlCount(int model);
     /// @brief The model whose parameter @p param is, or -1 (MODEL itself).
     static int modelOf(int param);

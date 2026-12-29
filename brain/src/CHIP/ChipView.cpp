@@ -20,6 +20,9 @@
 #include <string>
 #include <vector>
 
+/// @file ChipView.cpp
+/// @brief The CHIP page: the slots, the patch, the keys (ChipView.hpp).
+
 namespace {
 
 constexpr ImU32 chipColour = IM_COL32(120, 92, 170, 255);

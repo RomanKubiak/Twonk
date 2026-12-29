@@ -18,6 +18,9 @@
 #include <cstdio>
 #include <string>
 
+/// @file WaspPanel.cpp
+/// @brief The Wasp drawn (WaspPanel.hpp).
+
 // Laid out in a 2000 x 1000 space: the top with the grille and the plate, the panel, the keys.
 namespace {
 ImU32 rgb(int r, int g, int b, int a = 255) { return IM_COL32(r, g, b, a); }

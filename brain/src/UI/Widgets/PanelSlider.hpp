@@ -4,6 +4,9 @@
 
 #include <cstdint>
 
+/// @file PanelSlider.hpp
+/// @brief A synth panel's slider with a coloured cap.
+
 namespace widgets {
 
 /// @brief The colour of a panel slider's cap.

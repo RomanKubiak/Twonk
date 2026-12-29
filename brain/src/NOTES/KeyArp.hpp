@@ -18,7 +18,7 @@
 /// The panel hands it the keys held on the screen every frame (@ref input); the App, every frame,
 /// lets each one play the notes falling due in the next stretch of the audio clock (@ref pump),
 /// so the arpeggio keeps time with the sample clock, not with the screen.
-/// - LATCH (@ref hold): a key touched goes into the notes, touched again comes out; they play on
+/// - LATCH (@c hold): a key touched goes into the notes, touched again comes out; they play on
 ///   (as a chord, or arpeggiated) until LATCH or ARP is turned off. Without it, the keys held on
 ///   the screen - every finger: the screen takes ten touches.
 /// - ARP: the held (or held over) notes one after the other, in one of @ref Mode's ways, over 1 to 4
@@ -35,22 +35,27 @@ public:
     struct Out {
         virtual ~Out() = default;
         virtual void on(const KeyArp& arp, int note, int velocity, std::uint64_t frame) = 0;   ///< frame 0: now
+        /// @brief @p note let go of at @p frame of the audio clock; 0: now.
         virtual void off(const KeyArp& arp, int note, std::uint64_t frame) = 0;
     };
+    /// @brief The order the notes are played in: rising, falling, there and back, from both ends to the middle and the
+    ///        other way, in thirds, the lowest between the others, a step up or down by chance, any, as they were touched.
     enum Mode : int { up, down, upDown, downUp, converge, diverge, thirds, pedal, walk, random, played, modeCount };
-    static constexpr int divisionCount = 24;
+    static constexpr int divisionCount = 24;  ///< SYNC's divisions: 0 is the longest
     static const char* divisionName(int d);   ///< "4/1" .. "1/64T": D dotted, T triplet, Q five and S seven in the time of four
     static double divisionTicks(int d);       ///< ticks of TransportLine::ppqn, not always whole
-    static const char* modeName(int m);
+    static const char* modeName(int m);       ///< "UP-DN", as the strip has it
+    /// @brief A scale the arpeggio can run through.
     struct Scale {
         const char* group;                    ///< "INDIAN", "" for the Western ones
-        const char* name;
+        const char* name;                     ///< "YAMAN"
         std::uint16_t up, down;               ///< bit n: n semitones over the tonic; going up, coming down
     };
     static int scaleCount();                  ///< 0 is OFF: the notes held, as they are
-    static const Scale& scaleAt(int s);
+    static const Scale& scaleAt(int s);       ///< scale @p s, held to 0 .. scaleCount() - 1
     static constexpr float slowest = 0.1f, fastest = 30.0f;   ///< FREE, steps a second, in tenths
 
+    /// @brief An arp on the App's list (@ref all) for as long as it lives. The engines' are made by @ref of.
     explicit KeyArp(int target = -1);
     ~KeyArp();
     KeyArp(const KeyArp&) = delete;
@@ -75,16 +80,17 @@ public:
 
     // the settings (the strip changes them)
     bool on = false, hold = false, sync = true;   ///< ARP, LATCH, SYNC (else FREE)
+    /// @brief Its place in the divisions (see @ref divisionName), its @ref Mode, its scale (0: OFF) and its range, 1 to 4 octaves.
     int division = 14 /* 1/16 */, mode = up, scale = 0, octaves = 1;
     float hz = 8.0f;                              ///< FREE's rate; @ref setHz keeps it on the tenths
-    void setHz(float v);
-    float gate = 0.5f;
-    int velocity = 100;
+    void setHz(float v);                          ///< 0.1 to 30, in tenths
+    float gate = 0.5f;                             ///< how much of a step its note sounds, held to 0.05 .. 0.95
+    int velocity = 100;                            ///< MIDI, of every note it plays
 
     int target = -1;               ///< a Seq1601::Target, or -1: the hub's
-    int hubDestination = -1, hubChannel = 0;   ///< when target is -1
+    int hubDestination = -1, hubChannel = 0;   ///< when target is -1: a MidiHub destination and the channel, from 0
 
-    /// @brief Whether it plays the keys (ARP or HOLD on, or notes still sounding) - the panel doesn't.
+    /// @brief Whether it plays the keys (ARP or LATCH on); the panel then doesn't.
     bool takes() const { return on || hold; }
     /// @brief The keys held on the screen now.
     void input(const std::bitset<128>& down);

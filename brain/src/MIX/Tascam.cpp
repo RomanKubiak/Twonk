@@ -15,6 +15,9 @@
 #include <cstdio>
 #include <cstring>
 
+/// @file Tascam.cpp
+/// @brief The US-16x08's ALSA controls and its meters: see Tascam.hpp.
+
 namespace {
 struct FieldInfo { const char* name; Tascam::Range range; };
 // the driver's controls (sound/usb/mixer_us16x08.c) and their ranges and defaults

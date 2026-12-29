@@ -26,6 +26,8 @@
 /// - GLITCH cuts the sound into slices on the beat and, by chance, repeats, reverses, crushes, brakes or gates one.
 class Lama {
 public:
+    /// @brief The panel's controls (a knob 0..1, a switch its position), the pad's, then the step sequencer's.
+    /// Those before @c volume are what a preset sets.
     enum Control : int {
         vowel, head, breath, throat, glide, vibDepth, vibRate, octave,
         chantDepth, chantRate, chantSync, chantShape,
@@ -43,36 +45,46 @@ public:
         sqDest, sqAmount = sqKnobs + StepSeq::amount, sqPage = sqKnobs + StepSeq::page,
         controlCount = sqKnobs + StepSeq::count
     };
+    /// @brief The control of @p step's knob (0..15) on @p page (0..2).
     static int sqKnob(int page, int step) { return sqKnobs + StepSeq::knob(page, step); }
-    static int sqGate(int step) { return sqGates + step; }
-    static int sqFlow(int step) { return sqFlows + step; }
-    /// @brief The destinations a page can take, and what position @p d is: -1 OFF, -2 PITCH, else a control.
-    static int sqDestCount();
+    static int sqGate(int step) { return sqGates + step; }   ///< the control of its SKIP / OFF / ON switch
+    static int sqFlow(int step) { return sqFlows + step; }   ///< the control of its STOP / CONT / JUMP switch
+    static int sqDestCount();   ///< positions of a page's destination switch
+    /// @brief What position @p d of that switch goes to: -1 OFF, -2 PITCH, else a control.
     static int sqDestControl(int d);
+    /// @brief A control: its key in the parameters' ids, its name, its positions (0: a knob, 0..1) and its default.
     struct Spec { const char* key; const char* name; int positions; float def; };
-    static const Spec& spec(int c);
-    static const char* positionName(int c, int position);
+    static const Spec& spec(int c);   ///< of control @p c, clamped into the list
+    static const char* positionName(int c, int position);   ///< the name of @p position of switch @p c
     static std::string valueText(int c, float v);   ///< @brief A knob's value as its panel writes it: "320 ms".
 
     /// @brief A sound: its name and the controls that differ from their defaults.
     struct Preset {
         const char* name;
+        /// A @ref Control and its value; those left out go to their defaults.
         std::vector<std::pair<int, float>> values;
     };
-    static const std::vector<Preset>& presets();
+    static const std::vector<Preset>& presets();   ///< the first is the defaults
     static bool ofSound(int c) { return c < volume; }   ///< @brief Whether a preset sets control @p c.
 
     Lama();
+    /// @brief Take the output's rate (Hz; 0 is taken as 48000) and start from silence. Allocates: not while @ref render runs.
     void prepare(unsigned int sampleRate);
+    /// @brief Control @p c to @p v: a knob 0..1, a switch its position. Any thread; an unknown @p c is ignored.
     void set(int c, float v) { if (c >= 0 && c < controlCount) controls[static_cast<std::size_t>(c)].store(v, std::memory_order_relaxed); }
+    /// @brief As set, without what the sequencer adds; @p c is not checked.
     float get(int c) const { return controls[static_cast<std::size_t>(c)].load(std::memory_order_relaxed); }
-    std::atomic<bool> on{false};
+    std::atomic<bool> on{false};   ///< the power: off, it plays its release out
     std::atomic<float> midiBend{0.0f};   ///< -1..1: the vowel, as the original's, or two semitones either way
 
+    /// @brief A MIDI note down (velocity 0: up), for the next block; how hard makes no difference.
+    /// One thread only: the queue has one producer. A full queue (64) drops the event.
     void noteOn(int note, int velocity) { keys.push(velocity > 0, note); }
-    void noteOff(int note) { keys.push(false, note); }
-    void allNotesOff() { panic.store(true, std::memory_order_release); }
+    void noteOff(int note) { keys.push(false, note); }   ///< from the thread of @ref noteOn
+    void allNotesOff() { panic.store(true, std::memory_order_release); }   ///< any thread: at the next block every key is let go
 
+    /// @brief Render a block, stereo. Audio thread.
+    /// @return false when it rests (nothing held, the echo died away); the block is then left as it was.
     bool render(float* left, float* right, unsigned int frames);
     /// @brief The transport, for what is on the tempo. Audio thread, before render.
     void setTransport(double beat, double beatsPerFrame, bool running)
@@ -80,22 +92,24 @@ public:
         seq.setTransport(beat, beatsPerFrame, running);
         tBeat = beat, tPerFrame = beatsPerFrame, tRunning = running;
     }
-    void sqMonitor(bool on) { seq.setMonitor(on); }
-    void sqReset() { seq.reset(); }
-    void sqAdvance() { seq.advance(); }
-    void sqJump(int step) { seq.jump(step); }
-    int sqStepShown() const { return seq.stepShown(); }
-    bool sqHaltedShown() const { return seq.haltedShown(); }
-    bool gateShown() const { return gateLed.load(std::memory_order_relaxed); }
+    void sqMonitor(bool on) { seq.setMonitor(on); }   ///< being recorded (StepSeq::setMonitor). Audio thread
+    void sqReset() { seq.reset(); }   ///< back to the first step. Any thread, as the next two: taken at the next block
+    void sqAdvance() { seq.advance(); }   ///< one step on
+    void sqJump(int step) { seq.jump(step); }   ///< to @p step (0..15), running again if a STOP halted it
+    int sqStepShown() const { return seq.stepShown(); }   ///< -1, or the step it is on
+    bool sqHaltedShown() const { return seq.haltedShown(); }   ///< a STOP switch halted it
+    bool gateShown() const { return gateLed.load(std::memory_order_relaxed); }   ///< a key, or the sequencer, holds the gate
     // what its picture moves by
     float vowelShown() const { return vowelLed.load(std::memory_order_relaxed); }   ///< 0..1
     float pitchShown() const { return pitchLed.load(std::memory_order_relaxed); }   ///< a MIDI note, fractional
     float levelShown() const { return levelLed.load(std::memory_order_relaxed); }   ///< 0..1
     int glitchShown() const { return glitchLed.load(std::memory_order_relaxed); }   ///< @ref Trick
 
+    /// @brief What GLITCH is doing to the slice: nothing, a piece of it over and over, backwards, fewer bits at a
+    ///        lower rate, slowing to a stop, gated in eighths of it.
     enum Trick : int { none, repeat, reverse, crush, brake, chop, tricks };
 
-    static constexpr int formants = 5;
+    static constexpr int formants = 5;   ///< formants of a vowel
     /// @brief The vowel's formants in Hz at @p v (0 OOH .. 1 EE).
     static std::array<float, formants> formantsAt(float v);
     static float cutoffHz(float k) { return 60.0f * std::pow(300.0f, k); }        ///< 60 Hz .. 18 kHz
@@ -103,8 +117,9 @@ public:
     static float timeSeconds(float k) { return k <= 0.0f ? 0.0f : 0.004f * std::pow(1000.0f, k); }   ///< 4 ms .. 4 s: ATTACK, DECAY, RELEASE
     static float glideSeconds(float k) { return k <= 0.005f ? 0.0f : k + 0.01f; } ///< an octave's, up to a second
     static float echoSeconds(float k) { return 0.03f * std::pow(33.0f, k); }      ///< 30 ms .. 1 s, the left's
-    static double beatsOf(float k);                                               ///< on the tempo: 1/32 .. 1/1
-    static const char* divisionName(float k);
+    /// @brief On the tempo: 4 beats (1/1) at 0 .. 1/8 beat (1/32) at 1.
+    static double beatsOf(float k);                                            
+    static const char* divisionName(float k);   ///< the same as text: "1/8", "1/4D" (dotted), "1/8T" (a triplet)
     static float chantHz(float k) { return 0.05f * std::pow(200.0f, k); }         ///< 0.05 .. 10 Hz
 
 private:

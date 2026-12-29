@@ -44,19 +44,23 @@ struct ParamSpec {
     const char* key;      ///< short id: "op1.ar"
     const char* label;    ///< as on the screen: "AR"
     const char* group;    ///< the box it sits in: "OP 1", "FILTER" ...
+    /// The range and the default, both ends included.
     int min, max, def;
     const char* const* names = nullptr;   ///< a name for each value, for a switch; else a number
 };
 
 /// @brief The patch knobs of @p type (empty for none). At most @ref maxParams.
 const std::vector<ParamSpec>& params(Type type);
-constexpr int maxParams = 192;
+constexpr int maxParams = 192;   ///< a slot of the rack keeps this many values
 
 /// @brief A preset patch: a name, and the knobs it sets (by key); the rest stay at their defaults.
 struct Preset {
+    /// As the preset list shows it.
     const char* name;
+    /// A ParamSpec::key and its value.
     std::vector<std::pair<const char*, int>> values;
 };
+/// @brief The presets of @p type (empty for none).
 const std::vector<Preset>& presets(Type type);
 /// @brief Every knob of @p type as preset @p index sets it (the defaults, then the preset's).
 std::vector<int> presetValues(Type type, int index);
@@ -72,8 +76,9 @@ public:
     virtual void setRate(double rate) = 0;
     /// @brief Knob @p index of the patch to @p value; the chip's channels follow at once.
     virtual void setParam(int index, int value) = 0;
-    /// @brief Start @p note (MIDI, may be fractional for a bend) on channel @p voice.
+    /// @brief Start MIDI note @p note on channel @p voice (0 .. voices() - 1), @p velocity 1..127.
     virtual void noteOn(int voice, int note, int velocity) = 0;
+    /// @brief Let go of the note on @p voice: it releases (a speech chip finishes its word).
     virtual void noteOff(int voice) = 0;
     /// @brief Render @p frames into @p left and @p right (overwritten).
     virtual void render(float* left, float* right, unsigned int frames) = 0;
@@ -84,8 +89,8 @@ public:
     // --- a whole machine with a front panel of its own (the ESQ-1) ------------------------
     /// @brief What its display shows: two rows of 40, and which characters are underlined.
     struct PanelText {
-        char text[2][41] = {};
-        bool underline[2][40] = {};
+        char text[2][41] = {};   ///< each row ends with a 0
+        bool underline[2][40] = {};   ///< by row and character
     };
     /// @brief Its display, for the screen. Any thread. @return false when it has none.
     virtual bool panelText(PanelText&) const { return false; }
@@ -107,8 +112,8 @@ public:
 /// @brief Where machines look for their ROMs (a folder per machine: roms/esq1/...) and keep
 ///        their battery-backed memory. Set once at start-up.
 void setFolders(const std::string& roms, const std::string& data);
-const std::string& romFolder();
-const std::string& dataFolder();
+const std::string& romFolder();   ///< as set; "roms" before
+const std::string& dataFolder();   ///< as set; "." before
 
 // --- the CZ's patch layout, for its editor -----------------------------------------------------
 int czLineBase(int line);            ///< @brief First knob of line @p line (0, 1): wave 1, wave 2, DCW KF, DCA KF.
@@ -122,7 +127,7 @@ const char* const* czWaveformNames();   ///< @brief The CZ's eight waveforms' na
 constexpr int sidVoiceSize = 51;
 int sidVoiceBase(int voice);         ///< @brief First knob of voice @p voice (0..2).
 int sidGlobalBase();                 ///< @brief First of the shared ones: filter V1 V2 V3 EXT, LP BP HP, CUTOFF, RES, its LFO, V3 OFF, VOLUME, VOICES.
-const char* const* sidLfoNames();
+const char* const* sidLfoNames();   ///< @brief The LFOs' five shapes, by their knob's value.
 
 /// @brief A new chip of @p type, with its patch at the defaults, or null for none.
 std::unique_ptr<Chip> make(Type type);

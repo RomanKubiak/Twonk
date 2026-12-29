@@ -3,6 +3,9 @@
 #include <algorithm>
 #include <cmath>
 
+/// @file ToneBender.cpp
+/// @brief The Tone Bender fuzz, sample by sample.
+
 namespace {
 constexpr float twoPi = 6.28318530718f;
 

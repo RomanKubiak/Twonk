@@ -19,6 +19,9 @@
 #include <cstdio>
 #include <string>
 
+/// @file ProOnePanel.cpp
+/// @brief The Pro-One drawn (ProOnePanel.hpp).
+
 // Laid out in a 2010 x 452 space: the photograph's panel (Pro-one.jpg, its pixels
 // moved 10 right and 62 up), the wheels to its left and the MODS section to its right.
 namespace {

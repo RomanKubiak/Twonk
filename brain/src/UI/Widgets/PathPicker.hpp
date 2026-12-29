@@ -13,10 +13,11 @@ namespace widgets {
 
 /// @brief One thing to pick: what is stored, and where it is ({"MIXER", "TRK 3 BD", "CHANNEL", "PAN"}).
 struct PathEntry {
-    std::string key;
-    std::vector<std::string> path;
+    std::string key;   ///< what is stored, and given back
+    std::vector<std::string> path;   ///< from the outermost level in, its own name last
 };
 
+/// @brief What there is to pick, in the order the columns list it.
 using PathEntries = std::vector<PathEntry>;
 /// @brief What an entry gives now, 0..1, drawn as a line along its button; none when empty.
 using PathMeter = std::function<float(const std::string& key)>;

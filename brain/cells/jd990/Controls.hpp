@@ -14,7 +14,7 @@
 
 namespace jd {
 
-constexpr int patchSize = 0x1E6;     ///< The record: @ref commonSize, then four of @ref toneSize.
+constexpr int patchSize = 0x1E6;     ///< The record: @c commonSize, then four of @c toneSize.
 constexpr int commonSize = 0x76, toneSize = 0x5C, tones = 4;
 constexpr int patches = 192;         ///< INTERNAL, PRESET A and PRESET B, 64 each.
 

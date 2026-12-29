@@ -12,6 +12,9 @@ class Engine;
 class Parameter;
 class Parameters;
 
+/// @file PartialsPanel.hpp
+/// @brief PARTIALS' panel on the DRONE page.
+
 /// @brief PARTIALS on the DRONE page: the spectrum as it sounds (a bar a partial, coloured by
 ///        the pitch class it falls on), the same partials as the C2 will draw them (a polygon
 ///        each on a spiral - its sides from its number, its size from its level, its turn from
@@ -19,7 +22,9 @@ class Parameters;
 ///        MOTION, ENVELOPE) and two octaves of keys to play it - HOLD keeps a chord sounding.
 class PartialsPanel {
 public:
+    /// @brief Over the engine that plays it and the parameters its knobs are (neither owned).
     PartialsPanel(Engine& engine, Parameters& params) : engine(engine), params(params) {}
+    /// @brief Draw it over the whole of @p size at @p pos (screen pixels) and take its touches. Every frame it shows.
     void draw(ImVec2 pos, ImVec2 size);
     void setThermal(class QwiicDevices* q) { qwiic = q; }   ///< @brief The camera the levels can come from (not owned).
 

@@ -5,6 +5,9 @@
 #include <cstddef>
 #include <cstring>
 
+/// @file Groove.cpp
+/// @brief The presets of GROOVE and what they make of a step: see Groove.hpp.
+
 namespace groove {
 
 namespace {

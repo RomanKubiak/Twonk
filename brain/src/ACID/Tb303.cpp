@@ -13,6 +13,9 @@
 #include <cmath>
 #include <cstdio>
 
+/// @file Tb303.cpp
+/// @brief Open303 with the mods, and the sequencer that plays it (Tb303.hpp).
+
 /// @brief Open303 with the mods: its own per-sample loop, the original's with the extras worked
 ///        in, so the submodule stays as it is. Everything it needs is protected, not private.
 struct Modded303 : rosic::Open303 {

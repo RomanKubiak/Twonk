@@ -95,6 +95,9 @@ public:
     static constexpr int lateMachineTracks = drm::outCount - drm::lateOut;   ///< The later drum machines' outputs, after the 99€ page's.
     static constexpr int lamaTracks = synths::each;   ///< The ACID page's Acid Lamas: the very last tracks.
     static constexpr int trackCount = Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + droneTracks + proOneTracks + mc202Tracks + partialsTracks + waspTracks + pifTracks + slicerTracks + mxrTracks + groupTracks + gameTracks + polyTracks + moreSynthTracks + machineTracks + rackTracks + lateMachineTracks + lamaTracks;  ///< The pool, the 303s, the racks, the chips, the inputs, the drones, the Pro-Ones, the MC-202, PARTIALS, the Wasp, the PIF, the Laika, the mixer's channels, the groups, the GAME, the POLY page's synth, the further synths.
+    /// @name Where the synths with one track of their own are
+    /// The mixer track of each, and whether a track is it.
+    /// @{
     static constexpr int waspTrack() { return Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + droneTracks + proOneTracks + mc202Tracks + partialsTracks; }
     static constexpr int pifTrack() { return waspTrack() + waspTracks; }
     static constexpr int laikaTrack() { return pifTrack() + 1; }
@@ -104,10 +107,12 @@ public:
     static constexpr bool isPartialsTrack(int track) { return track == partialsTrack(); }
     static constexpr int mc202Track() { return Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + droneTracks + proOneTracks; }
     static constexpr bool isMc202Track(int track) { return track == mc202Track(); }
+    /// @}
     /// @brief The mixer track of Pro-One @p index (of the first two).
     static constexpr int proOneTrack(int index) { return Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + droneTracks + index; }
     /// @brief The mixer track of drone @p index.
     static constexpr int droneTrack(int index) { return Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + index; }
+    /// @brief Whether mixer track @p track is a drone's.
     static constexpr bool isDroneTrack(int track) { return track >= droneTrack(0) && track < droneTrack(0) + droneTracks; }
     /// @brief The mixer track of CHIP slot @p slot.
     static constexpr int chipTrack(int slot) { return Sequencer::poolSize + tb303Tracks + loopTracks + slot; }
@@ -115,16 +120,19 @@ public:
     static constexpr bool isChipTrack(int track) { return track >= chipTrack(0) && track < chipTrack(0) + chipTracks; }
     /// @brief The mixer track of the twonk mixer's channel @p channel (0-based).
     static constexpr int mxrTrack(int channel) { return slicerTrack() + slicerTracks + channel; }
+    /// @brief Whether mixer track @p track is one of the twonk mixer's channels.
     static constexpr bool isMxrTrack(int track) { return track >= mxrTrack(0) && track < mxrTrack(0) + mxrTracks; }
     /// @brief The mixer track of group @p group (0-based).
     static constexpr int groupTrack(int group) { return mxrTrack(0) + mxrTracks + group; }
+    /// @brief Whether mixer track @p track is a group's.
     static constexpr bool isGroupTrack(int track) { return track >= groupTrack(0) && track < groupTrack(0) + groupTracks; }
     /// @brief The mixer track of the strip's GAME.
     static constexpr int gameTrack() { return groupTrack(0) + groupTracks; }
+    /// @brief Whether mixer track @p track is the GAME's.
     static constexpr bool isGameTrack(int track) { return track == gameTrack(); }
     /// @brief The mixer track of the POLY page's first synth.
     static constexpr int polyTrack() { return gameTrack() + gameTracks; }
-    /// @brief The mixer track of a synth that comes and goes (Synths.hpp), and whose track @p track is (kind -1: none's).
+    /// @brief The mixer track of a synth that comes and goes (Synths.hpp): instance @p index of synths::Kind @p kind.
     static constexpr int synthTrack(int kind, int index)
     {
         if (kind == synths::lama) return trackCount - lamaTracks + index;
@@ -134,6 +142,7 @@ public:
     }
     /// @brief The mixer track of output @p out of drum machine @p machine.
     static constexpr int machineTrack(int machine, int out) { return firstMachineTrack() + drm::firstOut[machine] + out + (drm::firstOut[machine] >= drm::lateOut ? rackTracks : 0); }
+    /// @brief The first mixer track of the drum machines' outputs.
     static constexpr int firstMachineTrack() { return trackCount - lamaTracks - lateMachineTracks - rackTracks - machineTracks; }
     /// @brief The drum machine whose output track @p track is, -1: none's.
     static constexpr int machineOf(int track)
@@ -142,9 +151,11 @@ public:
         if (out < 0 || track >= trackCount - lamaTracks || rackOutOf(track) >= 0) return -1;
         return drm::machineOfOut(out < drm::lateOut ? out : out - rackTracks);
     }
-    /// @brief The mixer track of output @p out (from 0) of the 99€ page's rack, and which output's @p track is, -1: none's.
+    /// @brief The mixer track of output @p out (from 0) of the 99€ page's rack.
     static constexpr int rackTrack(int out) { return trackCount - lamaTracks - lateMachineTracks - rackTracks + out; }
+    /// @brief Which of the rack's outputs mixer track @p track is, -1: none.
     static constexpr int rackOutOf(int track) { return track >= rackTrack(0) && track < rackTrack(rackTracks) ? track - rackTrack(0) : -1; }
+    /// @brief The synth of Synths.hpp whose mixer track @p track is; its kind is -1 when it is none's.
     static constexpr synths::Id synthOf(int track)
     {
         for (int k = 0; k < synths::kinds; ++k)
@@ -231,7 +242,7 @@ public:
     static const char* outName(int code);
     static constexpr int mxrCode = 1 + maxOutputs + maxOutputs / 2;       ///< the first of the mixer's channels
     static constexpr int mxrPairCode = mxrCode + mxrOutputs;              ///< ... and of its pairs
-    static constexpr int outCodes = mxrPairCode + mxrOutputs / 2;
+    static constexpr int outCodes = mxrPairCode + mxrOutputs / 2;   ///< how many output codes there are
     /// @brief Keep strip @p target's signal each block for the looper - after its inserts and
     ///        its EQ / compressor, before its fader (a bus: trackCount + bus, before its level);
     ///        -1 keeps none. Any thread.
@@ -244,10 +255,10 @@ public:
     /// @brief This block's kept signal (silence when the strip made none). Audio thread, after
     ///        the tracks and @ref endBlock.
     const float* captureLeft() const;
-    const float* captureRight() const;
+    const float* captureRight() const;   ///< @brief ... its right side.
     /// @brief ... and as it was before its inserts (its effects).
     const float* captureDryLeft() const;
-    const float* captureDryRight() const;
+    const float* captureDryRight() const;   ///< @brief ... its right side.
     /// @brief A track's input trim, before its inserts; negative turns its phase over.
     void setTrim(int track, float gain);
     LevelMeter::Reading level(int track) const;                ///< @brief A track's post-fader level.
@@ -293,10 +304,10 @@ public:
     void beginBlock(unsigned int frames);
     /// @brief This block's input, left and right, after @ref beginBlock. Audio thread.
     const float* inputLeft() const;
-    const float* inputRight() const;
+    const float* inputRight() const;   ///< @brief ... its right side.
     /// @brief ... as it was before the input's effects. Audio thread.
     const float* inputDryLeft() const;
-    const float* inputDryRight() const;
+    const float* inputDryRight() const;   ///< @brief ... its right side.
     /// @brief This block's input channel @p channel (0-based; silence past the device's). Audio thread.
     const float* inputChannel(int channel) const;
     /// @brief How many channels the input device gives (0 until it has given any). Any thread.
@@ -322,7 +333,10 @@ public:
     bool processInput(const float* input, float* output, unsigned int frames, unsigned int channels);
 
     /// @brief Hand the (processed) input to the playback side, for the step modulation. Capture thread.
+    /// @param input the processed input, interleaved.
     /// @param dry the input before its effects (null: the same), its first two kept for the looper.
+    /// @param frames the block's length; frames the playback side has no room for are dropped.
+    /// @param channels how many channels @p input and @p dry have; the first @ref maxInputChannels are carried.
     void pushInput(const float* input, const float* dry, unsigned int frames, unsigned int channels);
     /// @brief Start (@p on) or end the input modulation of a track at @p frame of this block. Audio
     ///        thread, before the track's @ref addTrack. An end only applies to the start with the

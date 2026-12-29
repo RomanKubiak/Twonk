@@ -43,8 +43,8 @@ public:
     ///        Every frame.
     void poll(unsigned int rate);
     void setPipelined(bool on);   ///< @brief Run a block behind instead of waited for (see CellHost).
-    const std::string& program() const { return name; }
-    const std::string& slot() const { return label; }
+    const std::string& program() const { return name; }   ///< @brief The cell's program ("wasp").
+    const std::string& slot() const { return label; }   ///< @brief How CONFIG calls it ("ACID wasp").
     const CellHost* cell() const { return host.get(); }   ///< @brief The running cell's host, or null.
     /// @brief The memory shared with the cell besides the panel block (null: no cell, or none
     ///        asked for). The control thread; a new host has new memory.
@@ -52,11 +52,17 @@ public:
     void restart() { if (host) host->restart(); }         ///< @brief Kill the cell; it starts again.
 
     // --- any thread -----------------------------------------------------------------------------
+    /// @brief Set control @p c (the synth's own, or a cell::ctl one); the cell has it with its next block. @p c is not checked.
     void control(int c, float v) { values[static_cast<std::size_t>(c)].store(v, std::memory_order_relaxed); }
+    /// @brief Control @p c as last set, not as modulated or locked. @p c is not checked.
     float control(int c) const { return values[static_cast<std::size_t>(c)].load(std::memory_order_relaxed); }
+    /// @brief State @p s (cell::st...) as the cell left it after the last block taken. @p s is not checked.
     float state(int s) const { return states[static_cast<std::size_t>(s)].load(std::memory_order_relaxed); }
+    /// @brief Play a note at the start of the next block; velocity 0 ends it. Dropped when 256 messages wait already.
     void noteOn(int note, int velocity) { send(velocity > 0 ? 0x90 : 0x80, note, velocity); }
+    /// @brief End a note at the start of the next block.
     void noteOff(int note) { send(0x80, note, 0); }
+    /// @brief End every note (controller 123).
     void allNotesOff() { send(0xB0, 123, 0); }
 
     // --- the audio thread ---------------------------------------------------------------------
@@ -76,12 +82,12 @@ public:
     /// @brief The block is @p frames from @p now: hand it to the cell. Never waits.
     void begin(unsigned int frames, const cell::Transport& now);
     /// @brief Its sound, waited for until @p deadlineNs (CellHost::nowNs).
-    /// @return false when there is nothing to hear (off and silent, or no cell).
+    /// @return false when there is nothing to hear (off and silent, or no cell). A block that comes too late is silence, and true.
     bool end(float* left, float* right, unsigned int frames, std::int64_t deadlineNs);
 
 protected:
-    std::array<std::atomic<float>, cell::maxControls> values{};
-    std::array<std::atomic<float>, cell::maxStates> states{};
+    std::array<std::atomic<float>, cell::maxControls> values{};   ///< The controls by index, as last set.
+    std::array<std::atomic<float>, cell::maxStates> states{};   ///< The states by index, as last taken from the cell.
     std::atomic<unsigned> recorded{0};   ///< bumped for each note the cell recorded into its memory
 
 private:
@@ -121,47 +127,54 @@ private:
 /// @brief The stand-in for a synth @p S: its name for every call the core makes.
 template <class S> class SynthCell : public InstrumentCell {
 public:
-    using Synth = S;
+    using Synth = S;   ///< The synth it stands for: its controls, their ranges and defaults.
     /// @brief A control that reads and writes as the synth's atomic does.
     template <class T> struct Value {
-        InstrumentCell& owner;
-        int index;
+        InstrumentCell& owner;   ///< Whose control it is; not owned.
+        int index;   ///< Which control.
+        /// @brief Set it. Any thread; the memory order asked for is ignored (relaxed).
         void store(T v, std::memory_order = std::memory_order_relaxed) { owner.control(index, static_cast<float>(v)); }
+        /// @brief Read it back as last set. The same.
         T load(std::memory_order = std::memory_order_relaxed) const { return static_cast<T>(owner.control(index)); }
     };
+    /// @brief Every control starts at the synth's default. See InstrumentCell for the names.
     SynthCell(std::string program, std::string slot) : InstrumentCell(std::move(program), std::move(slot), S::controlCount)
     {
         for (int c = 0; c < S::controlCount; ++c) control(c, S::spec(c).def);
     }
+    /// @brief Set control @p c of the synth's own; any other index is ignored. Any thread.
     void set(int c, float v) { if (c >= 0 && c < S::controlCount) control(c, v); }
+    /// @brief Control @p c as last set; @p c is not checked. Any thread.
     float get(int c) const { return control(c); }
-    Value<bool> on{*this, cell::ctlOn};
-    Value<float> midiBend{*this, cell::ctlBend};
+    Value<bool> on{*this, cell::ctlOn};   ///< Whether it plays; its cell runs while it is on.
+    Value<float> midiBend{*this, cell::ctlBend};   ///< The pitch wheel, -1 to 1.
 
     void sqMonitor(bool on) { control(cell::ctlMonitor, on ? 1.0f : 0.0f); }   ///< @brief Being recorded: the keys are heard.
 
     // the step sequencer's buttons (the screen's thread: the one writer of the counts)
-    void sqReset() { count(cell::ctlResets); }
-    void sqAdvance() { count(cell::ctlAdvances); }
-    void sqJump(int step) { control(cell::ctlJumpTo, static_cast<float>(step)); count(cell::ctlJumps); }
+    void sqReset() { count(cell::ctlResets); }   ///< @brief Back to the first step.
+    void sqAdvance() { count(cell::ctlAdvances); }   ///< @brief One step on.
+    void sqJump(int step) { control(cell::ctlJumpTo, static_cast<float>(step)); count(cell::ctlJumps); }   ///< @brief To step @p step.
 
     // what it shows
-    int sqStepShown() const { return static_cast<int>(state(cell::stSeqStep)); }
-    bool sqHaltedShown() const { return state(cell::stSeqHalted) >= 0.5f; }
-    bool gateShown() const { return state(cell::stGate) >= 0.5f; }
-    float lfoShown() const { return state(cell::stLfo); }
-    int noteShown() const { return static_cast<int>(state(cell::stNote)); }
-    int stepShown() const { return static_cast<int>(state(cell::stStep)); }
+    int sqStepShown() const { return static_cast<int>(state(cell::stSeqStep)); }   ///< @brief The sequencer's step, -1 for none.
+    bool sqHaltedShown() const { return state(cell::stSeqHalted) >= 0.5f; }   ///< @brief Whether the sequencer is halted.
+    bool gateShown() const { return state(cell::stGate) >= 0.5f; }   ///< @brief Whether the gate is open.
+    float lfoShown() const { return state(cell::stLfo); }   ///< @brief The LFO's light.
+    int noteShown() const { return static_cast<int>(state(cell::stNote)); }   ///< @brief The note its screen shows, -1 for none.
+    int stepShown() const { return static_cast<int>(state(cell::stStep)); }   ///< @brief The step its screen shows, -1 for none.
 
 protected:
+    /// @brief One more press of the button counted in control @p c: the cell acts on the difference, so none is lost.
     void count(int c) { control(c, control(c) + 1.0f); }
 };
 
 /// @brief The Pro-One's: its memory too, kept here as the cell records it.
 class ProOneCell final : public SynthCell<ProOne> {
 public:
+    /// @param slot how CONFIG calls it. The memory starts as the factory's.
     explicit ProOneCell(std::string slot = "ACID pro-one");
-    Value<float> bend{*this, cell::ctlBend};
+    Value<float> bend{*this, cell::ctlBend};   ///< The pitch wheel, -1 to 1, by ProOne's name for it.
     /// @brief The memory as it is now (see ProOne::memory).
     void memory(std::array<int, ProOne::memorySize>& notes, int& seq1, int& seq2) const;
     /// @brief Replace it (a session loaded). The control thread.

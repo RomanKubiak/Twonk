@@ -2,6 +2,9 @@
 
 #include <algorithm>
 
+/// @file SynthPatches.cpp
+/// @brief The odyssey patches (SynthPatches.hpp).
+
 SynthPatches::SynthPatches()
 {
     reset();

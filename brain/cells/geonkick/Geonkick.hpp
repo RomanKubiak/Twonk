@@ -14,13 +14,13 @@ struct geonkick;
 /// Geonkick is not a voice that is rendered as it sounds. Changing a parameter re-synthesises the
 /// whole hit into a buffer on a worker thread of its own, and playing a note plays that buffer back.
 /// That suits a cell well - the audio thread only reads a finished buffer - but it decides the shape
-/// of this class: a setter is a re-synthesis, so @ref set only passes a value on when it has really
+/// of this class: a setter is a re-synthesis, so @c set() only passes a value on when it has really
 /// moved. The core writes every control into the panel block every block, and the cell runtime hands
 /// all of them over every block, so without that guard every block would re-render the hit.
 ///
 /// The envelopes are not controls. Geonkick's sound is mostly the shape of its envelopes, which are
 /// lists of points, and the cell ABI carries values rather than curves (@ref cell::ParamInfo). So
-/// they come with a preset: @ref gPreset names one of the factory presets built in (Shapes.inc,
+/// they come with a preset: @c gPreset names one of the factory presets built in (Shapes.inc,
 /// made by tools/geonkick_presets.py), whose envelopes, FM amounts, noise seeds and samples are
 /// loaded when it changes; the knobs then scale what it drew, as upstream's do.
 ///
@@ -49,7 +49,7 @@ public:
     /// @brief The controls come as the core keeps them (DrumSynth, gk.*): a switch or a choice as
     ///        its index, a frequency in Hz, a length in seconds, a pitch in semitones, the rest in 0..1.
     ///
-    /// @brief The global controls, from @ref globalBase.
+    /// @brief The global controls, from @c globalBase.
     enum Global : int {
         gLength = 0,      ///< how long the hit is, seconds
         gAmplitude,
@@ -69,10 +69,10 @@ public:
         gPreset,          ///< the preset whose shape is loaded (Shapes.inc, 1-based), 0 geonkick's defaults
     };
 
-    /// @brief A layer's controls, from @ref layerBase + layer * @ref layerStride.
+    /// @brief A layer's controls, from @ref layerBase + layer * @c layerStride.
     enum LayerControl : int { lOn = 0, lAmplitude };
 
-    /// @brief An oscillator's controls, from @ref oscBase + osc * @ref oscStride.
+    /// @brief An oscillator's controls, from @ref oscBase + osc * @c oscStride.
     enum OscControl : int {
         oOn = 0,
         oFunction,        ///< sine, square, triangle, saw, white, pink, brownian, sample

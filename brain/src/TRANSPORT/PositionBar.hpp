@@ -6,6 +6,9 @@
 
 #include "imgui.h"
 
+/// @file PositionBar.hpp
+/// @brief The row under the transport bar that shows where the pattern is.
+
 /// @brief Thin row under the transport bar: where the pattern has got to.
 ///
 /// One section per page, with the page being edited framed as a window over them and the

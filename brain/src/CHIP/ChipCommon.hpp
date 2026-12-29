@@ -21,7 +21,9 @@ inline double noteHz(double note) { return 440.0 * std::pow(2.0, (note - 69.0) /
 struct Resampler {
     double step = 1.0;   ///< chip samples per output sample
     double phase = 1.0;  ///< where between prev and next the output is, 0..1
+    /// The two chip samples the output is between.
     float prevL = 0, prevR = 0, nextL = 0, nextR = 0;
+    /// @brief Both rates in Hz; it may change while playing.
     void configure(double chipRate, double outRate) { step = chipRate / outRate; }
     /// @brief Fill @p frames, calling @p pull(left, right) for each chip sample it needs.
     template <typename Pull>
@@ -46,9 +48,12 @@ struct Resampler {
 ///        the level 0..1 the register is set to. Times are knob positions 0..31 (a curve from
 ///        1 ms to about 8 s), sustain 0..15.
 struct SoftEnvelope {
+    /// Where it is.
     enum Stage { off, attack, decay, sustain, release } stage = off;
-    double level = 0.0;
+    double level = 0.0;   ///< 0..1, after the last @ref run
+    /// @brief The time knob position 0..31 stands for: 0 at once, 1 .. 31 about 1.3 ms .. 8 s.
     static double seconds(int position) { return position <= 0 ? 0.0 : 0.001 * std::pow(8000.0, position / 31.0); }
+    /// @brief A key down starts the attack from the level it is at; up, the release.
     void gate(bool on) { stage = on ? attack : (stage == off ? off : release); }
     /// @brief Move on by @p dt seconds; @return the level.
     double run(double dt, int a, int d, int s, int r)
@@ -82,7 +87,8 @@ struct SoftEnvelope {
 
 /// @brief A sine vibrato in semitones: rate 0..15 (0.5 .. 12 Hz), depth 0..15 (up to a semitone).
 struct Vibrato {
-    double phase = 0.0;
+    double phase = 0.0;   ///< 0..1, where in its cycle
+    /// @brief Move on by @p dt seconds; @return the semitones to add.
     double run(double dt, int rate, int depth)
     {
         if (depth <= 0) return 0.0;
@@ -106,7 +112,9 @@ inline bool isCarrier4(int algorithm, int op)
     return (masks[algorithm & 7] >> op) & 1;
 }
 
-// the drivers, one maker per family
+/// @name The drivers, one maker per family, and each family's knobs and presets
+/// Chip.cpp picks among them by @ref Type; a maker gets only types of its family.
+/// @{
 std::unique_ptr<Chip> makeYamaha(Type type);
 std::unique_ptr<Chip> makeSid(Type type);
 std::unique_ptr<Chip> makePsg(Type type);
@@ -125,6 +133,7 @@ const std::vector<ParamSpec>& psgParams(Type type);
 const std::vector<Preset>& yamahaPresets(Type type);
 const std::vector<Preset>& sidPresets();
 const std::vector<Preset>& psgPresets(Type type);
+/// @}
 
 /// @brief The defaults of @p specs, as values.
 inline std::vector<int> defaults(const std::vector<ParamSpec>& specs)

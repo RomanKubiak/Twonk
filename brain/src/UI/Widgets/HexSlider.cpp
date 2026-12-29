@@ -7,6 +7,9 @@
 
 #include <algorithm>
 
+/// @file HexSlider.cpp
+/// @brief The hexagonal slider drawn and played.
+
 namespace widgets {
 
 bool hexSlider(const char* id, ImVec2 size, float* value01, const char* valueText, const char* name, Side side)

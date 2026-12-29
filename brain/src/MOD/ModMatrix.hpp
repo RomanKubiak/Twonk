@@ -37,14 +37,19 @@ public:
 
     /// @brief The hardware controls' readings, 0..1, as the probe last saw them.
     struct ControlInputs {
-        bool neoSlider = false;  float neo = 0.0f;
+        /// @brief The NeoSlider answers.
+        bool neoSlider = false;  float neo = 0.0f;   ///< where it is, 0..1
+        /// @brief The ADS1115 with the joystick is there, and its inputs.
         bool joystick = false;   std::array<float, 4> ads{};   ///< ADS1115 A0..A3
+        /// @brief The AD/DA hat is there, and its inputs.
         bool hat = false;        std::array<float, 8> hatIn{}; ///< ADS1256 AD0..AD7
     };
 
     /// @brief What the routes want the hardware outputs to be, 0..1; each set only if a route drives it.
     struct ControlOutputs {
+        /// @brief The LEDs' levels, and which of them a route drives.
         std::array<float, 3> led{};    std::array<bool, 3> ledSet{};   ///< NeoSlider LEDs R, G, B
+        /// @brief The DAC's outputs, and which of them a route drives.
         std::array<float, 2> dac{};    std::array<bool, 2> dacSet{};   ///< DAC8532 A, B
     };
 
@@ -54,11 +59,13 @@ public:
         std::string label;  ///< what is shown
     };
 
+    /// @brief The routes, in the order of the screen's rows. UI thread.
     std::vector<Route>& routes() { return list; }
+    /// @brief The routes, to read. UI thread.
     const std::vector<Route>& routes() const { return list; }
     bool add();                    ///< @brief Append an empty route. @return false when full.
     void remove(int index);        ///< @brief Delete route @p index.
-    void clear() { list.clear(); }
+    void clear() { list.clear(); }   ///< No routes at all.
 
     /// @brief Whether any route reads or drives a hardware control (so the probe must run).
     bool usesControls() const;
@@ -87,6 +94,7 @@ public:
     static bool isTargetParam(const Parameter& param);
     /// @brief The hardware controls a route can read, and the outputs it can drive, whether connected or not.
     static const std::vector<Endpoint>& controlSources();
+    /// @brief The outputs, as above.
     static const std::vector<Endpoint>& controlDestinations();
 
     /// @brief Destinations that are not parameters - the Odyssey board's, which live in its

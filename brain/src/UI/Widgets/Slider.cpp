@@ -6,6 +6,9 @@
 
 #include <algorithm>
 
+/// @file Slider.cpp
+/// @brief The plain slider.
+
 namespace widgets {
 
 bool slider(const char* id, ImVec2 size, float* value01)

@@ -26,6 +26,9 @@
 #include <sstream>
 #include <vector>
 
+/// @file Session.cpp
+/// @brief A session as text, written and read back.
+
 namespace {
 
 /// @brief Set a parameter only when it differs: a machine or filter write reloads the track's SFZ.

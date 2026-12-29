@@ -5,6 +5,9 @@
 
 #include <algorithm>
 
+/// @file HexIconButton.cpp
+/// @brief The hexagonal icon button.
+
 namespace widgets {
 
 bool hexIconButton(const char* id, Icon icon, ImVec2 size, bool active)

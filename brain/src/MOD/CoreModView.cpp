@@ -16,6 +16,9 @@
 #include <cmath>
 #include <cstdio>
 
+/// @file CoreModView.cpp
+/// @brief The MOD page drawn.
+
 namespace {
 
 std::string lfoKey(int i) { return "mod.lfo." + std::to_string(i + 1); }

@@ -122,6 +122,7 @@ inline float uiScaleFor(int width, int height)
 }
 // MIDI CCs the sample engine listens on for live filter/envelope control (must match the _oncc
 // numbers baked into the generated SFZ by samples/tools/build_packs.py and writeTrackSfz()).
+/// @brief The controllers' numbers, by the shorter names used here.
 constexpr int kCcRelease = samplecc::release, kCcReso = samplecc::reso, kCcAttack = samplecc::attack, kCcCutoff = samplecc::cutoff, kCcDecay = samplecc::decay, kCcSustain = samplecc::sustain;
 /// Per-step hit level (amplitude) on sample tracks. writeTrackSfz() maps it with amplitude_oncc76
 /// (defaulting to full) - the MIDI velocity is not used for level since it picks the variation.
@@ -129,6 +130,7 @@ constexpr int kCcLevel = samplecc::level;
 
 /// The kit every track starts on: its machine, and each track's sound (matching Sequencer's demo pattern).
 constexpr const char* defaultMachine = "tr808";
+/// @brief By track, over again past the last: the pack sounds looked for in @ref defaultMachine.
 constexpr const char* defaultSounds[] = {"kick", "snare", "clap", "closedhat", "openhat", "lotom", "hitom", "cowbell"};
 
 constexpr auto engineRetryInterval = std::chrono::seconds(2);  ///< Between attempts to open the audio device.

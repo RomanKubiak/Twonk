@@ -74,6 +74,7 @@ public:
     ///        > 0) and off (0); returning true means it was dealt with and the board gets nothing.
     ///        The roll and the 1601 play through here, so this routes both to MIDI hardware.
     using NoteRoute = std::function<bool(int voice, int note, int velocity)>;
+    /// @brief Set it, or take it away with an empty one. Control thread, where it is called too.
     void setNoteRoute(NoteRoute route);
     void allNotesOff();                              ///< @brief Release everything, every voice.
 

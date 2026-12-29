@@ -22,6 +22,7 @@ public:
     const char* name() const override { return groupName; }
     const char* alias() const override { return groupAlias; }
     TabColours tabColours() const override { return colours; }
+    /// @brief The page's that is shown.
     LiveTarget liveTarget() const override { return pages[current]->liveTarget(); }
     void draw(ImVec2 pos, ImVec2 size) override;
     bool selectInside(const char* name) override;
@@ -42,6 +43,7 @@ private:
 /// @brief The TASCAM page: the US-16x08's own mixer (its hardware monitor mix), whole-page.
 class TascamView : public View {
 public:
+    /// @brief Over the mixer view, which draws it (not owned).
     explicit TascamView(class MixerView& mixer) : mixer(mixer) {}
     const char* name() const override { return "TASCAM"; }
     void draw(ImVec2 pos, ImVec2 size) override;

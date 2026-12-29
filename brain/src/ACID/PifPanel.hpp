@@ -11,6 +11,9 @@ class Engine;
 class Parameter;
 class Parameters;
 
+/// @file PifPanel.hpp
+/// @brief The PIF's and the Laika's faces.
+
 /// @brief The PIF's and the Laika's faces, after the PIF's photographs (Pif-large.jpg,
 ///        Pif_CCCP_keyboard.jpg), and the step sequencer under either.
 ///
@@ -20,14 +23,15 @@ class Parameters;
 /// sections of sliders between her and the keys.
 class PifPanel {
 public:
-    /// @param index which of the PIFs, and of the Laikas, from 0.
+    /// @brief Over the engine that plays it and the parameters its knobs are (neither owned). @p index: which
+    ///        of the PIFs, and of the Laikas, from 0.
     PifPanel(Engine& engine, Parameters& params, int index) : engine(engine), params(params), index(index) {}
     /// @brief The face of the PIF, or of the Laika (@p laika), with its keys or (@p seq) its sequencer.
     void draw(ImVec2 pos, ImVec2 size, bool laika, bool seq);
     /// @brief The font to write Cyrillic with: the current one, else one that can; nullptr: none.
     static ImFont* cyrillic();
 
-    static constexpr float seqWidth = 2000.0f, seqHeight = 520.0f;
+    static constexpr float seqWidth = 2000.0f, seqHeight = 520.0f;   ///< the sequencer's layout space
 
 private:
     /// @brief One of the two as the panel needs it: its parameters' prefix and its controls' names.

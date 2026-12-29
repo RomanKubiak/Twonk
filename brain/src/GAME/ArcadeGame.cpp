@@ -4,6 +4,9 @@
 #include <cmath>
 #include <cstdio>
 
+/// @file ArcadeGame.cpp
+/// @brief NEON SIEGE's rules (ArcadeGame.hpp).
+
 namespace arcade {
 
 namespace {

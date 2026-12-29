@@ -168,7 +168,7 @@ private:
     std::map<std::string, int> number;
 };
 
-/// @brief The thread that looks. The sound takes a new list with @ref take and hands the old one back with @ref giveBack.
+/// @brief The thread that looks. The sound takes a new list with @ref take and hands the old one back with @c giveBack.
 class Librarian {
 public:
     Librarian() : shelf(Shelf::place())

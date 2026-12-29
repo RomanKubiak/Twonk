@@ -60,7 +60,7 @@ public:
     ///        every insert's, whose sound is a mixer track's. @p synth picks which (@ref polyNames, 0 none).
     ///        Once each, at the start.
     void addPoly(int index, const std::string& prefix, Parameter* synth) { slots.push_back({polySlot(index), prefix, synth}); }
-    static constexpr int polyCount = synths::each;
+    static constexpr int polyCount = synths::each;   ///< The POLY page's synths.
     /// @brief The cell of drum machine @p machine (DrumMachines.hpp), in a slot of its own after the POLY page's; there while
     ///        @p here is on. It is index polyCount + @p machine of @ref polyBegin, @ref polyEnd and @ref polyMod. Once each, at the start.
     void addMachine(int machine, const std::string& prefix, Parameter* here) { slots.push_back({polySlot(polyCount + machine), prefix, here}); }
@@ -71,7 +71,7 @@ public:
         slots.push_back({polySlot(rack99), prefix, here});
         rackInputs = feeds;
     }
-    static constexpr int rack99 = polyCount + drm::machines;
+    static constexpr int rack99 = polyCount + drm::machines;   ///< The modular rack's index: past the POLY page's synths and the drum machines.
     static constexpr int rackType = 3000;   ///< @brief Its type, past every other's.
     /// @brief Output channel @p channel of the rack, after its @ref polyEnd; null: none. Audio thread.
     const float* rackOut(int channel) const { return machineOut(drm::machines, channel); }
@@ -98,7 +98,9 @@ public:
     void polyMidi(int index, const unsigned char* bytes, std::size_t count, bool addressed = false);
     /// @name The POLY page's synths, on the audio thread, each block
     /// @{
+
     /// @brief Value @p param modulated by @p depth times the mean of @p source over the coming block. Before @ref polyBegin.
+    ///        @p param below cell::modParams; @p source has @p frames values and stays the caller's.
     void polyMod(int index, int param, float depth, const float* source, unsigned int frames);
     /// @brief Hand it the block: it renders on another core meanwhile. Never waits.
     ///        @p blockStart: the stream frame it begins on, for a machine's hits.
@@ -123,7 +125,7 @@ public:
     struct Panel {
         CellUi* ui = nullptr;          ///< Null until the cell has been ready once.
         CellUi::Host* host = nullptr;  ///< The slot as the panel reaches it.
-        bool live = false;
+        bool live = false;   ///< Whether the cell is running and has said it is ready.
         std::string event;             ///< The supervisor's last word, while it is not live.
         /// The slot's SC TRACK (OFF, then every mixer track by name) for a cell that takes a
         /// sidechain (Descriptor::channelsIn 4); null for one that does not.
@@ -133,12 +135,12 @@ public:
     };
     /// @brief An insert as the ROUTING page patches it: what it has besides the slot's own signal.
     struct Port {
-        int slot;
+        int slot;   ///< The insert slot (the mixer's index).
         std::string prefix;        ///< "track.2.fx1"
         int type;                  ///< fx::
         std::string key;           ///< its values' ("tb")
         Parameter* sidechain;      ///< as in @ref Panel
-        Parameter* line;
+        Parameter* line;   ///< Its MIDI line, as in @ref Panel.
     };
     /// @brief The inserts whose cell takes a sidechain or MIDI, in slot order. Control thread.
     std::vector<Port> ports() const;
@@ -162,9 +164,9 @@ public:
     struct Status {
         std::string slot;          ///< "track.2.fx1"
         std::string program;       ///< "stardust_lpd"
-        bool live = false;
-        int pid = 0;
-        unsigned int restarts = 0;
+        bool live = false;   ///< Whether it is running and has said it is ready.
+        int pid = 0;   ///< Its process, 0 for none.
+        unsigned int restarts = 0;   ///< Times it has been started again.
         std::uint64_t late = 0;    ///< Blocks that went out dry (pipelined: late; synchronous: past the deadline).
         bool synchronous = false;  ///< Waited for (no delay), or a block behind.
         std::string event;         ///< The supervisor's last word.
@@ -188,10 +190,12 @@ public:
     /// @brief Where the user's presets of a program are kept, for the panels that ask (Lua's mine.*): InsertPresets.
     struct PresetShelf {
         virtual ~PresetShelf() = default;
-        virtual unsigned int version() const = 0;
+        virtual unsigned int version() const = 0;   ///< Another number whenever the presets have changed.
         virtual std::vector<CellUi::Host::Preset> kept(const std::string& program) const = 0;   ///< A to Z.
+        /// Keeps @p values (by the cell's ids) as preset @p name, over one of that name. @return false when it cannot, for an
+        /// empty name say.
         virtual bool keep(const std::string& program, const std::string& name, std::vector<std::pair<std::string, float>> values) = 0;
-        virtual void drop(const std::string& program, const std::string& name) = 0;
+        virtual void drop(const std::string& program, const std::string& name) = 0;   ///< Deletes preset @p name.
     };
     void setPresetShelf(PresetShelf* s) { shelf = s; }   ///< Not owned. Control thread.
 
@@ -208,6 +212,7 @@ public:
     /// @brief Run @p program's cells a block behind (@p on) or waited for, without delay (the
     ///        default). Running ones change at their next block. Control thread.
     void setPipelined(const std::string& program, bool on);
+    /// @brief Whether @p program's cells run a block behind: always (@ref alwaysPipelined), or as set.
     bool pipelined(const std::string& program) const { return alwaysPipelined(program) || pipelinedPrograms.count(program) != 0; }
     /// @brief A program too slow to be waited for within @ref syncShare: always a block behind (the
     ///        JD-990: half of the brain's block on average, 85 % at its worst; the M1: 27 and 44 %; the Virus C: 55 and 90 %; the VALVE: up to 30 and 50 %; the drum machines, whose hits are sent as much ahead).
@@ -288,7 +293,7 @@ private:
 public:
     /// @brief Cells that are someone else's, for the list (the note sequencers'): it adds theirs.
     std::function<void(std::vector<Status>&)> others;
-    std::function<void()> restartOthers;
+    std::function<void()> restartOthers;   ///< Kills the cells of @ref others, for @ref restartAll; each starts again.
     /// @brief What a value of the core's can be now, with names, for the panels that ask (Lua's core.choices).
     std::function<std::vector<std::pair<int, std::string>>(const std::string& id)> coreChoices;
 private:

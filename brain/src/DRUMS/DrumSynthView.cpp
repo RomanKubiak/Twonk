@@ -15,6 +15,9 @@
 #include <cstddef>
 #include <cstdio>
 
+/// @file DrumSynthView.cpp
+/// @brief A drum synth track's properties, model by model: see DrumSynthView.hpp.
+
 using namespace trackparams;
 
 namespace {

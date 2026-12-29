@@ -2,6 +2,9 @@
 
 #include "imgui.h"
 
+/// @file Theme.hpp
+/// @brief The interface's colours, opacities and pixel scale.
+
 /// @brief One background and a single ink colour for everything: dark on white, or the
 /// same two swapped for the dark theme.
 ///
@@ -51,6 +54,7 @@ public:
     /// @brief Makes @ref accent return a track's colour for as long as it is in scope.
     class AccentScope {
     public:
+        /// @brief From now on @p color; scopes may be nested, each gives back what it found.
         explicit AccentScope(ImU32 color);
         ~AccentScope();
         AccentScope(const AccentScope&) = delete;
@@ -65,6 +69,7 @@ public:
     ///        it is.
     class PaletteScope {
     public:
+        /// @brief From now on these two; the ones before come back at its end.
         PaletteScope(ImVec4 ink, ImVec4 background);
         ~PaletteScope();
         PaletteScope(const PaletteScope&) = delete;

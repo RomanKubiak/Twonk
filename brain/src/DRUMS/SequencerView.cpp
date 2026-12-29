@@ -16,6 +16,9 @@
 #include <cstdio>
 #include <utility>
 
+/// @file SequencerView.cpp
+/// @brief The step grid, its gestures and the step menu: see SequencerView.hpp.
+
 using namespace trackparams;
 
 namespace {

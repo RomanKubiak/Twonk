@@ -19,6 +19,9 @@
 #include <cstdio>
 #include <string>
 
+/// @file Tb303View.cpp
+/// @brief The 303s' panels drawn, their patterns written (Tb303View.hpp).
+
 namespace {
 
 constexpr const char* keyNames[13] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B", "C"};

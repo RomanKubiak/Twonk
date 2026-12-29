@@ -25,8 +25,8 @@
 /// @file Faust.hpp
 /// @brief The rack's modules written in Faust: the subtractive synth's VCO, VCF, ADSR, LFO, VCA and MIXER, FILTERS and BBD.
 ///
-/// Each is a file, faust/<name>.dsp, and the C++ Faust makes of it (faust/generate.sh), which is built in here. A file
-/// of the same name in the folder of the user's own (@ref Workshop::folder) takes its place while the rack plays: it is
+/// Each is a file, faust/NAME.dsp, and the C++ Faust makes of it (faust/generate.sh), which is built in here. A file
+/// of the same name in the folder of the user's own (@c Workshop::folder) takes its place while the rack plays: it is
 /// compiled aside by the programs `faust` and `g++`, and put in when it is done; if it does not compile, what was
 /// there plays on.
 
@@ -398,7 +398,7 @@ public:
         return ec ? "cells/faust" : (self.parent_path() / "faust").string();
     }
     int state(int which) const { return states[static_cast<std::size_t>(which)].load(std::memory_order_acquire); }
-    /// @brief What to show of it. The words are written before the state, and not again while it is @ref failed.
+    /// @brief What to show of it. The words are written before the state, and not again while it is @c failed.
     void text(int which, bool wanted, char* to, std::size_t size) const
     {
         const int s = state(which);

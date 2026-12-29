@@ -6,7 +6,7 @@
 
 namespace p6 {
 
-/// The values, in their order. Those before @ref lateFirst are knobs, which the core can modulate.
+/// The values, in their order. Those before @c lateFirst are knobs, which the core can modulate.
 enum Value {
     vCutoff, vReso, vEnvAmount, vPolyEnv, vPolyB, vLfoRate, vLfoAmount,
     vFreqA, vPwA, vFreqB, vFineB, vPwB, vMix, vNoise,

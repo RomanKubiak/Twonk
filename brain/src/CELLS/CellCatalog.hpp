@@ -13,6 +13,8 @@
 /// executable in the cells directory is run as `<cell> --describe`, which prints the descriptor as
 /// JSON and exits (cell::printDescriptor), two seconds at most each. A cell that names no category
 /// gets the one its capabilities point to (cell::deducedCategory: "audio effect", "midi generator"...).
+
+/// @brief The list of cells, filled by @ref scan. Control thread.
 class CellCatalog {
 public:
     /// @brief One cell, as it described itself.
@@ -21,11 +23,15 @@ public:
         std::string name;       ///< its own ("stardust_lpd")
         std::string category;   ///< its own, or the deduced one
         bool deduced = false;   ///< it named none
-        unsigned audioIn = 0, audioOut = 0, pairsIn = 0, pairsOut = 0;
-        std::uint32_t midiIn = 0, midiOut = 0;   ///< cell::MidiKind bits
-        unsigned rawIn = 0, rawOut = 0;          ///< raw MIDI devices it wants
+        /// Audio channels it takes, those it makes, and how many of each are stereo pairs.
+        unsigned audioIn = 0, audioOut = 0, pairsIn = 0, pairsOut = 0;   ///< Stereo pairs of the channels it makes.
+        /// What it takes from the MIDI rings ...
+        std::uint32_t midiIn = 0, midiOut = 0;   ///< ... and what it gives to them: cell::MidiKind bits.
+        /// Raw MIDI devices it wants streamed in ...
+        unsigned rawIn = 0, rawOut = 0;          ///< ... and out.
         bool devices = false;                    ///< it wants the device list
-        unsigned params = 0, meters = 0;
+        /// How many parameters ...
+        unsigned params = 0, meters = 0;   ///< ... and how many meters it describes.
         std::string error;      ///< why it is not usable ("" when it is)
     };
 

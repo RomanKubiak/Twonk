@@ -14,7 +14,7 @@
 struct PadCaps {
     std::string name;                              ///< "Wireless Controller Motion Sensors"
     std::string address;                           ///< the Bluetooth address (EVIOCGUNIQ), may be ""
-    int vendor = 0;
+    int vendor = 0;   ///< the maker's id (0x054c is Sony, whose buttons are named by their shapes)
     bool motion = false;                           ///< INPUT_PROP_ACCELEROMETER: accelerometer and gyroscope
     std::vector<int> keys;                         ///< EV_KEY codes
     std::vector<int> wheels;                       ///< EV_REL codes
@@ -30,13 +30,15 @@ struct PadCaps {
 /// is) once it has been pressed.
 class PadNode {
 public:
+    /// @brief One axis or button.
     struct Control {
         std::string key;      ///< "x", "btn.304": the same for every controller of a make
         std::string label;    ///< "LEFT STICK X"
-        float value = 0.0f;
-        bool button = false;
+        float value = 0.0f;   ///< 0..1; what springs back rests at 0.5, a button is 0 or 1
+        bool button = false;   ///< a button: only ever 0 or 1
     };
 
+    /// @brief Lists the controls there are by @p caps, the axes where the kernel last had them.
     explicit PadNode(const PadCaps& caps);
 
     /// @brief Whether a node is a controller's: not a headset's buttons and not a keyboard.
@@ -47,7 +49,9 @@ public:
 
     /// @brief An event as read from the node. @return whether a control was added to the list.
     bool event(int type, int code, int value);
+    /// @brief The controls. The list only grows, so an index stays the same control.
     const std::vector<Control>& controls() const { return list; }
+    /// @brief What it was made with.
     const PadCaps& about() const { return caps; }
 
 private:

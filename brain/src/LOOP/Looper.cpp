@@ -3,6 +3,9 @@
 #include <algorithm>
 #include <cmath>
 
+/// @file Looper.cpp
+/// @brief The tapes, the racks and the cassette: see Looper.hpp.
+
 const char* Looper::sourceName(int s)
 {
     static constexpr const char* names[] = {"INPUT", "INPUT L", "INPUT R", "OUTPUT"};

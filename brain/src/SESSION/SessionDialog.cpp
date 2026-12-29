@@ -9,6 +9,9 @@
 #include <ctime>
 #include <utility>
 
+/// @file SessionDialog.cpp
+/// @brief The sessions' dialog drawn, with its keyboard.
+
 namespace {
 
 constexpr std::size_t maxNameLength = 24;

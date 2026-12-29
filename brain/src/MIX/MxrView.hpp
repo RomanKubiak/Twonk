@@ -19,14 +19,14 @@ class MxrControl;
 /// is plugged into it is mixed with no delay, whatever the core does.
 class MxrView : public View {
 public:
-    explicit MxrView(MxrControl& control) : mxr(control) {}
+    explicit MxrView(MxrControl& control) : mxr(control) {}   ///< @param control not owned.
 
     const char* name() const override { return "MXR"; }
     TabColours tabColours() const override { return {{IM_COL32(96, 150, 92, 255), IM_COL32(150, 190, 140, 255)}, 2}; }
     void draw(ImVec2 pos, ImVec2 size) override;
 
-    int currentPage() const { return page; }
-    void setPage(int p) { page = p < 0 || p >= pageCount ? 0 : p; }
+    int currentPage() const { return page; }   ///< @brief 0 the inputs, 1 the core's channels, 2 the outputs, 3 the effects.
+    void setPage(int p) { page = p < 0 || p >= pageCount ? 0 : p; }   ///< @brief Show that page; any other number shows the first.
 
 private:
     enum Page { inputs, core, outputs, effects, pageCount };

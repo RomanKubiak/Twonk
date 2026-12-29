@@ -14,6 +14,9 @@
 #include <string>
 #include <utility>
 
+/// @file PolySeqView.cpp
+/// @brief The keyboard and the step sequencer under a POLY synth drawn.
+
 namespace {
 using N = widgets::Neon;
 constexpr float W = 2000.0f;

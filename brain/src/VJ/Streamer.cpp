@@ -20,6 +20,9 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+/// @file Streamer.cpp
+/// @brief ffmpeg and its pipes, or the relay's connection, and the threads that feed them.
+
 extern char** environ;
 
 namespace {

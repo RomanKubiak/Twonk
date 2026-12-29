@@ -5,6 +5,9 @@
 #include <algorithm>
 #include <cmath>
 
+/// @file NoteLinks.cpp
+/// @brief Parameters taken by notes and given back.
+
 void NoteLinks::hold(std::uint64_t key, const std::string& param, float value, std::uint64_t frame) { due.push_back({frame, key, param, value, true}); }
 
 void NoteLinks::letGo(std::uint64_t key, std::uint64_t frame)

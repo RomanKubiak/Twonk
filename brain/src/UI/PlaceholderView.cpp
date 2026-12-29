@@ -5,6 +5,9 @@
 
 #include <utility>
 
+/// @file PlaceholderView.cpp
+/// @brief The empty page drawn.
+
 PlaceholderView::PlaceholderView(std::string name, std::string description, ImU32 colour)
     : viewName(std::move(name))
     , viewDescription(std::move(description))

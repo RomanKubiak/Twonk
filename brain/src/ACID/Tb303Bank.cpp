@@ -8,6 +8,9 @@
 #include <sstream>
 #include <vector>
 
+/// @file Tb303Bank.cpp
+/// @brief The 303s' patterns kept, saved and made at random (Tb303Bank.hpp).
+
 namespace {
 
 constexpr const char* fields[6] = {"key", "oct", "accent", "slide", "gate", "tie"};

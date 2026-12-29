@@ -25,21 +25,30 @@
 ///
 /// One thread does the socket; the UI thread calls the rest. Reconnects every 3 s while on, unless
 /// the server refused the login: then the same answer would come back, so it stops and says why.
+
+/// @brief The connection to the loop server, on a thread of its own: see above.
 class NetClient {
 public:
+    /// @brief How far it is. failed: the last try did not work, or the connection broke; it is tried
+    ///        again unless Status::gaveUp.
     enum class State { off, connecting, loggingIn, online, failed };
+    /// @brief Where to log in, and as whom.
     struct Settings {
-        std::string host;
-        int port = 7700;
-        std::string user, password;
+        std::string host;   ///< a name or an address
+        int port = 7700;   ///< TCP
+        /// @brief The name in the session.
+        std::string user, password;   ///< never sent, only a proof of it
     };
+    /// @brief All there is to show; a copy.
     struct Status {
-        State state = State::off;
-        bool leader = false;
-        std::string leaderName;
-        std::vector<std::string> users;
+        State state = State::off;   ///< how far it is
+        bool leader = false;   ///< this core leads the sync
+        std::string leaderName;   ///< who does, "" for nobody
+        std::vector<std::string> users;   ///< everyone logged in, this one too
         std::string message;            ///< why it failed, or what happened last
-        double rttMs = -1.0, offsetMs = 0.0;
+        /// @brief The quickest round trip of the last eight, ms; -1 before the first.
+        double rttMs = -1.0, offsetMs = 0.0;   ///< the server's clock less ours, ms
+        /// @brief Bytes of it gone out, and of how many; 0 and 0 when there is none.
         std::size_t uploadSent = 0, uploadTotal = 0;   ///< the upload going now (bytes)
         std::string lastStored;         ///< the loop the server kept last (its id's first characters)
         /// @brief Why the last login failed, whole: lines of "WHAT: detail" (the reason, what it was
@@ -51,11 +60,11 @@ public:
     };
     /// @brief A transport line from the leader, in our steady clock.
     struct Line {
-        bool playing = false;
-        double bpm = 120.0;
+        bool playing = false;   ///< the leader plays; else it stands at @ref tick
+        double bpm = 120.0;   ///< its tempo
         double tick = 0.0;              ///< ... is heard at
-        std::chrono::steady_clock::time_point at;
-        std::uint64_t serial = 0;
+        std::chrono::steady_clock::time_point at;   ///< the moment @ref tick is heard, corrected by the clock offset
+        std::uint64_t serial = 0;   ///< goes up by one with every line that comes; 0: none yet
     };
 
     NetClient();
@@ -63,9 +72,13 @@ public:
     NetClient(const NetClient&) = delete;
     NetClient& operator=(const NetClient&) = delete;
 
+    /// @brief Log in with @p s, giving up any connection there is, and keep trying. Returns at once.
     void connect(const Settings& s);
+    /// @brief Leave, and stop trying. Returns at once.
     void disconnect();
+    /// @brief How it is now. Any thread.
     Status status() const;
+    /// @brief Whether it is logged in. Any thread.
     bool online() const { return status().state == State::online; }
 
     /// @brief The leader's line (sent by the leader, any time it changes, and once a second).

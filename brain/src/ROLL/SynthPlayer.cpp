@@ -3,6 +3,9 @@
 #include <algorithm>
 #include <cmath>
 
+/// @file SynthPlayer.cpp
+/// @brief The rolls played on the audio clock.
+
 namespace {
 std::size_t clampVoice(int voice) { return static_cast<std::size_t>(std::clamp(voice, 0, SynthPlayer::voiceCount - 1)); }
 }  // namespace

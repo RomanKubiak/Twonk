@@ -4,6 +4,9 @@
 #include <cstdlib>
 #include <cstring>
 
+/// @file Png.cpp
+/// @brief Inflating and unpacking PNG pictures (Png.hpp).
+
 namespace {
 
 /// @brief Deflate (RFC 1951), into as many bytes as are expected.

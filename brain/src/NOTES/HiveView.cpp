@@ -15,6 +15,9 @@
 #include <cmath>
 #include <cstdio>
 
+/// @file HiveView.cpp
+/// @brief The HIVE page drawn, its parameters and its targets.
+
 namespace {
 
 constexpr int trackTargets = noteroutes::hiveTracks;   ///< SAMPLER 1-16, DRUM 1-16

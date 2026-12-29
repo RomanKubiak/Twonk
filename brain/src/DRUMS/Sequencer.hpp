@@ -6,6 +6,9 @@
 #include <cstdint>
 #include <vector>
 
+/// @file DRUMS/Sequencer.hpp
+/// @brief The DRUMS sequencer: every track there can be, and which are in use.
+
 /// @brief The set of tracks and the global song position.
 ///
 /// Advances every @ref Track from the transport tick and exposes the paged position for the UI.
@@ -27,7 +30,7 @@ public:
     static constexpr int pageCount = Track::maxSteps / stepsPerPage;  ///< Pages to cover a track.
     /// @brief What a track plays.
     enum class Kind { sampler, drumSynth, midi, machine };
-    static constexpr int kindCount = 4;
+    static constexpr int kindCount = 4;   ///< How many of @ref Kind there are.
     static constexpr int groupSize = 8;                            ///< Tracks of one kind in a block.
     static constexpr int capacity = 16;                            ///< Tracks of each kind in the first blocks; most drum synth and MIDI tracks.
     static constexpr int audioPoolSize = 2 * capacity;             ///< The alternating sampler and drum synth blocks.

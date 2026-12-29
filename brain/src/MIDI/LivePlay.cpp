@@ -10,6 +10,9 @@
 #include <chrono>
 #include <map>
 
+/// @file LivePlay.cpp
+/// @brief Controllers' messages to where they are to sound, on the input thread.
+
 namespace {
 
 std::string lower(std::string s)

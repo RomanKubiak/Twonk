@@ -6,6 +6,9 @@
 #include <cstdlib>
 #include <sstream>
 
+/// @file Mc202.cpp
+/// @brief The MC-202's synth and its two-channel sequencer (Mc202.hpp).
+
 namespace {
 inline float blep(float t, float dt)
 {

@@ -7,6 +7,9 @@ class Engine;
 class Parameter;
 class Parameters;
 
+/// @file WaspPanel.hpp
+/// @brief The Wasp's face, with its keys or its step sequencer.
+
 /// @brief The Wasp's face, after its photograph: the black top with the speaker
 ///        grille and the yellow-ruled WASP plate with its sockets, the yellow-ruled panel below in
 ///        its sections - KEYBOARD, OSCILLATORS, CONTROL OSC., FILTER (the dashed CONTROL box under
@@ -18,8 +21,10 @@ class Parameters;
 /// do. < > beside the keyboard move it an octave at a time (the unit plays its two from C2).
 class WaspPanel {
 public:
-    /// @param index which of the Wasps, from 0.
+    /// @brief Over the engine that plays it and the parameters its knobs are (neither owned). @p index: which
+    ///        of them, from 0.
     WaspPanel(Engine& engine, Parameters& params, int index) : engine(engine), params(params), index(index) {}
+    /// @brief Draw it and take its touches, fitted into @p size at @p pos (screen pixels) and centred. Every frame it shows.
     void draw(ImVec2 pos, ImVec2 size);
     /// @brief The panel and, under it in place of the keys, the step sequencer (see StepSeq).
     void drawWithSequencer(ImVec2 pos, ImVec2 size);

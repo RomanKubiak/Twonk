@@ -7,6 +7,9 @@
 #include <array>
 #include <cmath>
 
+/// @file HexStep.cpp
+/// @brief The step hexagon drawn.
+
 namespace {
 
 constexpr int maxPieces = 16;

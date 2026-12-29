@@ -15,6 +15,9 @@
 #include <cstdio>
 #include <string>
 
+/// @file ChipGameSfx.cpp
+/// @brief The CHIP page's GAME SFX (ChipView.hpp).
+
 namespace g = widgets::glitch;
 
 namespace {

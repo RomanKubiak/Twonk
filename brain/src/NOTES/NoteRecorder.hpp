@@ -19,20 +19,24 @@ class Parameter;
 /// @ref rec::Recorder::run with its @ref rec::Target, which writes them. A page left stops recording.
 namespace rec {
 
+/// @brief Not recording, a step a key (STEP), or in time with the sequencer as it runs (REALTIME).
 enum Mode { off, step, live };
 
 /// @brief A sequencer as the recorder sees it: lanes of steps a note can be put on.
 class Target {
 public:
     virtual ~Target() = default;
-    virtual int steps() const = 0;
+    virtual int steps() const = 0;   ///< how many steps there are to record onto, now
     /// @brief How many lanes there are: two or more can be recorded with two voices.
     virtual int lanes() const { return 1; }
+    /// @brief Lane @p lane (from 0) as the strip names it: "A", "B" ... unless it has a name of its own.
     virtual std::string laneName(int lane) const { return std::string(1, static_cast<char>('A' + lane)); }
     /// @brief The step heard now, -1 when it does not run. With @ref exact, how far into it as well.
     virtual double heard() const = 0;
+    /// @brief Whether @ref heard has a fraction and @ref stepSeconds is known. Else the recorder times the steps itself.
     virtual bool exact() const { return false; }
     virtual double stepSeconds() const { return 0.0; }   ///< a step's length, for one that is exact
+    /// @brief The step that follows @p step in step mode, round to the first at the end.
     virtual int after(int step) const { return (step + 1) % std::max(1, steps()); }
     /// @brief Recording starts (or changes): ready @p lane, and the one after it with @p duo.
     virtual void prepare(Mode mode, int lane, bool duo) { (void)mode; (void)lane; (void)duo; }
@@ -42,21 +46,24 @@ public:
     virtual void setPoly(bool on) { (void)on; }
     /// @brief What keeps @p lane from being heard, in capitals for the strip; empty when nothing does.
     virtual std::string mute(int lane) const { (void)lane; return {}; }
+    /// @brief Put @p note (MIDI) on the step, in place of what @p lane had there.
     virtual void write(int lane, int step, int note, int velocity) = 0;
+    /// @brief No note on the step.
     virtual void rest(int lane, int step) = 0;
     /// @brief One gate for all its lanes: a step with one voice plays it on both.
     virtual bool sharedGate() const { return false; }
-    /// @brief The note on @p lane written at @p step lasts @p length steps (for one whose notes have lengths).
+    /// @brief Whether its notes have lengths, so that @ref setLength does something.
     virtual bool lengths() const { return false; }
+    /// @brief The note last written on @p lane, at @p step, lasts @p length steps.
     virtual void setLength(int lane, int step, int length) { (void)lane; (void)step; (void)length; }
     virtual void clear(int lane, bool duo) = 0;   ///< @brief CLEAR: every step of the lanes a rest.
 };
 
 /// @brief A note from a controller; @p at on the steady clock, in seconds.
 struct Event {
-    bool on = false;
-    int note = 60, velocity = 100;
-    double at = 0.0;
+    bool on = false;   ///< struck, or let go
+    int note = 60, velocity = 100;   ///< MIDI
+    double at = 0.0;   ///< when, see Recorder::now
 };
 
 /// @brief The recorder. Everything on the UI thread.
@@ -67,26 +74,27 @@ public:
 
     /// @brief @p owner ("wasp.1") records in @p mode; off lets go.
     void arm(const std::string& owner, Mode mode);
-    Mode mode(const std::string& owner) const { return owner == armed ? how : off; }
-    bool active() const { return how != off; }
+    Mode mode(const std::string& owner) const { return owner == armed ? how : off; }   ///< how @p owner is being recorded; off when another is
+    bool active() const { return how != off; }   ///< some page is recording
     bool keyboard = true;   ///< a MIDI controller is listened to (else the strip says there is none)
-    const std::string& owner() const { return armed; }
+    const std::string& owner() const { return armed; }   ///< who is, empty for none
     /// @brief The step the next note goes on, in step mode, for the owner's page to mark; -1 none.
     int cursor(const std::string& owner) const { return mode(owner) == step ? at : -1; }
 
     static constexpr int most = 10;   ///< voices: fingers
+    /// @brief VOICES: one, two, or as many as the sequencer takes on a step (Target::chords).
     enum { one = 1, two, poly };
-    int count() const { return wanted; }
-    void setCount(int voices) { wanted = std::clamp(voices, 1, 3); ready = false; }   ///< @brief @ref one, @ref two or @ref poly.
+    int count() const { return wanted; }   ///< VOICES as asked for; a sequencer that has not as many is recorded with fewer
+    void setCount(int voices) { wanted = std::clamp(voices, 1, 3); ready = false; }   ///< @brief 1, 2 or 3: one, two or poly.
     bool duo() const { return wanted >= two; }   ///< @brief Two lanes (or more notes, where there can be).
-    void setDuo(bool on) { setCount(on ? two : one); }
+    void setDuo(bool on) { setCount(on ? two : one); }   ///< two voices, or one
     /// @brief REALTIME with the transport standing: called by the first key, to start it. The key is
     ///        written where it starts.
     std::function<void()> start;
-    int lane() const { return first; }
-    void setLane(int lane) { first = lane; ready = false; }
+    int lane() const { return first; }   ///< the first voice's lane, from 0; the second's is the one after
+    void setLane(int lane) { first = lane; ready = false; }   ///< from the next frame on; the sequencer is made ready for it again
 
-    void push(const Event& e);
+    void push(const Event& e);   ///< a controller's note, written when the owner's page next runs it; dropped when nothing records
     /// @brief The owner's page, every frame it is drawn: the notes since, written.
     void run(const std::string& owner, Target& target, double now);
     /// @brief The App, every frame: a page not drawn for a while records no more.
@@ -96,7 +104,7 @@ public:
     void rest(Target& target);   ///< @brief A step without a note, and on.
     void tie(Target& target);    ///< @brief The last notes for a step more.
     void back(Target& target);   ///< @brief The step before, to play again.
-    void clear(Target& target);
+    void clear(Target& target);  ///< every step of the lanes being recorded a rest, and to the first step
 
 private:
     struct Voice {
@@ -158,9 +166,12 @@ public:
 
     int steps() const override;
     int lanes() const override { return second > 0 ? 2 : 1; }
+    /// @brief "PITCH 1" or "PITCH 2".
     std::string laneName(int lane) const override;
     double heard() const override { return static_cast<double>(shown()); }
+    /// @brief The next step in its direction that is not on SKIP.
     int after(int step) const override;
+    /// @brief Set the pitch pages up as above; in realtime, RUN on.
     void prepare(Mode mode, int lane, bool duo) override;
     void write(int lane, int step, int note, int velocity) override;
     void rest(int lane, int step) override;
@@ -182,6 +193,8 @@ private:
 /// @brief An odyssey voice's piano roll: its lanes are voices, two at most sounding at once.
 class RollTarget final : public Target {
 public:
+    /// @param roll what is written into (not owned).
+    /// @param secondsPerTick a transport tick's length at the tempo now.
     /// @param position the transport's tick now (fractional), below 0 when it stands.
     /// @param duophonic it plays on the board, which sounds the lowest and the highest of a chord.
     RollTarget(SynthPattern& roll, std::function<double()> position, double secondsPerTick, bool duophonic = false);
@@ -191,7 +204,7 @@ public:
 
     int steps() const override;
     int lanes() const override { return 2; }
-    std::string laneName(int) const override { return "ONE VOICE"; }
+    std::string laneName(int) const override { return "ONE VOICE"; }   ///< the lanes are not named: only how many voices is chosen
     double heard() const override;
     bool exact() const override { return true; }
     double stepSeconds() const override;

@@ -5,6 +5,9 @@
 #include <cstdio>
 #include <sstream>
 
+/// @file Seq1601.cpp
+/// @brief The 1601: its targets, its stages running, its settings.
+
 namespace {
 
 constexpr std::int64_t maxCatchUp = 16;      // stages a long frame may skip through at most

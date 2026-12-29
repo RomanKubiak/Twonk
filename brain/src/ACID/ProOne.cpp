@@ -7,6 +7,9 @@
 #include <string>
 #include <vector>
 
+/// @file ProOne.cpp
+/// @brief The Pro-One's controls, keys, arpeggiator and sequencers, played on the board (ProOne.hpp).
+
 namespace {
 inline float clamp01(float v) { return std::clamp(v, 0.0f, 1.0f); }
 

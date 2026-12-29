@@ -13,12 +13,14 @@
 
 namespace cell {
 
+/// @brief Sequencer @p S as the runtime's Processor: a copy of the core's, played a stretch at a time.
 template <class S> class SequencerProcessor final : public Processor {
 public:
     static_assert(std::is_trivially_copyable_v<S>, "a sequencer goes to its cell and back as bytes");
     void prepare(float) override {}
     void reset() override {}
     void setParams(const float*, int) override {}
+    /// @brief Plays the stretch the core asks for, once; does nothing when there is no new one or @p S is of another size.
     void process(const Io& io) override
     {
         SeqPort* port = static_cast<SeqPort*>(io.extra);
@@ -41,6 +43,7 @@ private:
     S sequencer;
 };
 
+/// @brief The description of a sequencer's cell called @p name: no audio, no values, notes in and out.
 inline void describeSequencer(Descriptor& d, const char* name)
 {
     std::snprintf(d.name, sizeof d.name, "%s", name);

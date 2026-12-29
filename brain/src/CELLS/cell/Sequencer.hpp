@@ -18,46 +18,57 @@
 /// still has the sequencer as it was, plays the stretch itself and leaves the cell's answer.
 namespace cell {
 
-constexpr int maxSeqEvents = 1024;
+constexpr int maxSeqEvents = 1024;   ///< Events one stretch can give; more are counted in SeqPort::dropped.
 
 /// @brief Something a sequencer played.
 struct SeqEvent {
+    /// What it is: a note's start or end, a short channel message, or a hit (NoteSink::Hit).
     enum Kind : std::uint32_t { noteOn, noteOff, message, hit };
-    std::uint64_t frame;
-    double stepSeconds, stepFrames;   ///< a hit's
-    float gate;                       ///< a hit's
-    std::uint32_t kind;
-    std::int32_t target, a, b, status, lane;   ///< a, b: note and velocity, or the message's data
+    std::uint64_t frame;   ///< When, in frames of the audio clock; 0: at once.
+    /// A hit's: how long its step lasts, in seconds ...
+    double stepSeconds, stepFrames;   ///< ... and in frames.
+    float gate;                       ///< A hit's: the part of the step it is held for.
+    std::uint32_t kind;   ///< @ref Kind
+    /// @c target: as the sink counts them. @c a, @c b: note and velocity, or the message's data. @c status: a message's.
+    std::int32_t target, a, b, status, lane;   ///< The sequencer's lane that played it.
 };
 
+/// @brief The memory after cell::Shared in a note sequencer's cell: one stretch asked, one answered.
 struct SeqPort {
     // the core's
     alignas(cacheLine) std::atomic<std::uint32_t> asked;   ///< the stretch to play, from 1
     std::uint32_t stateBytes;   ///< the sequencer's size: another build's is refused
     std::uint32_t from;         ///< it is copied from this byte on, both ways; the rest is as last sent
-    SeqWindow window;
+    SeqWindow window;   ///< The stretch of the transport to play.
     // the cell's
     alignas(cacheLine) std::atomic<std::uint32_t> done;    ///< the stretch last played
-    std::uint32_t eventCount, dropped;
-    SeqEvent events[maxSeqEvents];
+    /// How many of @c events are filled ...
+    std::uint32_t eventCount, dropped;   ///< ... and how many found no room.
+    SeqEvent events[maxSeqEvents];   ///< What the stretch played, in the order it was played.
     // whose turn it is
     alignas(cacheLine) unsigned char state[cacheLine];     ///< stateBytes of it
 };
 
+/// @brief The bytes a cell for sequencer @p S needs after cell::Shared (Shared::extraBytes).
 template <class S> constexpr std::size_t seqPortBytes() { return offsetof(SeqPort, state) + sizeof(S); }
 
 /// @brief A sink that keeps what is played as events.
 class SeqEvents final : public Seq1601::NoteSink {
 public:
+    /// @brief Writes into @p to, which stays the caller's and has room for @p room events.
     SeqEvents(SeqEvent* to, int room) : to(to), room(room) {}
-    int count = 0, dropped = 0;
+    /// Events written ...
+    int count = 0, dropped = 0;   ///< ... and those that found no room.
     void lane(int l) override { current = l; }
+    /// @name NoteSink: each call becomes one event of the lane last named
+    /// @{
     void noteOn(int target, int note, int velocity) override { noteOnAt(target, note, velocity, 0); }
     void noteOff(int target, int note) override { noteOffAt(target, note, 0); }
     void noteOnAt(int target, int note, int velocity, std::uint64_t frame) override { put({frame, 0, 0, 0, SeqEvent::noteOn, target, note, velocity, 0, current}); }
     void noteOffAt(int target, int note, std::uint64_t frame) override { put({frame, 0, 0, 0, SeqEvent::noteOff, target, note, 0, 0, current}); }
     void shortAt(int target, int status, int data1, int data2, std::uint64_t frame) override { put({frame, 0, 0, 0, SeqEvent::message, target, data1, data2, status, current}); }
     void hit(const Hit& h) override { put({h.frame, h.stepSeconds, h.stepFrames, h.gate, SeqEvent::hit, h.target, h.note, h.velocity, 0, h.lane}); }
+    /// @}
 
 private:
     void put(const SeqEvent& e)
@@ -91,6 +102,7 @@ inline void playEvents(const SeqEvent* events, int count, Seq1601::NoteSink& sin
     }
 }
 
+/// @brief Whether sequencer @p S says itself where the part that playing changes begins (its hotOffset()).
 template <class S, class = void> struct requires_hot : std::false_type {};
 template <class S> struct requires_hot<S, std::void_t<decltype(std::declval<const S&>().hotOffset())>> : std::true_type {};
 

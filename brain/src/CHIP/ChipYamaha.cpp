@@ -13,6 +13,9 @@
 #include <string>
 #include <string_view>
 
+/// @file ChipYamaha.cpp
+/// @brief Yamaha's FM chips: OPL3, OPLL, OPM, OPN2, OPZ, OPQ.
+
 namespace chip {
 namespace {
 

@@ -4,6 +4,9 @@
 #include <cmath>
 #include <cstdio>
 
+/// @file ChipRack.cpp
+/// @brief The slots: their notes, their knobs, their chips' rest (ChipRack.hpp).
+
 ChipRack::ChipRack()
 {
     for (Slot& s : rack) s.voiceKey.fill(-1);

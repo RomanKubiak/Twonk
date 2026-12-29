@@ -6,6 +6,9 @@
 
 #include <algorithm>
 
+/// @file PanelSwitch.cpp
+/// @brief The panel switch drawn.
+
 namespace widgets {
 
 bool panelSwitch(const char* id, ImVec2 size, const char* label, const char* const* options,

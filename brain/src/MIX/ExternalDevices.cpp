@@ -7,6 +7,9 @@
 #include <fstream>
 #include <sstream>
 
+/// @file ExternalDevices.cpp
+/// @brief The library of effects on the desk, and its file: see ExternalDevices.hpp.
+
 namespace {
 
 std::string lower(std::string s)

@@ -4,6 +4,9 @@
 
 #include <vector>
 
+/// @file MenuBar.hpp
+/// @brief The bar at the bottom, a tab for each view.
+
 /// @brief Global bottom bar that switches between the registered @ref View screens.
 class MenuBar {
 public:

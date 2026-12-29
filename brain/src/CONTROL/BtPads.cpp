@@ -16,6 +16,9 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+/// @file BtPads.cpp
+/// @brief Finding and reading the controllers' input nodes.
+
 namespace {
 template <std::size_t N>
 bool bitSet(const unsigned char (&bits)[N], int bit)

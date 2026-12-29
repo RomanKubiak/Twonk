@@ -3,6 +3,9 @@
 #include <algorithm>
 #include <cmath>
 
+/// @file LevelMeter.cpp
+/// @brief The level and loudness measurements (LevelMeter.hpp).
+
 namespace {
 
 constexpr float rmsSeconds = 0.3f;

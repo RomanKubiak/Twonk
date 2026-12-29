@@ -8,6 +8,9 @@
 
 class Engine;
 
+/// @file SlicerView.hpp
+/// @brief The SLICER's tab on the LOOP page.
+
 /// @brief The LOOP page's SLICER tab: the sample cut into slices, each on a key (Slicer.hpp).
 ///
 /// Across the top, the sample (from the loop editor's SEND, or a WAV) and the ways to chop it:
@@ -18,9 +21,10 @@ class Engine;
 /// (double-tap a knob to give it back to the sample).
 class SlicerView {
 public:
-    explicit SlicerView(Engine& engine) : engine(engine) {}
+    explicit SlicerView(Engine& engine) : engine(engine) {}   ///< @param engine not owned.
     /// @brief Where WAVs are loaded from.
     void setFolder(std::function<std::string()> f) { folder = std::move(f); }
+    /// @brief Draw the tab into the box at @p pos of @p size, in screen pixels.
     void draw(ImVec2 pos, ImVec2 size);
     /// @brief Show slice @p s as the one being set (the SEND that just landed: -1, the sample).
     void select(int s) { selected = s; }

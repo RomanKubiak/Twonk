@@ -10,6 +10,9 @@
 
 class Parameter;
 
+/// @file DrumSynthView.hpp
+/// @brief The drum synth tracks on the DRUMS screen.
+
 /// @brief The DRUMSYNTH screen: tracks playing a synthesized drum voice each.
 ///
 /// The grid, gestures and step menu are the sampler's. A track's properties are split into pages
@@ -30,9 +33,9 @@ public:
     void setPage(int page);
     /// @brief What plays track @p track once, to hear a preset as it is picked (the App's engine).
     void setAudition(std::function<void(int track)> play) { audition = std::move(play); }
-    /// @brief Track @p track's level now (left, right peaks) and whether it clips, for the BELL's
-    ///        meter and its picture's strike (the App's engine).
+    /// @brief Track @p track's level now (left, right peaks) and whether it clips.
     using Levels = std::function<std::array<float, 2>(int track, bool& clipped)>;
+    /// @brief Where the levels come from (the App's engine), for the BELL's meter and its picture's strike.
     void setLevels(Levels read) { levels = std::move(read); }
 
 protected:

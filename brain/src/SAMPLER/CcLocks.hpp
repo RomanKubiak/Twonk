@@ -5,6 +5,9 @@
 #include <cstddef>
 #include <cstdint>
 
+/// @file CcLocks.hpp
+/// @brief Parameter locks over the sampler's controllers.
+
 /// @brief The sampler's controllers with parameter locks over them: what each slot's was set to last, and the locks
 ///        that hold; the newest is the one heard, and once none is left, what was set meanwhile. The audio thread's.
 template <int slots>
@@ -35,6 +38,7 @@ public:
             }
         return valid(slot, cc) ? now(slot, cc) : 0;
     }
+    /// @brief What the controller is to be: the newest lock that holds, else as it was set. @p slot and @p cc are not checked.
     int now(int slot, int cc) const
     {
         for (std::size_t i = count; i-- > 0;)

@@ -16,14 +16,16 @@ namespace cell {
 class Limiter {
 public:
     static constexpr unsigned int lookahead = 96;   ///< Its delay, frames (2 ms at 48 kHz).
-    static constexpr float ceiling = 0.98f;
+    static constexpr float ceiling = 0.98f;   ///< The level nothing goes above, linear.
 
+    /// @brief For @p sampleRate in Hz. Clears the state.
     void prepare(float sampleRate)
     {
         up = 1.0f - std::exp(-1.0f / (0.1f * sampleRate));
         down = 1.0f - std::exp(-5.0f / static_cast<float>(lookahead));
         reset();
     }
+    /// @brief Empties the delay and lets the gain go.
     void reset()
     {
         ahead = {};

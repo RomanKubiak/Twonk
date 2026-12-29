@@ -35,13 +35,15 @@ public:
         std::string device;             ///< "/dev/video0"
         std::string card;               ///< what it calls itself ("AV TO USB2.0")
         std::string format;             ///< "MJPEG 1280x720", "YUYV 720x576"
-        int width = 0, height = 0;
+        /// @brief The frame's width in pixels.
+        int width = 0, height = 0;   ///< its height
         bool hdmi = false;              ///< an HDMI grabber (else analog, or a camera)
         float aspect = 0.0f;            ///< the picture's shape, width / height: 16:9 for HDMI,
                                         ///< 4:3 for a PAL or NTSC frame, else the frame's own
         double fps = 0.0;               ///< frames a second, measured
         std::uint64_t frames = 0;       ///< since it opened
-        float lumaMin = 0.0f, lumaMean = 0.0f, lumaMax = 0.0f;   ///< the last frame's Y, 0..255
+        /// @brief The darkest and the mean Y of the last frame, 0..255.
+        float lumaMin = 0.0f, lumaMean = 0.0f, lumaMax = 0.0f;   ///< the brightest
         std::array<float, 64> histogram{};                       ///< its Y, 64 bins, the fullest 1
         std::string error;              ///< why there is none, or what went wrong
     };
@@ -53,8 +55,9 @@ public:
 
     /// @brief Start reading (@p device "" finds the grabber). Idempotent.
     void start(const std::string& device = "");
+    /// @brief Stop reading and join the thread.
     void stop();
-    bool running() const { return thread.joinable(); }
+    bool running() const { return thread.joinable(); }   ///< @ref start was called; whether there is a picture, Status::open says
 
     /// @brief The newest frame, if it is newer than @p seen (updated): RGBA, @p width x @p height.
     bool latest(std::vector<std::uint8_t>& rgba, int& width, int& height, std::uint64_t& seen) const;
@@ -65,6 +68,7 @@ public:
     /// @brief The newest frame as the grabber gave it, if newer than @p seen (updated) and
     ///        @ref keepYuyv is on: YUYV 4:2:2, @p width x @p height, @p width * 2 bytes a row.
     bool latestYuyv(std::vector<std::uint8_t>& yuyv, int& width, int& height, std::uint64_t& seen) const;
+    /// @brief How it is going now, a copy. Any thread.
     Status status() const;
 
     /// @brief Points to measure on every frame: x, y pairs in the frame's 0..1 (y down). Any thread.

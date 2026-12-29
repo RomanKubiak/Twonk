@@ -20,14 +20,16 @@
 /// an "effect <program>" line. A value a preset does not name is its default.
 class InsertPresets final : public CellRack::PresetShelf {
 public:
+    /// @brief One preset of an insert effect.
     struct Preset {
-        std::string name;
+        std::string name;   ///< As the panel's list shows it.
         std::vector<std::pair<std::string, float>> values;   ///< id, value
         bool mine = false;                                   ///< The user's, which can be deleted.
     };
 
     /// @brief Where the cells' programs are: their program's name -> its path (CellHost::defaultPath).
     using Locate = std::function<std::string(const std::string& program)>;
+    /// @param locate empty: CellHost::defaultPath of each program.
     explicit InsertPresets(Locate locate = {}) : where(std::move(locate)) {}
 
     /// @brief Read the user's presets from @p file (missing: none). Later changes are written there.
@@ -40,17 +42,21 @@ public:
     void remove(int type, const std::string& name);   ///< @brief A preset of the user's.
 
     // the same for any program, a synth of the POLY page say, which is no type: only the user's (CellRack::PresetShelf)
-    unsigned int version() const override { return changes; }
+    unsigned int version() const override { return changes; }   ///< @brief From 1; another number after each change of the user's presets.
     std::vector<CellUi::Host::Preset> kept(const std::string& program) const override;
+    /// @brief Keep @p values (by the cell's ids) as the user's preset @p name of @p program, over one of that name.
+    ///        @return false for an empty name.
     bool keep(const std::string& program, const std::string& name, std::vector<std::pair<std::string, float>> values) override;
-    void drop(const std::string& program, const std::string& name) override;
+    void drop(const std::string& program, const std::string& name) override;   ///< @brief Delete the user's preset @p name of @p program.
 
     /// @brief Presets as a ".twonk.presets" section or the user's file has them, after an "effect" line.
     static std::vector<Preset> parse(const std::string& text);
 
     /// @brief The categories the effect list is filed in, and which one each type is in.
     static int categoryCount();
+    /// @brief A category's name for the list ("FILTER"); @p category is brought within the range.
     static const char* categoryName(int category);
+    /// @brief The category insert type @p type (fx::) is filed under; UTILITY for one that is in no other.
     static int categoryOf(int type);
 
 private:

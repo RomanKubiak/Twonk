@@ -6,6 +6,9 @@
 
 #include <algorithm>
 
+/// @file HexPetal.cpp
+/// @brief The hexagon petal drawn.
+
 namespace widgets {
 
 void hexPetal(ImVec2 center, float radius, const PetalLook& look)

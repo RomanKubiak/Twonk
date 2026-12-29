@@ -15,6 +15,9 @@
 #include <pthread.h>
 #include <unistd.h>
 
+/// @file StallWatch.cpp
+/// @brief The signal handlers and the watchdog thread.
+
 namespace stallwatch {
 
 namespace {

@@ -68,7 +68,7 @@ struct MidiHub::Impl {
         Clock::time_point nextTry{};
     };
     std::array<Port, allDestinations> ports;
-    /// @brief Guards `ports`: the worker opens and writes to them outside @ref lock, so a
+    /// @brief Guards `ports`: the worker opens and writes to them outside @c lock, so a
     ///        port being found again (a USB device coming back) never holds up the UI thread.
     mutable std::mutex portLock;
     std::array<std::function<void(const unsigned char*, std::size_t)>, allDestinations> internal;

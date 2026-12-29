@@ -8,6 +8,9 @@ class Engine;
 class Parameter;
 class Parameters;
 
+/// @file SwarmatronPanel.hpp
+/// @brief The SWARM's front panel on the DRONE page.
+
 /// @brief The SWARM drone's face: the Swarmatron's front panel, drawn as the instrument is.
 ///
 /// The walnut case, the teal crackle-finish plate, its controls where the Operator's Guide and
@@ -23,7 +26,9 @@ class Parameters;
 /// "drone.2.*" parameter but the ribbon's touch (the gate) and I, which go straight to the synth.
 class SwarmatronPanel {
 public:
+    /// @brief Over the engine that plays it and the parameters its knobs are (neither owned).
     SwarmatronPanel(Engine& engine, Parameters& params) : engine(engine), params(params) {}
+    /// @brief Draw it and take its touches, fitted into @p size at @p pos (screen pixels) and centred. Every frame it shows.
     void draw(ImVec2 pos, ImVec2 size);
 
 private:

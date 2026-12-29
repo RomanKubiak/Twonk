@@ -11,6 +11,9 @@
 #include <cmath>
 #include <cstdlib>
 
+/// @file RollNotes.cpp
+/// @brief The piano roll's notes, events and sounds sent out.
+
 namespace {
 constexpr std::uint64_t previewKey = ~std::uint64_t{0};
 using Bytes = std::vector<unsigned char>;

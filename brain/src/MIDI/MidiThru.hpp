@@ -5,6 +5,9 @@
 #include <string>
 #include <vector>
 
+/// @file MidiThru.hpp
+/// @brief MIDI THRU: input ports patched straight to destinations of the hub.
+
 class MidiHub;
 class Prefs;
 
@@ -15,6 +18,7 @@ class Prefs;
 /// find their ports again after a replug or a reboot. A port is opened only while patched.
 class MidiThru {
 public:
+    /// @brief Over the hub it sends through and the prefs the patches are kept in (neither owned).
     MidiThru(MidiHub& hub, Prefs& prefs);
     ~MidiThru();
 

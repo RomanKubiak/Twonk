@@ -16,27 +16,32 @@
 /// read at 0x20..0x27: IODIR (direction) and GPIO (levels) of both ports, each as one I2C
 /// transaction, so nothing else on the bus interleaves. Reading GPIO clears a pending
 /// interrupt on the chip - harmless unless something waits on its INT line.
+
+/// @brief Reads the Pi's header pins and the MCP23017s on /dev/i2c-1 without changing any. UI thread.
 class GpioMonitor {
 public:
     static constexpr int pinCount = 28;   ///< GPIO0..27 on the 40-pin header
 
+    /// @brief One pin of the header.
     struct Pin {
         int function = 0;        ///< GPFSEL: 0 input, 1 output, 4..7 / 3 / 2 ALT0..ALT5
-        bool level = false;
+        bool level = false;   ///< high
         bool used = false;       ///< a driver or a program holds it
         std::string consumer;    ///< who, when one says
     };
+    /// @brief An MCP23017 that answered.
     struct Expander {
-        int address = 0;
+        int address = 0;   ///< on the I2C bus, 0x20..0x27
         std::uint16_t inputs = 0xFFFF;   ///< IODIR: bit set = input (A0..A7 = bits 0..7, B0..B7 = 8..15)
         std::uint16_t levels = 0;        ///< GPIO
     };
+    /// @brief All of it as last read.
     struct Snapshot {
-        bool pinsRead = false;
-        std::string pinsError;
-        std::array<Pin, pinCount> pins{};
-        std::vector<Expander> expanders;
-        std::string i2cError;
+        bool pinsRead = false;   ///< @ref pins hold levels: the GPIO block could be mapped
+        std::string pinsError;   ///< why it could not, "" otherwise
+        std::array<Pin, pinCount> pins{};   ///< by GPIO number (BCM), not by the header's pin number
+        std::vector<Expander> expanders;   ///< by address, lowest first
+        std::string i2cError;   ///< why the bus could not be opened, "" otherwise
     };
 
     GpioMonitor() = default;
@@ -47,7 +52,7 @@ public:
     /// @brief Read everything now (the screen calls it while shown, a few times a second);
     ///        line info and the expander scan only every couple of seconds.
     const Snapshot& poll(double now);
-    const Snapshot& snapshot() const { return state; }
+    const Snapshot& snapshot() const { return state; }   ///< what the last @ref poll read; valid while this lives
 
     /// @brief "INPUT", "OUTPUT", "ALT0".. for a GPFSEL value.
     static const char* functionName(int function);

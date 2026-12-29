@@ -3,6 +3,9 @@
 #include <cstdio>
 #include <fstream>
 
+/// @file Prefs.cpp
+/// @brief The preferences file.
+
 void Prefs::load(std::string path)
 {
     filePath = std::move(path);

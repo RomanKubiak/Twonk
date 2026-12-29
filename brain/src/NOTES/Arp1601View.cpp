@@ -15,6 +15,9 @@
 #include <cstdio>
 #include <string>
 
+/// @file Arp1601View.cpp
+/// @brief The 1601's panel drawn and played.
+
 namespace {
 
 // The 1601's face: dark slate, printed white, its section outlines in thin white lines.

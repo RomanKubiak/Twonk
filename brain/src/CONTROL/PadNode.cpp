@@ -3,6 +3,9 @@
 #include <algorithm>
 #include <cmath>
 
+/// @file PadNode.cpp
+/// @brief A controller's axes and buttons, named and scaled to 0..1.
+
 namespace {
 bool padKey(int code)   // what a game controller's drivers use
 {

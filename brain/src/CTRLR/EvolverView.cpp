@@ -18,6 +18,9 @@
 #include <cstdio>
 #include <string>
 
+/// @file EvolverView.cpp
+/// @brief The Evolver's panel drawn.
+
 namespace {
 
 namespace spec = evolver::spec;

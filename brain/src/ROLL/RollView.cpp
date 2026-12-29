@@ -21,6 +21,9 @@
 #include <cstdlib>
 #include <utility>
 
+/// @file RollView.cpp
+/// @brief The piano roll drawn and edited.
+
 namespace {
 using N = widgets::Neon;
 using Linked = SynthPattern::Sound;   // Sound is a pack's

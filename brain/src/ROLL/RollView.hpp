@@ -31,11 +31,12 @@ class SamplePacks;
 /// to it. On the SLICER the rows are its slices, each with its wave.
 class RollView final : public View {
 public:
+    /// @brief The page over @p player's rolls. Nothing is owned; @p notes plays what is touched and finds the sounds.
     RollView(Transport& transport, SynthPlayer& player, RollNotes& notes, Engine& engine, Parameters& params, SamplePacks& packs);
 
     const char* name() const override { return "ROLL"; }
     const char* alias() const override { return "roll"; }
-    LiveTarget liveTarget() const override;
+    LiveTarget liveTarget() const override;   ///< the odyssey voice shown
     TabColours tabColours() const override { return {{IM_COL32(166, 122, 84, 255)}, 1}; }
     void draw(ImVec2 pos, ImVec2 size) override;
     void left() override;

@@ -7,6 +7,9 @@
 #include <strings.h>
 #include <utility>
 
+/// @file MenuBar.cpp
+/// @brief The menu bar drawn, its taps.
+
 MenuBar::MenuBar(std::vector<View*> views)
     : viewList(std::move(views))
 {

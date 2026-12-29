@@ -23,6 +23,9 @@
 #include <string>
 #include <thread>
 
+/// @file LooperView.cpp
+/// @brief The LOOP page's drawing and touch: see LooperView.hpp.
+
 namespace {
 
 constexpr ImU32 wave = IM_COL32(64, 170, 150, 255);

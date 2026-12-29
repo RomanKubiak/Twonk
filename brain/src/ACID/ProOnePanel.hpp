@@ -9,6 +9,9 @@ class Engine;
 class Parameter;
 class Parameters;
 
+/// @file ProOnePanel.hpp
+/// @brief The Pro-One's face, with its keys or its step sequencer.
+
 /// @brief One Pro-One's face, drawn as the instrument's panel (Pro-one.jpg): the
 ///        walnut cheeks, the black plate and its white-ruled sections - MODULATION, OSCILLATOR A
 ///        and B, LFO/CLOCK, SEQUENCER, ARPEGGIATE, MODE, MIXER, GLIDE, FILTER, AMPLIFIER, MASTER
@@ -28,7 +31,10 @@ class Parameters;
 /// the DIRECTION and LENGTH, and RUN, RESET and STEP.
 class ProOnePanel {
 public:
+    /// @brief Over the engine that plays it and the parameters its knobs are (neither owned). @p index: which
+    ///        of them, from 0.
     ProOnePanel(Engine& engine, Parameters& params, int index) : engine(engine), params(params), index(index) {}
+    /// @brief Draw it and take its touches, fitted into @p size at @p pos (screen pixels) and centred. Every frame it shows. The panel alone.
     void draw(ImVec2 pos, ImVec2 size);
     /// @brief The panel and, under it as wide as it, a keyboard playing it (C0 - G9, from the
     ///        Pro-One's own lowest C; < > move it). A MIDI controller playing it lights its keys.

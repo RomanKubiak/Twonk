@@ -12,6 +12,9 @@
 #include <deque>
 #include <string>
 
+/// @file ChipSid.cpp
+/// @brief The SID, 6581 and 8580.
+
 namespace chip {
 
 namespace {

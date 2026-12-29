@@ -15,7 +15,7 @@
 /// on the UI or the audio thread waits for it. Without it the inputs are silence.
 class MixerLink {
 public:
-    static constexpr int channels = 16;
+    static constexpr int channels = 16;   ///< Channels each way.
 
     MixerLink();
     ~MixerLink();

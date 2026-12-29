@@ -12,6 +12,9 @@ class Parameters;
 class Parameter;
 class ParamLocks;
 
+/// @file SequencerView.hpp
+/// @brief What the step screens of the DRUMS page have in common: the grid, its gestures, the step menu.
+
 /// @brief A step cell drawn this frame (screen position), used to hit-test touches.
 struct StepCell {
     int track;      ///< Track index.

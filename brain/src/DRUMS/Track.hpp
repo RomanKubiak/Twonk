@@ -8,6 +8,9 @@
 #include <string>
 #include <vector>
 
+/// @file DRUMS/Track.hpp
+/// @brief A track of the DRUMS sequencer: its steps, its division and where it stands.
+
 /// @brief One sequencer lane.
 ///
 /// Every track runs its own step position from the global tick, so tracks with different lengths
@@ -84,7 +87,7 @@ public:
     /// @brief SWING, 50 (straight) - 75 %: every second step late by (swing - 50) / 50 of a step
     ///        (66 % a triplet feel).
     int swing() const { return swingPercent; }
-    void setSwing(int percent) { swingPercent = percent < 50 ? 50 : (percent > 75 ? 75 : percent); }
+    void setSwing(int percent) { swingPercent = percent < 50 ? 50 : (percent > 75 ? 75 : percent); }   ///< @brief Set it, clamped to 50 - 75.
     void setDivision(int index);                     ///< @brief Set the division by index.
     const char* divisionLabel() const { return divisions[divisionIndex].label; }  ///< @brief Current division label.
 
@@ -98,11 +101,11 @@ public:
 
     /// @brief The track's parameter locks: lanes that run with its steps (ParamLock.hpp).
     std::vector<plock::Lane>& locks() { return lockLanes; }
-    const std::vector<plock::Lane>& locks() const { return lockLanes; }
+    const std::vector<plock::Lane>& locks() const { return lockLanes; }   ///< @brief The same, read-only.
 
     /// @brief The track's GROOVE: what is done to its steps as they are played.
     groove::Settings& groove() { return grooveSettings; }
-    const groove::Settings& groove() const { return grooveSettings; }
+    const groove::Settings& groove() const { return grooveSettings; }   ///< @brief The same, read-only.
     /// @brief Step @p index as it plays at transport tick @p tick (its place on the grid): its own
     ///        settings with the groove on them.
     Step playing(int index, std::int64_t tick) const;

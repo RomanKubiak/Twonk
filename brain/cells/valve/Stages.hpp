@@ -2,13 +2,13 @@
 
 /// @file Stages.hpp
 /// @brief The valve synth's circuits (scripture/brain/cells/valve.md has their drawings and parts):
-///  - @ref Pair: two tubes with their cathodes joined on a transistor's current: the VCA, the ring modulator, the
+///  - @ref valve::Pair "Pair": two tubes with their cathodes joined on a transistor's current: the VCA, the ring modulator, the
 ///    pulse, the sub's sine, the resonance. Nothing in it remembers, so it is solved once for every input and
 ///    current and read back from a table.
-///  - @ref Ladder: four stages of two cathode followers each, a transistor's current under every one and a capacitor
+///  - @ref valve::Ladder "Ladder": four stages of two cathode followers each, a transistor's current under every one and a capacitor
 ///    between the two: the current sets what the cathodes look like to the capacitor, so the cutoff.
-///  - @ref Stage: one tube with a plate resistor: a triode oscillator's output, the ring modulator's amplifier.
-/// Each is worked out for several supplies (@ref Rail) and read between two of them, so the supply can move while it plays.
+///  - @ref valve::Stage "Stage": one tube with a plate resistor: a triode oscillator's output, the ring modulator's amplifier.
+/// Each is worked out for several supplies (@ref valve::Rail) and read between two of them, so the supply can move while it plays.
 #include <array>
 #include <vector>
 
@@ -26,7 +26,7 @@ struct Parts {
 };
 
 /// @brief Where the plates' supply stands: the parts stay those of its usual volts, the tubes' curves are had for
-///        @ref levels supplies and read between two of them.
+///        @c levels supplies and read between two of them.
 struct Rail {
     static constexpr int levels = 8, usual = 5;
     static constexpr double down = 1.5, up = 1.29099;   ///< from one to the next, under and over the usual
@@ -80,7 +80,7 @@ inline Plate plateOf(const Tube& t, const Parts& p, double vgk, double vk, doubl
     return {v, (p.supply - v) / p.load, at.k + t.grid(vgk)};
 }
 
-/// @brief Two tubes on one tail. @ref at: the difference of the plates, 1 when one tube has all of the full current,
+/// @brief Two tubes on one tail. @c at is the difference of the plates, 1 when one tube has all of the full current,
 ///        for a difference of the grids and the square root of the tail's share of its full current (up to 1.25: half as
 ///        much again and a little).
 class Pair {
@@ -538,7 +538,7 @@ struct Followers {
     Parts parts;
     double emits = 30.0;                      ///< as a pair's
     double grid = 0.0;                        ///< the grid's current: this times its volts over the cathode ^1.5
-    std::array<float, steps + 1> amps{};      ///< for every 24th of an octave from @ref lowest
+    std::array<float, steps + 1> amps{};      ///< for every 24th of an octave from @c lowest
     double top = 0.0;                         ///< the highest cutoff there is, hertz
     std::array<Curve, Rail::levels> curves;
 
@@ -576,7 +576,7 @@ struct Followers {
             amps[static_cast<std::size_t>(s)] = static_cast<float>(std::min(p.current, i[a] * std::pow(i[a + 1] / i[a], std::max(r, -40.0))));
         }
     }
-    float current(float octave) const   ///< over @ref lowest
+    float current(float octave) const   ///< over @c lowest
     {
         const float u = std::clamp(octave * static_cast<float>(steps / octaves), 0.0f, static_cast<float>(steps));
         const int i = std::min(static_cast<int>(u), steps - 1);

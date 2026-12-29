@@ -12,6 +12,9 @@
 class Engine;
 class Parameters;
 
+/// @file ChipView.hpp
+/// @brief The CHIP page: the slots, their patches, the editors.
+
 /// @brief The CHIP page: eight slots of emulated sound chips.
 ///
 /// Down the left, the slots, each with the chip it holds and a light while it sounds. On the
@@ -22,6 +25,7 @@ class Parameters;
 /// slots, GAME SFX: the strip's game's sound effects, to edit and try.
 class ChipView : public View {
 public:
+    /// @brief Over the engine, whose rack it shows, and the parameters (neither owned).
     ChipView(Engine& engine, Parameters& params) : engine(engine), params(params) {}
 
     const char* name() const override { return "CHIP"; }

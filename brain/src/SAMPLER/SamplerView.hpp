@@ -11,6 +11,9 @@
 
 class Parameter;
 
+/// @file SamplerView.hpp
+/// @brief The sampler tracks on the DRUMS screen.
+
 /// @brief The SAMPLER screen: tracks playing drum-machine SFZ packs.
 class SamplerView : public SequencerView {
 public:

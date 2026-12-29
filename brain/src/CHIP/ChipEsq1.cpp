@@ -25,6 +25,9 @@ extern "C" {
 #include <functional>
 #include <mutex>
 
+/// @file ChipEsq1.cpp
+/// @brief The Ensoniq ESQ-1, the whole machine; and the folders the machines use.
+
 namespace chip {
 
 namespace {

@@ -10,11 +10,14 @@ namespace widgets::glitch {
 
 constexpr ImU32 plate = IM_COL32(10, 8, 16, 255);       ///< the background
 constexpr ImU32 panel = IM_COL32(20, 16, 30, 255);      ///< a raised part of it
+/// @name The neon on it
+/// @{
 constexpr ImU32 pink = IM_COL32(255, 60, 200, 255);
 constexpr ImU32 cyan = IM_COL32(40, 230, 255, 255);
 constexpr ImU32 lime = IM_COL32(170, 255, 60, 255);
 constexpr ImU32 purple = IM_COL32(170, 90, 255, 255);
 constexpr ImU32 amber = IM_COL32(255, 176, 40, 255);
+/// @}
 
 /// @brief @p colour at @p alpha (0..1).
 ImU32 alpha(ImU32 colour, float alpha);

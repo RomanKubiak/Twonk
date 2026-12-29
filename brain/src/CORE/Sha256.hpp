@@ -9,6 +9,7 @@
 ///        loop server's login, where the password itself never crosses the network.
 namespace sha256 {
 
+/// @brief A hash as bytes, the first one first (@ref hex writes it out).
 using Digest = std::array<std::uint8_t, 32>;
 
 /// @brief The hash of @p data.

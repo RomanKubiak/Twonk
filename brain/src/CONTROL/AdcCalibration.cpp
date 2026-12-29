@@ -6,6 +6,9 @@
 #include <cstdio>
 #include <cstdlib>
 
+/// @file AdcCalibration.cpp
+/// @brief The analogue inputs' ranges, kept in the settings.
+
 namespace {
 
 constexpr const char* inputs[] = {"ads.a0", "ads.a1", "ads.a2", "ads.a3", "hat.ad0", "hat.ad1", "hat.ad2",

@@ -24,7 +24,9 @@
 template <int Channels>
 class AsrcStream {
 public:
+    /// @brief Input frames each output frame is made of; so many must be in the ring before any is.
     static constexpr int taps = 48;
+    /// @brief Places between two input frames the filter is worked out for; read between two of them.
     static constexpr int phases = 128;
     static constexpr std::size_t capacity = 1u << 13;   ///< frames, a power of two
 
@@ -78,7 +80,7 @@ public:
     ///        as the two nominal rates have it. Silence until enough has come.
     /// @param seconds how long this block lasts.
     /// @return whether it is playing.
-    /// @param out where the block goes (mono, overwritten).
+    /// @param out where the block goes (interleaved, overwritten).
     /// @param frames how many frames to fill.
     /// @param ratio input frames consumed per output frame, from the nominal rates.
     bool pull(float* out, unsigned int frames, double ratio, double seconds)

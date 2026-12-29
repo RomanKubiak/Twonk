@@ -2,6 +2,9 @@
 
 #include <cstring>
 
+/// @file Sha256.cpp
+/// @brief SHA-256, HMAC and PBKDF2 (Sha256.hpp).
+
 namespace sha256 {
 namespace {
 constexpr std::uint32_t k[64] = {

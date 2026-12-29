@@ -4,6 +4,9 @@
 
 #include <array>
 
+/// @file SynthPresets.cpp
+/// @brief The table of presets.
+
 namespace {
 
 using P = odyssey::Param;

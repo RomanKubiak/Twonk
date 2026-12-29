@@ -33,31 +33,38 @@
 /// thread; nothing allocates there.
 class Additive {
 public:
+    /// Partials a voice, voices, and samples between two workings-out of the levels.
     static constexpr int maxPartials = 128, voiceCount = 8, block = 64;
+    /// @brief The knobs, each 0..1; ODD/EVEN and STRETCH do nothing at 0.5.
     enum Knob : int {
         partials, tilt, oddEven, stretch, combFreq, comb, formant, formantDepth,
         damp, bright, attack, decay, sustain, release,
         shimmer, shimmerRate, vibrato, vibratoRate, spread, feedback, volume,
         knobCount
     };
+    /// @brief A knob: its key in the parameters' ids, its name, its default (0..1).
     struct Spec { const char* key; const char* name; float def; };
-    static const Spec& spec(int k);
+    static const Spec& spec(int k);   ///< of knob @p k, clamped into the list
 
     Additive();
+    /// @brief Take the output's rate (Hz; 0 is taken as 48000) and drop every voice. While the audio device is stopped.
     void prepare(unsigned int sampleRate);
 
     // --- settings, any thread -------------------------------------------------------------------
+    /// @brief Knob @p k to @p v, 0..1; an unknown @p k is ignored.
     void set(int k, float v) { if (k >= 0 && k < knobCount) knobs[static_cast<std::size_t>(k)].store(v, std::memory_order_relaxed); }
-    float get(int k) const { return knobs[static_cast<std::size_t>(k)].load(std::memory_order_relaxed); }
-    std::atomic<bool> on{false};
+    float get(int k) const { return knobs[static_cast<std::size_t>(k)].load(std::memory_order_relaxed); }   ///< @p k is not checked
+    std::atomic<bool> on{false};   ///< off, it fades out and takes no notes
     /// @brief The outside level of partial @p n (0-based): 1 leaves it, 0 silences it (FEEDBACK
     ///        sets how far it counts). Any thread.
     void setExternal(int n, float level) { if (n >= 0 && n < maxPartials) external[static_cast<std::size_t>(n)].store(level, std::memory_order_relaxed); }
 
     // --- notes, one producer (MIDI, the screen's keys) --------------------------------------------
+    /// @brief A MIDI note down (velocity 0: up), for the next block. Harder is louder and brighter.
+    /// A full queue (128) drops the event.
     void noteOn(int note, int velocity);
-    void noteOff(int note);
-    void allNotesOff();
+    void noteOff(int note);   ///< it releases
+    void allNotesOff();   ///< every voice releases
 
     // --- audio thread ---------------------------------------------------------------------------
     /// @brief Render a block (stereo). @return false when silent.
@@ -68,8 +75,8 @@ public:
     float partialShown(int n) const { return shown[static_cast<std::size_t>(n)].load(std::memory_order_relaxed); }
     /// @brief The fundamental of the voice last started, Hz (0: none sounding).
     float fundamentalShown() const { return f0Shown.load(std::memory_order_relaxed); }
-    int voicesSounding() const { return soundingShown.load(std::memory_order_relaxed); }
-    int partialCount() const;   ///< as PARTIALS sets it
+    int voicesSounding() const { return soundingShown.load(std::memory_order_relaxed); }   ///< releasing ones too
+    int partialCount() const;   ///< as PARTIALS sets it, 8 .. 128
 
     // --- the VJ loop -------------------------------------------------------------------------------
     /// The partials the C2 draws (eyes/shaders/partials.frag) and the grabber reads back.
@@ -81,13 +88,13 @@ public:
     static void videoSpot(int n, float aspect, float turn, float& x, float& y);
 
     // the knobs' meanings
-    static float attackSeconds(float k);
-    static float decaySeconds(float k);
-    static float releaseSeconds(float k);
-    static float formantHz(float k) { return 150.0f * powHalf(k); }
+    static float attackSeconds(float k);   ///< 1 ms .. 5 s
+    static float decaySeconds(float k);   ///< 5 ms .. 10 s
+    static float releaseSeconds(float k);   ///< 5 ms .. 10 s
+    static float formantHz(float k) { return 150.0f * powHalf(k); }   ///< 150 Hz .. 6.8 kHz
     static float stretchCents(float k) { return (k - 0.5f) * 2400.0f; }   ///< the top partial's shift
-    static float shimmerHz(float k);
-    static float vibratoHz(float k);
+    static float shimmerHz(float k);   ///< 0.05 .. 8 Hz
+    static float vibratoHz(float k);   ///< 0.2 .. 10 Hz
 
 private:
     static float powHalf(float k);   ///< 2^(k * 5.5): the formant's 150 Hz .. 6.8 kHz

@@ -4,7 +4,7 @@
 /// @brief A small circuit simulator: a board's netlist solved every sample by modified nodal analysis
 ///        with Newton's method, as SPICE does it, small enough for the audio thread.
 ///
-///  - Nodes are unknowns (@ref node) or driven (@ref source: ground, B+, the input, a pot's wiper
+///  - Nodes are unknowns (@c Net::node) or driven (@ref ms::Net::source "source": ground, B+, the input, a pot's wiper
 ///    taken as its Thevenin source...).
 ///  - Resistors and capacitors are linear; capacitors are trapezoidal companions, as ngspice's
 ///    default method makes them. Values may change between samples (pots, switches): the linear
@@ -14,15 +14,15 @@
 ///  - Tubes (Tubes.hpp) are evaluated from their tables with their slopes and stamped into the
 ///    Jacobian. Each sample starts from a linear prediction of the last two; the Jacobian factored
 ///    last is used again (chord steps) until a sample does not settle in two, then it is evaluated
-///    and factored afresh. A sample is solved when no node moves more than @ref settled.
+///    and factored afresh. A sample is solved when no node moves more than @ref ms::Net::settled.
 ///  - The neon lamp is a two-state element: off it leaks nothing, it strikes over its striking
 ///    voltage and holds its maintaining voltage over a small resistance until its current falls
 ///    under the extinction current.
 ///
-/// The same netlist is written as an ngspice deck by @ref spice (tools/metasonix runs it), with the
+/// The same netlist is written as an ngspice deck by @ref ms::Net::spice (tools/metasonix runs it), with the
 /// tubes as B-sources from the same templates: what ngspice computes is the circuit the cell runs.
 ///
-/// Real time: everything is allocated when the netlist is built and @ref prepare runs; @ref step
+/// Real time: everything is allocated when the netlist is built and @ref ms::Net::prepare runs; @ref ms::Net::step
 /// allocates nothing.
 #include <array>
 #include <string>

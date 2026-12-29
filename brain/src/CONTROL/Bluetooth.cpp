@@ -9,6 +9,9 @@
 #include <functional>
 #include <pthread.h>
 
+/// @file Bluetooth.cpp
+/// @brief BlueZ over D-Bus, on its thread.
+
 namespace {
 constexpr const char* bluez = "org.bluez";
 constexpr const char* agentPath = "/org/twonk/pads";

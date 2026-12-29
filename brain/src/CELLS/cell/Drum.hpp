@@ -45,9 +45,12 @@ enum DrumField : std::uint8_t {
 };
 
 namespace detail {
-constexpr int full = 16383;
+constexpr int full = 16383;   ///< The largest value fourteen bits carry.
+/// @brief 0 to 1 as fourteen bits; what lies outside is clamped.
 inline int quantise(float unit) { return std::clamp(static_cast<int>(std::lround(unit * static_cast<float>(full))), 0, full); }
+/// @brief The fourteen bits of @p e back to 0 to 1.
 inline float unit(const MidiEvent& e) { return static_cast<float>((e.bytes[2] << 7) | e.bytes[3]) / static_cast<float>(full); }
+/// @brief The control change that sets field @p f to @p value (0 to @ref full) at @p frame of the block.
 inline MidiEvent field(std::uint32_t frame, DrumField f, int value)
 {
     MidiEvent e{};
@@ -58,6 +61,7 @@ inline MidiEvent field(std::uint32_t frame, DrumField f, int value)
     e.bytes[3] = static_cast<std::uint8_t>(value & 0x7F);
     return e;
 }
+/// @brief 0 to 1 spread over -1 to 1.
 inline float bipolar(float unit) { return unit * 2.0f - 1.0f; }
 }  // namespace detail
 

@@ -5,6 +5,9 @@
 #include "Common.hpp"
 #include "Text.hpp"
 
+/// @file Overlay.cpp
+/// @brief The panel over a page.
+
 namespace widgets {
 
 /// @note Moved here from VideoView: the synth's preset picker wants the same panel.

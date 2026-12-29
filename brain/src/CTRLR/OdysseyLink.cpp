@@ -10,6 +10,9 @@
 #include <cstdio>
 #include <vector>
 
+/// @file OdysseyLink.cpp
+/// @brief The board's MIDI ports, found again when lost, and its telemetry.
+
 namespace {
 
 /// How long to wait before looking for the board again.

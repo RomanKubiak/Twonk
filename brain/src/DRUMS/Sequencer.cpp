@@ -7,6 +7,9 @@
 #include <vector>
 #include <string>
 
+/// @file Sequencer.cpp
+/// @brief The lanes, and the position in them: see Sequencer.hpp.
+
 namespace {
 
 // 1/16 steps at 24 PPQN

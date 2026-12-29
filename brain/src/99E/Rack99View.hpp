@@ -7,6 +7,9 @@
 class CellRack;
 class Parameters;
 
+/// @file Rack99View.hpp
+/// @brief The 99€ page: the modular rack's panel.
+
 /// @brief The 99€ page: a modular rack - modules side by side, patched with cables that carry audio, CV, gates,
 ///        triggers and clock.
 ///
@@ -15,10 +18,12 @@ class Parameters;
 /// go (App::followRack). See Rack99.hpp for what it exchanges with the rest.
 class Rack99View : public View {
 public:
+    /// @brief The page. @p params has its switch, @p rack its panel; neither is owned.
     Rack99View(Parameters& params, CellRack& rack) : params(params), rack(rack) {}
 
     const char* name() const override { return e99::name; }
     const char* alias() const override { return "99E"; }
+    /// @brief The rack on its MIDI channel 1 while it is on.
     LiveTarget liveTarget() const override
     {
         LiveTarget t;

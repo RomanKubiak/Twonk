@@ -1,5 +1,8 @@
 #include "Transport.hpp"
 
+/// @file Transport.cpp
+/// @brief Play, pause and stop.
+
 void Transport::play()
 {
     if (currentState == State::paused)

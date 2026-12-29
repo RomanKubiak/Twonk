@@ -2,6 +2,9 @@
 
 #include "imgui.h"
 
+/// @file PanelSwitch.hpp
+/// @brief The multi-position switch under a panel slider.
+
 namespace widgets {
 
 /// @brief The small multi-position switch that sits under a panel slider.

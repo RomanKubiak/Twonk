@@ -18,9 +18,11 @@
 /// here, the same. One that has crashed is silent, its notes let go of, until it is up again.
 template <class T> class SeqCell {
 public:
+    /// @brief What goes to the cell: the sequencer, its place on the transport, its keys.
     using S = Keyed<T>;
     static_assert(std::is_trivially_copyable_v<S>, "a sequencer goes to its cell and back as bytes");
 
+    /// @brief Start the cell @p program (its name, as CellHost::defaultPath takes it); @p a goes to the sequencer.
     template <class... A> explicit SeqCell(const std::string& program, A... a) : seq(a...)
     {
         host = std::make_unique<CellHost>(program, CellHost::defaultPath(program), priority, cell::seqPortBytes<S>());
@@ -28,7 +30,7 @@ public:
         if (auto* p = port()) p->stateBytes = sizeof(S);
     }
 
-    S seq;
+    S seq;   ///< the sequencer; see above for when it may be touched
 
     /// @brief Hand the stretch to the cell. Never waits.
     void begin(const SeqWindow& w)
@@ -84,7 +86,7 @@ public:
     /// @brief Every note it holds, let go of.
     void silence(Seq1601::NoteSink& out) { LaneSink(out, seq.holding).release(~std::uint32_t{0}, 0); }
 
-    std::unique_ptr<CellHost> host;
+    std::unique_ptr<CellHost> host;             ///< its cell; null once it has been given away, and nothing here may be called then
     std::uint64_t played = 0, playedHere = 0;   ///< stretches the cell played, and the core
 
 private:

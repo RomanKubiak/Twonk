@@ -5,6 +5,9 @@
 #include <cmath>
 #include <cstdint>
 
+/// @file LiveKeys.cpp
+/// @brief The notes held, the bend and the wheel, as atomics.
+
 namespace live {
 namespace {
 

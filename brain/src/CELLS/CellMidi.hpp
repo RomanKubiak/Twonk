@@ -20,6 +20,9 @@
 /// sensing included, go into the port's ring as RtMidi delivers them; an output's ring is read
 /// by a thread of this service about every millisecond, cut into whole messages (running status
 /// and sysex understood) and sent. The device list is read again every two seconds.
+
+/// @brief Serves every cell that asked for devices: the control thread through @ref serve and @ref forget, and a
+///        thread of its own that empties the output ports.
 class CellMidi final : public CellRack::MidiService {
 public:
     CellMidi();
@@ -33,9 +36,11 @@ public:
     /// @brief Cuts a byte stream into whole MIDI messages (running status, sysex, realtime
     ///        bytes inside others); @p send gets each. For an output port; also tested alone.
     struct Splitter {
-        std::vector<unsigned char> msg;
-        unsigned char running = 0;
-        bool sysex = false;
+        std::vector<unsigned char> msg;   ///< The message being gathered.
+        unsigned char running = 0;   ///< Running status: the last channel message's status byte, 0 for none.
+        bool sysex = false;   ///< Inside a sysex, up to its 0xF7.
+        /// @brief The next byte of the stream. @p send(bytes, length) is called for each message @p b completes; the bytes
+        ///        are valid during the call only.
         template <typename Send> void feed(unsigned char b, Send send);
     };
 

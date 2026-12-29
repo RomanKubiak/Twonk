@@ -73,7 +73,7 @@ class Resonator {
 public:
     void prepare(float sampleRate);   ///< @brief Size the lines and clear everything. Allocates.
     void reset();
-    /// @brief Process a stereo block in place; @p values holds @ref paramCount of them.
+    /// @brief Process a stereo block in place; @p values holds @c paramCount of them.
     void process(float* left, float* right, unsigned int frames, const float* values);
 
     /// @brief What the block showed: for the panel.

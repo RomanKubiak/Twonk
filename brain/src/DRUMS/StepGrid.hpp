@@ -5,6 +5,9 @@
 
 #include <algorithm>
 
+/// @file StepGrid.hpp
+/// @brief Where the columns and rows of the x0x screen lie.
+
 /// @brief Column layout shared by the position row and the x0x view so both line up.
 ///
 /// Equal columns: the first for the track's options hexagon, then one per step of the current

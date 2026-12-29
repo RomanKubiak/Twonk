@@ -3,6 +3,9 @@
 #include <cstdarg>
 #include <cstdio>
 
+/// @file MidiDecoder.cpp
+/// @brief MIDI messages in words, (N)RPNs put together.
+
 // ---- decoding ---------------------------------------------------------------------------------
 
 std::string MidiDecoder::noteName(int note)

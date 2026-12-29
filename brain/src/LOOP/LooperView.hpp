@@ -15,6 +15,9 @@
 
 class Engine;
 
+/// @file LooperView.hpp
+/// @brief The LOOP page: the looper and its editor, with the SLICER on a tab.
+
 /// @brief The LOOP page: the live input, the racks of loops, and the editor.
 ///
 /// Across the top, the last N steps, beats or bars of the chosen input scroll past on the
@@ -31,6 +34,8 @@ public:
     void setStripShown(std::function<bool(int)> f) { stripShown = std::move(f); }
     /// @brief Where WAVs are loaded from and racks saved to (racks/ under it); "" = `<data>/loops`.
     void setLoopsFolder(std::string folder) { loopsDir = std::move(folder); }
+    /// @param engine not owned.
+    /// @param params not owned either.
     LooperView(Engine& engine, Parameters& params) : engine(engine), params(params), slicerView(engine)
     {
         slicerView.setFolder([this] { return loopsFolder(); });

@@ -11,6 +11,9 @@
 #include <cstddef>
 #include <cstdio>
 
+/// @file SamplerView.cpp
+/// @brief A sampler track's properties and its sound picker: see SamplerView.hpp.
+
 using namespace trackparams;
 
 namespace {

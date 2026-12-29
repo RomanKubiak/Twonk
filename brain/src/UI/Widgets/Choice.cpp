@@ -12,6 +12,9 @@
 #include <cstdio>
 #include <vector>
 
+/// @file Choice.cpp
+/// @brief The choice control and the one list window it opens.
+
 namespace widgets {
 
 namespace {

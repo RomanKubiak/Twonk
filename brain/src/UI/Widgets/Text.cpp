@@ -4,6 +4,9 @@
 #include <cmath>
 #include <string>
 
+/// @file Text.cpp
+/// @brief Text measured and drawn.
+
 namespace widgets {
 
 ImVec2 textSize(const char* text, float fontSize)

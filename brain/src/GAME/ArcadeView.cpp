@@ -12,6 +12,9 @@
 #include <cstdlib>
 #include <string>
 
+/// @file ArcadeView.cpp
+/// @brief NEON SIEGE drawn and played (ArcadeView.hpp).
+
 namespace g = widgets::glitch;
 using arcade::Game;
 

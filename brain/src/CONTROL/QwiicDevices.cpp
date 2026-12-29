@@ -13,6 +13,9 @@
 #include <sys/ioctl.h>
 #include <unistd.h>
 
+/// @file QwiicDevices.cpp
+/// @brief The I2C thread of the thermal camera and the display.
+
 namespace {
 
 constexpr int displayAddress = 0x70;

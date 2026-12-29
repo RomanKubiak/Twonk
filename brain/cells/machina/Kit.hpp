@@ -194,6 +194,9 @@ private:
 /// @brief One turn of a wave built from its harmonics, played at any pitch.
 class Wave {
 public:
+    /// @brief Work the turn out and start it.
+    /// @param hz the pitch it plays at, Hz; it also says how many harmonics fit.
+    /// @param phase where in the turn it starts, 0..1.
     /// @param level gives the amplitude of harmonic k (1, 2, 3 ...) of the wave; those above 20 kHz are left out.
     template <class Level>
     void build(float hz, float phase, Level level) {

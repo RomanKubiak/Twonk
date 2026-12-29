@@ -11,6 +11,9 @@
 #include <cstdlib>
 #include <string>
 
+/// @file PolyView.cpp
+/// @brief The POLY page: its tabs, and the panel of the synth chosen.
+
 PolyView::PolyView(Parameters& params, CellRack& rack) : params(params), rack(rack), hands(rack)
 {
     // for the headless screenshots: what is under the synth, the sequencer with something in it

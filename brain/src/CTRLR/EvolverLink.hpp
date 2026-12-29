@@ -28,6 +28,7 @@ class Prefs;
 /// on the control thread.
 class EvolverLink {
 public:
+    /// @brief Evolvers there can be: A and B the Teensy's two instances, C and D external ones.
     static constexpr int unitCount = 4;
     static constexpr int programBytes = 192;   ///< 128 parameters, then 64 sequencer steps
 
@@ -54,6 +55,7 @@ public:
     /// @param anchorTime see @p anchorTick.
     void follow(bool playing, bool paused, double bpm, double anchorTick, std::chrono::steady_clock::time_point anchorTime);
 
+    /// @brief Over the prefs the units' ports and channels are kept in (not owned).
     explicit EvolverLink(Prefs& prefs);
     ~EvolverLink();
     EvolverLink(const EvolverLink&) = delete;

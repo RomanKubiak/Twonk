@@ -18,16 +18,18 @@ class TransportLine {
 public:
     static constexpr int ppqn = 24;   ///< ticks per beat, as the transport counts them
 
+    /// @brief The line at one moment, for its reader to work with.
     struct Snapshot {
-        bool running = false;
+        bool running = false;           ///< else the line does not move: the anchor's tick is where it stands
         std::int64_t anchorFrame = 0;   ///< an audio frame...
         double anchorTick = 0.0;        ///< ... and the tick that falls on it (fractional)
-        double bpm = 120.0;
+        double bpm = 120.0;             ///< the tempo
         double rate = 48000.0;          ///< frames a second
 
-        double ticksPerFrame() const { return bpm / 60.0 * ppqn / rate; }
+        double ticksPerFrame() const { return bpm / 60.0 * ppqn / rate; }   ///< the line's slope
         /// @brief The tick at @p frame (negative before a start's anchor).
         double tickAt(std::int64_t frame) const { return anchorTick + static_cast<double>(frame - anchorFrame) * ticksPerFrame(); }
+        /// @brief The same for a place between two frames.
         double tickAt(double frame) const { return anchorTick + (frame - static_cast<double>(anchorFrame)) * ticksPerFrame(); }
         /// @brief The frame (fractional) that @p tick falls on.
         double frameAt(double tick) const { return static_cast<double>(anchorFrame) + (tick - anchorTick) / ticksPerFrame(); }

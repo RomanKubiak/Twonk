@@ -4,6 +4,9 @@
 
 class Schaltwerk;
 
+/// @file SchaltwerkView.hpp
+/// @brief The Schaltwerk's front panel.
+
 /// @brief The Schaltwerk's front panel (doepfer-schaltwerk-aufmacher.jpg), laid out for
 ///        the wide screen.
 ///
@@ -16,7 +19,9 @@ class Schaltwerk;
 /// values as bars (a tap picks the step, a drag up or down sets it).
 class SchaltwerkView {
 public:
+    /// @brief The panel of @p sequencer (not owned), Schaltwerk number @p number (from 1).
     SchaltwerkView(Schaltwerk& sequencer, int number) : sw(sequencer), number(number) {}
+    /// @brief Draw it and pass on what is pressed. Every frame it is shown.
     void draw(ImVec2 pos, ImVec2 size);
 
 private:

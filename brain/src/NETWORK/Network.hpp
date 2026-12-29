@@ -9,6 +9,9 @@
 #include <chrono>
 #include <string>
 
+/// @file Network.hpp
+/// @brief The loop server, the shared transport and live streaming, with their settings page.
+
 class Engine;
 class Prefs;
 class Transport;
@@ -28,6 +31,8 @@ class VideoCapture;
 /// stream.what ("session": the build host streams the network session, every core's sound). Everything on the UI thread.
 class Network {
 public:
+    /// @brief Over the app's engine, prefs, transport and camera capture (none owned). Reads its settings,
+    ///        and connects to the server when they say so.
     Network(Engine& engine, Prefs& prefs, Transport& transport, VideoCapture& grabber);
 
     /// @brief The settings as Prefs has them (again, after Prefs is loaded).
@@ -43,9 +48,9 @@ public:
     bool uploadLast();
 
     // for the transport bar
-    const NetClient& client() const { return net; }
-    const Streamer& streamer() const { return stream; }
-    const LoopRecorder& recorder() const { return loops; }
+    const NetClient& client() const { return net; }   ///< to read its status
+    const Streamer& streamer() const { return stream; }   ///< to read its status
+    const LoopRecorder& recorder() const { return loops; }   ///< to read its status
     bool following() const;   ///< online, and another core leads
 
 private:

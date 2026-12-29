@@ -5,6 +5,9 @@
 #include <complex>
 #include <cstdio>
 
+/// @file Drone.cpp
+/// @brief The grain and wavetable drone, and its built-in tables (Drone.hpp).
+
 namespace {
 
 constexpr double pi = 3.14159265358979323846;

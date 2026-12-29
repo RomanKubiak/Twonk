@@ -5,7 +5,7 @@
 /// @file Scope.hpp
 /// @brief SCOPE: an oscilloscope of two channels. The cell keeps the sweep, the panel draws it (cell::Trace).
 ///
-/// A sweep is @ref columns columns, each the least and the most the signal was in its time: so what is faster than the
+/// A sweep is @c columns columns, each the least and the most the signal was in its time: so what is faster than the
 /// screen shows as a band, and no spike is lost. Quicker than a sample a column it is a line between the samples.
 namespace rack {
 

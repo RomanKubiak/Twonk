@@ -18,8 +18,8 @@
 /// between the editor, the file and the board.
 class SynthPatches {
 public:
-    static constexpr int voiceCount = OdysseyLink::voiceCount;
-    static constexpr int modSlots = odyssey::modSlots;
+    static constexpr int voiceCount = OdysseyLink::voiceCount;   ///< the board's voices, each with a patch of its own
+    static constexpr int modSlots = odyssey::modSlots;   ///< mod matrix slots in a voice's patch
 
     /// @brief What each mod-matrix slot is wired to.
     ///

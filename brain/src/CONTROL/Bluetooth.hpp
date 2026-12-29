@@ -23,18 +23,21 @@
 /// being paired from here.
 class Bluetooth {
 public:
+    /// @brief A device BlueZ knows of.
     struct Device {
         std::string path;      ///< BlueZ's object
-        std::string address;
+        std::string address;   ///< "00:11:22:33:44:55", what every call here takes
         std::string name;      ///< "" when it has not said
         int rssi = 0;          ///< dBm while it is being heard, else 0
-        bool paired = false, connected = false;
+        /// @brief BlueZ keeps its key.
+        bool paired = false, connected = false;   ///< it is on the air with us now
         bool controller = false;   ///< says it is a game controller, or reads like one
         bool headphones = false;   ///< plays sound: headphones, a headset, a loudspeaker
     };
+    /// @brief All the screen shows of it.
     struct State {
         bool ready = false;        ///< there is a Bluetooth adapter and BlueZ answers
-        bool scanning = false;
+        bool scanning = false;   ///< looking for devices now
         std::string busy;          ///< the address something is being done to
         std::string message;       ///< what that is, or how the last one went
         bool failed = false;       ///< the message is of a failure
@@ -44,6 +47,7 @@ public:
     ~Bluetooth();
     /// @brief Keep the state fresh: called every frame while a page shows it. Starts the thread.
     void want();
+    /// @brief A copy of the state as last read (once a second while @ref want is called). Any thread.
     State state() const;
 
     /// @brief Called on the thread here with headphones just paired or connected from here. Set it
@@ -52,9 +56,12 @@ public:
 
     void scan(bool on);                         ///< @brief Look for devices, for up to a minute.
     void pair(const std::string& address);      ///< @brief Pair, trust (it may reconnect by itself) and connect.
+    /// @brief Connect a paired device. Like all of these it returns at once; nothing is asked while another
+    ///        device is being seen to (State::busy).
     void connect(const std::string& address);
-    void disconnect(const std::string& address);
+    void disconnect(const std::string& address);   ///< Let it go; the pairing stays.
     void forget(const std::string& address);    ///< @brief Remove the pairing.
+    /// @brief End the thread, waiting for what it is doing. Called by the owner before it goes.
     void stop();
 
     /// @brief What to say to a BlueZ error ("org.bluez.Error.AuthenticationFailed").

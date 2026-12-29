@@ -85,6 +85,9 @@
 
 #include <SDL.h>
 
+/// @file App.hpp
+/// @brief The application: its window, its main loop and every part it owns.
+
 class MidiControl;
 
 #include <chrono>

@@ -5,6 +5,9 @@
 #include <algorithm>
 #include <cmath>
 
+/// @file RollTools.cpp
+/// @brief The piano roll's tools worked out: QUANTIZE, HUMANIZE, GROOVE, GENERATE, CHOP, legato.
+
 namespace rolltools {
 
 namespace {

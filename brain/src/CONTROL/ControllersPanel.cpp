@@ -8,6 +8,9 @@
 #include <algorithm>
 #include <cstdio>
 
+/// @file ControllersPanel.cpp
+/// @brief The BLUETOOTH tab drawn.
+
 void ControllersPanel::draw(ImVec2 pos, ImVec2 size)
 {
     if (!bluetooth || !pads) return;

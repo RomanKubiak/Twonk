@@ -4,6 +4,9 @@
 #include <cmath>
 #include <cstdio>
 
+/// @file StepSeq.cpp
+/// @brief The step sequencer inside a synth: its controls, its clock, its steps.
+
 namespace {
 inline float clamp01(float v) { return std::clamp(v, 0.0f, 1.0f); }
 

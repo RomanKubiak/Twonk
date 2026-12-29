@@ -28,19 +28,20 @@
 /// It is plain memory: it goes to the sequencer's cell and back inside the sequencer.
 class KeyTrigger {
 public:
-    static constexpr int maxLanes = 8;
+    static constexpr int maxLanes = 8;   ///< the most lanes a sequencer can have
+    /// @brief What a key does: nothing, play while it is held, play until it is struck again, play once through.
     enum Mode : int { off, gate, latch, once, modeCount };
-    static constexpr int quantizeCount = 7;
-    static const char* modeName(int mode);
-    static const char* quantizeName(int quantize);
-    static int quantizeTicks(int quantize);   ///< 0: at once
+    static constexpr int quantizeCount = 7;   ///< OFF, 1/16 to 1/2, 1 BAR, 2 BARS
+    static const char* modeName(int mode);   ///< "LATCH"
+    static const char* quantizeName(int quantize);   ///< "1/16"
+    static int quantizeTicks(int quantize);   ///< the boundary's spacing in transport ticks, 0: at once
 
     // --- the settings -------------------------------------------------------------------------
-    int mode = off;
-    int quantize = 1;          ///< 1/16
+    int mode = off;   ///< a @ref Mode
+    int quantize = 1;          ///< its place in the list, 1: 1/16
     bool runOn = false;        ///< RUN ON, else RESTART
     bool each = false;         ///< a key for each lane, else one key for all
-    bool transpose = true;
+    bool transpose = true;     ///< a key moves the notes, by its distance from @ref zero
     int zero = 60;             ///< the key that does not transpose
     int first = 36;            ///< EACH: lane 1's key, the others' after it
     int channel = 0;           ///< 1-16 (0: any)
@@ -49,16 +50,18 @@ public:
     void load(const std::string& line);   ///< @brief Back again; what is not there stays.
 
     // --- the keyboard ---------------------------------------------------------------------------
-    /// @brief A key, struck or let go at tick @p at (now); @p next is the next tick to be played.
+    /// @brief A key, struck or let go at tick @p at (now); @p next is the next tick to be played,
+    ///        @p lanes how many the sequencer has now. Without a mode it does nothing.
     void key(bool on, int note, double at, std::int64_t next, int lanes);
     void letGo();              ///< @brief Nothing started, nothing held.
 
     // --- the sequencer --------------------------------------------------------------------------
-    bool active() const { return mode != off; }
+    bool active() const { return mode != off; }   ///< the keys are used: without one started it plays nothing
     /// @brief The transport stands: what is latched or held starts with it again.
     void rewind();
     /// @brief The transport starts at tick @p tick.
     void ready(std::int64_t tick);
+    /// @brief Which lanes stop and start at a tick.
     struct Change {
         std::uint32_t started = 0, stopped = 0;   ///< bit per lane; one started again is in both
         std::array<std::int64_t, maxLanes> origin{};   ///< the tick a started lane starts from: this one, or one just gone
@@ -67,9 +70,9 @@ public:
     Change at(std::int64_t tick);
     /// @brief ONCE: lane @p lane stops at tick @p tick.
     void endAt(int lane, std::int64_t tick) { lane_[static_cast<std::size_t>(lane)].stop = tick; }
-    std::uint32_t playing() const { return on; }
-    bool pending(int lane) const { return lane_[static_cast<std::size_t>(lane)].start != never; }
-    int semitones() const { return active() && transpose ? shift : 0; }
+    std::uint32_t playing() const { return on; }   ///< bit per lane: started and not stopped, as of the last tick asked for
+    bool pending(int lane) const { return lane_[static_cast<std::size_t>(lane)].start != never; }   ///< a start is waiting for its boundary, or for the transport
+    int semitones() const { return active() && transpose ? shift : 0; }   ///< what the notes are moved by now
 
 private:
     static constexpr std::int64_t never = INT64_MAX;
@@ -90,27 +93,34 @@ private:
     Few<int, 16> held;         ///< ALL: the keys down, the last struck last
 };
 
+/// @brief A note a lane has on.
+struct SoundingNote {
+    int target = 0, note = 0, sent = 0, lane = 0;   ///< note: as the sequencer asked for it; sent: as it went out, transposed
+};
+using SoundingNotes = Few<SoundingNote, 64>;   ///< in the order they were struck
+
 /// @brief What a sequencer plays through: its lanes muted and transposed as the keys say, and the
 ///        notes they hold known, so that a lane can be let go of.
-struct SoundingNote {
-    int target = 0, note = 0, sent = 0, lane = 0;
-};
-using SoundingNotes = Few<SoundingNote, 64>;
-
 class LaneSink final : public Seq1601::NoteSink {
 public:
+    /// @brief Passes on to @p to and keeps what is on in @p sounding (neither owned; both outlive it).
     LaneSink(Seq1601::NoteSink& to, SoundingNotes& sounding) : to(to), sounding(sounding) {}
     std::uint32_t muted = 0;   ///< bit per lane: no new notes
     int shift = 0;             ///< semitones on every note
 
+    /// @brief Which lane the calls after it are for.
     void lane(int l) override { current = l; }
     void noteOn(int target, int note, int velocity) override { noteOnAt(target, note, velocity, 0); }
     void noteOff(int target, int note) override { noteOffAt(target, note, 0); }
+    /// @brief Passed on transposed, unless its lane is muted.
     void noteOnAt(int target, int note, int velocity, std::uint64_t frame) override;
+    /// @brief Passed on as the note that went out for it, muted or not. One that is not on is left out.
     void noteOffAt(int target, int note, std::uint64_t frame) override;
+    /// @brief Passed on unless its lane is muted; no transposing.
     void shortAt(int target, int status, int data1, int data2, std::uint64_t frame) override;
+    /// @brief Passed on transposed, unless its lane is muted. A hit ends by itself, so it is not kept.
     void hit(const Hit& h) override;
-    void release(std::uint32_t lanes, std::uint64_t frame);   ///< @brief Every note those lanes hold, off.
+    void release(std::uint32_t lanes, std::uint64_t frame);   ///< @brief Every note those lanes hold, off at @p frame (0: now).
 
 private:
     bool silent() const { return (muted >> current) & 1u; }
@@ -121,8 +131,9 @@ private:
 
 /// @brief A stretch of the transport a sequencer plays: from the frame being heard to the horizon.
 struct SeqWindow {
+    /// @brief A key struck or let go, and the transport tick (fractional) it came at.
     struct Key { bool on = false; int note = 0; double tick = 0.0; };
-    TransportLine::Snapshot line;
+    TransportLine::Snapshot line;        ///< the transport as it is for all of the window
     std::int64_t now = 0, horizon = 0;   ///< frames
     bool atOnce = false;                 ///< no audio clock: what is played sounds when it is handed over
     Few<Key, 32> keys;                   ///< the keyboard's since the window before
@@ -130,15 +141,16 @@ struct SeqWindow {
 
 /// @brief What every note sequencer has besides itself: its place on the transport, its keys.
 struct SeqPlace {
-    std::int64_t nextTick = 0;
-    bool scheduling = false;
-    KeyTrigger keys;
+    std::int64_t nextTick = 0;   ///< the first transport tick not yet played
+    bool scheduling = false;     ///< it was running with the transport at the last window
+    KeyTrigger keys;         ///< how the keyboard plays it
     SoundingNotes holding;   ///< the notes it has on
 };
 
 /// @brief A note sequencer with its place and its keys: what goes to a cell, as bytes.
 template <class T> struct Keyed : T, SeqPlace {
     using T::T;
+    /// @brief The sequencer without the rest.
     using Sequencer = T;
 };
 
@@ -146,12 +158,16 @@ template <class T> struct Keyed : T, SeqPlace {
 /// - lanes(): how many it has now;
 /// - transport(running, now, sink): the transport's state, its own buttons;
 /// - playTick(tick, frame, framesPerTick, lanes, sink): transport tick @p tick for those lanes;
-/// - playFree(now, horizon, rate, lanes, sink): its clocks that are not the transport's;
+/// - playFree(now, horizon, rate, lanes, atOnce, sink): its clocks that are not the transport's;
+/// - onTheGrid(): its steps are counted from the transport's tick 0;
 /// - startLanes(which, others, origin): from the first step, tick @p origin its step 1; false when
 ///   the others' playing keeps it where it is;
 /// - keyStart(): a key has started some of it, for one with a START of its own;
 /// - stopLanes(which, others): they let go of nothing (the sink has) and stand at the start;
-/// - cycleTicks(lane): once through.
+/// - cycleTicks(lane): once through, in ticks.
+///
+/// The sets of lanes are bits, lane 0 the lowest. It runs where the sequencer is: in its cell, or in the core when
+/// the cell is late.
 template <class S> void playWindow(S& s, const SeqWindow& w, Seq1601::NoteSink& out)
 {
     constexpr double keyedSeconds = 0.04;   // keys: not much ahead, so a key is heard soon

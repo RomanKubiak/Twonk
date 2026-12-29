@@ -14,6 +14,9 @@ class Transport;
 class Tb303Bank;
 struct Tb303Pattern;
 
+/// @file Tb303View.hpp
+/// @brief The four 303s on the screen.
+
 /// @brief The 303 screen: four Open303 voices, each with its acid pattern, its knobs and the
 /// Devil Fish / TD-3-MO mods.
 ///

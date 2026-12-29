@@ -11,12 +11,13 @@
 ///        piano roll, and any number of 1601s, Schaltwerks, HIVEs and Dark Times (NoteSources).
 class NotesView : public View {
 public:
+    /// @brief The tabs over @p sources (not owned).
     explicit NotesView(NoteSources& sources) : sources(sources) {}
 
     const char* name() const override { return "NOTES"; }
     const char* alias() const override { return "notes"; }
     TabColours tabColours() const override { return {{IM_COL32(166, 122, 84, 255), IM_COL32(190, 156, 112, 255), IM_COL32(200, 150, 60, 255)}, 3}; }
-    LiveTarget liveTarget() const override;
+    LiveTarget liveTarget() const override;   ///< the source's shown; nothing of its own without one
     void draw(ImVec2 pos, ImVec2 size) override;
     /// @brief "HIVE", "DARK TIME 2"; a kind of which there is none is added.
     bool selectInside(const char* name) override;

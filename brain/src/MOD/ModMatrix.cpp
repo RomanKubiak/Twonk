@@ -9,6 +9,9 @@
 #include <cstdio>
 #include <sstream>
 
+/// @file ModMatrix.cpp
+/// @brief The routes applied, and the lists of their ends.
+
 namespace {
 
 constexpr const char* paramPrefix = "param:";

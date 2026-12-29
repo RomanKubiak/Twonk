@@ -5,6 +5,9 @@
 
 #include <cstdint>
 
+/// @file Transport.hpp
+/// @brief The transport: its state, its tempo, who it follows.
+
 /// @brief Play/stop state and tempo on top of the @ref Clock.
 class Transport {
 public:
@@ -32,10 +35,10 @@ public:
     void setSyncSource(SyncSource source) { syncSource = source; }  ///< @brief Choose the timing source.
     SyncSource sync() const { return syncSource; }                 ///< @brief Current timing source.
 
-    /// @brief How the MIDI clock is, for the screens: set by the App each frame.
-    enum class MidiClock { none, waiting, locked };   ///< no device marked CLOCK IN; nothing comes; followed
-    void setMidiClock(MidiClock state) { midiClockState = state; }
-    MidiClock midiClock() const { return midiClockState; }
+    /// @brief How the MIDI clock is: no device marked CLOCK IN; one is, but it has no tempo yet; followed.
+    enum class MidiClock { none, waiting, locked };
+    void setMidiClock(MidiClock state) { midiClockState = state; }   ///< the App, every frame
+    MidiClock midiClock() const { return midiClockState; }   ///< for the screens
     /// @brief Whether the tempo comes from outside now, so it cannot be set here.
     bool tempoFollows() const { return syncSource == SyncSource::midi && midiClockState == MidiClock::locked; }
 

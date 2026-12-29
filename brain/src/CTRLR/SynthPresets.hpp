@@ -18,22 +18,22 @@ struct SynthPreset {
     /// @brief A parameter and the value it takes, in the parameter's own units
     /// (Hz, seconds, an option index) - not wire values.
     struct Setting {
-        odyssey::Param id;
-        float value;
+        odyssey::Param id;   ///< the board's parameter
+        float value;   ///< in its own units, as above
     };
     /// @brief One modulation slot: how deep, and from where.
     struct Mod {
-        SynthPatches::Slot slot;
-        odyssey::ModSrc src;
+        SynthPatches::Slot slot;   ///< the parameter it drives
+        odyssey::ModSrc src;   ///< what drives it
         float depth;            ///< -1..1
     };
 
-    const char* name;
+    const char* name;   ///< as the picker shows it
     const char* blurb;          ///< the feature it is here to show
-    const Setting* settings;
-    std::size_t settingCount;
-    const Mod* mods;
-    std::size_t modCount;
+    const Setting* settings;   ///< @ref settingCount of them, a static table
+    std::size_t settingCount;   ///< how many
+    const Mod* mods;   ///< @ref modCount of them, a static table
+    std::size_t modCount;   ///< how many
 };
 
 /// @brief Every preset, in the order the picker shows them.

@@ -25,7 +25,7 @@
 /// never a wait.
 class ChipRack {
 public:
-    static constexpr int slots = 8;
+    static constexpr int slots = 8;   ///< each on a mixer track of its own
 
     ChipRack();
     ~ChipRack();
@@ -35,10 +35,11 @@ public:
     /// @brief Put a chip of @p type in @p slot (none empties it). Its knobs keep the values set
     ///        with @ref setParam, so set those after a change of chip.
     void setType(int slot, chip::Type type);
-    chip::Type type(int slot) const;
+    chip::Type type(int slot) const;   ///< none for an empty slot, or one there is not
+    /// @brief Knob @p index (its place in chip::params) of @p slot to @p value; the chip gets it at its next block.
     void setParam(int slot, int index, int value);
 
-    /// @brief A note on (velocity > 0) or off for @p slot. Any thread.
+    /// @brief MIDI note @p key on (velocity > 0) or off for @p slot. Any thread; past 256 waiting it is dropped.
     void note(int slot, int key, int velocity, std::uint64_t frame = 0);   ///< @p frame: on that sample of the audio clock (0: next block)
     /// @brief Every note of @p slot off.
     void allNotesOff(int slot);

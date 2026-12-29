@@ -17,6 +17,9 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
+/// @file NetClient.cpp
+/// @brief The socket thread: login, clock, uploads.
+
 using nlohmann::json;
 
 namespace {

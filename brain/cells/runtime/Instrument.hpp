@@ -22,6 +22,7 @@ public:
     void reset() override { synth.allNotesOff(); }
     void setParams(const float*, int) override {}
 
+    /// @brief One block: the controls, the buttons and the notes in, the sound and the states out. Notes start with the block.
     void process(const Io& io) override
     {
         static_assert(static_cast<int>(S::controlCount) <= static_cast<int>(ctlOn), "the synth's controls end before the common ones");
@@ -66,7 +67,7 @@ protected:
     virtual void fromCore(const Io& /*io*/, bool /*start*/) {}
     /// @brief After the sound: the synth's own states.
     virtual void toCore(const Io& /*io*/) {}
-    S synth;
+    S synth;   ///< The synth.
 
 private:
     bool first = true;

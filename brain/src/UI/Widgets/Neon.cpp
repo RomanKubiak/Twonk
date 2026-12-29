@@ -8,6 +8,9 @@
 #include <cmath>
 #include <cstdint>
 
+/// @file Neon.cpp
+/// @brief The neon letters, boxes and controls.
+
 namespace widgets {
 
 namespace {

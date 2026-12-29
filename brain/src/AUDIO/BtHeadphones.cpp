@@ -15,6 +15,9 @@
 #include <pthread.h>
 #include <vector>
 
+/// @file BtHeadphones.cpp
+/// @brief BlueALSA's PCM, and the thread that feeds it.
+
 namespace {
 using Clock = std::chrono::steady_clock;
 constexpr int looksEach = 4;                          // for headphones just chosen, or lost

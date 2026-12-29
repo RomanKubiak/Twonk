@@ -18,6 +18,9 @@
 #include <deque>
 #include <fstream>
 
+/// @file ChipSpeech.cpp
+/// @brief The speech chips: SP0256, Votrax SC-01A, TMS5220.
+
 namespace chip {
 namespace {
 

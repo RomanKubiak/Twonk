@@ -7,6 +7,9 @@
 #include <algorithm>
 #include <iterator>
 
+/// @file PanelSlider.cpp
+/// @brief The panel slider and its caps.
+
 namespace {
 
 /// The instrument's own cap colours rather than the theme's. Taken off a photograph of the

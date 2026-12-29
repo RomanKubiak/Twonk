@@ -145,12 +145,12 @@ public:
     void setTb303Param(int voice, int param, float value);
     /// @brief Set step @p step of 303 @p voice's pattern. Any thread.
     void setTb303Step(int voice, int step, int key, int octave, bool accent, bool slide, bool gate, bool tie = false);
-    /// @brief 303 @p voice's level, pan and mute as two gains into the mix. Any thread.
-    /// @brief Run the 303s' sequencers with the transport, at its tempo (the drum synth's LFOs take the tempo too). Any thread.
     /// @brief What 303 @p voice played last (MOD sources, MIDI out). Any thread.
     Tb303::Status tb303Status(int voice) const;
     /// @brief A 303 switched on or off (off: not rendered or mixed at all). Any thread.
     void setTb303Enabled(int voice, bool on);
+    /// @brief Run the 303s' sequencers with the transport, at its tempo @p bpm (the drum synth's LFOs
+    ///        take the tempo too). Any thread.
     void setTb303Transport(bool running, double bpm);
     /// @brief Play @p note on 303 @p voice, or let it go: notes from outside its pattern.
     void tb303Note(int voice, int note, bool on, std::uint64_t frame = 0);   ///< @p frame: on that sample (0: next block)
@@ -168,6 +168,7 @@ public:
     void setOutputPairs(int main, int phones);
     /// @brief A mixer track's or bus's output (ChannelMixer::setTrackOut / setBusOut). Any thread.
     void setTrackOut(int track, int code);
+    /// @brief The same for send bus @p bus's return.
     void setBusOut(int bus, int code);
     unsigned int outputChannels() const { return activeChannels; }   ///< what the device opened with
     /// @brief The sample rate and the buffer (a period, in frames; three of them) the device opens
@@ -180,16 +181,22 @@ public:
     /// @brief Output @p channel's gain (an output strip's fader and CUT), applied last. Any thread.
     void setOutputGain(int channel, float gain);
     // the ACID page's synths that come and go (Synths.hpp), @p index from 0: stand-ins for cells (SynthCell.hpp)
+    /// @name The synths by their type
+    /// Each kind has @c synths::each of them; an @p index past the ends is taken as the nearest one.
+    /// The engine owns them, for as long as it lives.
+    /// @{
     ProOneCell& proOne(int index);
     InstrumentCell& synth(int kind, int index);   ///< Any of them by its synths::Kind (not the POLY page's: they are the CellRack's).
     SynthCell<Pif>& pif(int index);
     SynthCell<Laika>& laika(int index);
     SynthCell<Lama>& lama(int index);
+    /// @}
     class NoteSampler& noteSampler();   ///< the sounds linked to the piano roll's notes, on the racks' mixer tracks
     SlicerCell& slicerCell();    ///< the LOOP page's SLICER, its cell (mixer track ChannelMixer::slicerTrack)
     Slicer& slicer();            ///< ... and its kit (the control thread's)
     void setCells(CellRack* rack);   ///< @brief What runs the POLY page's synth (mixer track ChannelMixer::polyTrack); null: none. Not owned.
     void setRackOut(int out, bool on);   ///< @brief Whether output @p out of the 99€ page's rack has a strip (mixer track ChannelMixer::rackTrack). Any thread.
+    /// @brief Wasp @p index, as the synths above.
     SynthCell<Wasp>& wasp(int index);
     Mc202& mc202();   ///< the ACID page's MC-202 (mixer track ChannelMixer::mc202Track)
     Additive& partials();   ///< the DRONE page's additive synth (mixer track ChannelMixer::partialsTrack)
@@ -223,11 +230,12 @@ public:
     /// @brief Which input pairs are linked into stereo strips (bit p: channels 2p+1 and 2p+2; from bit
     ///        8 the twonk mixer's). Any thread.
     void setInputLinks(unsigned links);
-    unsigned inputLinks() const;
+    unsigned inputLinks() const;   ///< as @ref setInputLinks was given; all linked to start with
     /// @brief How many channels the input device gives (0 until it has given any).
     int inputChannels() const;
     /// @brief Whether the twonk mixer's sound card is linked (MixerLink), and how it runs, for CONFIG.
     bool mixerLinked() const;
+    /// @brief Its rate, the drift of its clock, the ms in hand and the gaps, in words; "" when it is not linked.
     std::string mixerStatus() const;
     /// @brief The master on pair @p pair (0 - 7) of the twonk mixer's channels too; -1 not. Any thread.
     void setMixerMaster(int pair);

@@ -13,6 +13,9 @@
 #include <sys/mman.h>
 #include <unistd.h>
 
+/// @file HwH264.cpp
+/// @brief The hardware encoder, through V4L2.
+
 namespace {
 int xioctl(int fd, unsigned long request, void* arg)
 {

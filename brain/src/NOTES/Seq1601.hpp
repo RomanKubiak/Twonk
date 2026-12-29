@@ -57,13 +57,14 @@ public:
         lama1 = rack1 + e99::channels,                            ///< the ACID page's Acid Lamas
         targetCount = lama1 + synths::each
     };
-    /// @brief The target of a synth that comes and goes, and which one @p target is (kind -1: none).
+    /// @brief The target of a synth that comes and goes: @p kind a synths::Kind, @p index from 0.
     static constexpr int synthTarget(int kind, int index)
     {
         if (kind == synths::lama) return lama1 + index;
         constexpr int first[synths::kinds] = {proOne1, wasp, pif, laika, lama1, poly};
         return index > 0 ? moreSynths + synths::moreOf(kind, index) : first[kind];
     }
+    /// @brief The other way round: which synth @p target is, kind -1 when it is none that comes and goes.
     static constexpr synths::Id synthOf(int target)
     {
         for (int k = 0; k < synths::kinds; ++k)
@@ -79,11 +80,14 @@ public:
     /// @brief Receives the notes an output plays, whichever engine it is.
     struct NoteSink {
         virtual ~NoteSink() = default;
+        /// @brief @p note (MIDI) on engine @p target (a Seq1601::Target), now.
         virtual void noteOn(int target, int note, int velocity) = 0;
+        /// @brief The same note let go of, now.
         virtual void noteOff(int target, int note) = 0;
         /// @brief The same, to be heard at frame @p frame of the audio clock (0: now). A sink
         ///        that cannot time them plays them now.
         virtual void noteOnAt(int target, int note, int velocity, std::uint64_t frame) { (void)frame; noteOn(target, note, velocity); }
+        /// @brief The same for letting go.
         virtual void noteOffAt(int target, int note, std::uint64_t frame) { (void)frame; noteOff(target, note); }
         /// @brief The other channel messages (status without its channel).
         virtual void shortAt(int target, int status, int data1, int data2, std::uint64_t frame) { (void)target; (void)status; (void)data1; (void)data2; (void)frame; }
@@ -91,13 +95,13 @@ public:
         virtual void lane(int lane) { (void)lane; }
         /// @brief A HIVE's hit: on a drum track or, @c gate of the step long, a synth.
         struct Hit {
-            int lane = 0, target = 0;     ///< @c target as HiveTargets has it
-            int note = 60, velocity = 100;
-            float gate = 0.5f;
-            double stepSeconds = 0.0, stepFrames = 0.0;
-            std::uint64_t frame = 0;
+            int lane = 0, target = 0;     ///< the octagon from 0; @c target as HiveView::targetKind has it
+            int note = 60, velocity = 100;   ///< MIDI
+            float gate = 0.5f;   ///< how much of the step a synth's note sounds
+            double stepSeconds = 0.0, stepFrames = 0.0;   ///< the step's length, in both
+            std::uint64_t frame = 0;   ///< when it is heard, 0: now
         };
-        virtual void hit(const Hit& h) { (void)h; }
+        virtual void hit(const Hit& h) { (void)h; }   ///< a sink that plays none lets it by
     };
 
     /// @brief How the sixteen sliders are divided up, as the 1601's own switch does it.
@@ -141,9 +145,9 @@ public:
     Mode mode() const { return runMode; }     ///< @brief 8/2 or 16/1.
     void setMode(Mode m);                     ///< @brief Set it, re-clamping the length.
     Order order() const { return runOrder; }  ///< @brief In order, or at random.
-    void setOrder(Order o) { runOrder = o; }
+    void setOrder(Order o) { runOrder = o; }  ///< from the next step on
     Bus3 bus3() const { return bus3Mode; }    ///< @brief What the third bus does.
-    void setBus3(Bus3 b) { bus3Mode = b; }
+    void setBus3(Bus3 b) { bus3Mode = b; }    ///< from the next step on
 
     /// @brief The most stages this mode can run: eight per row, or all sixteen.
     int maxLength() const { return runMode == Mode::single ? allStages : rowStages; }
@@ -151,13 +155,13 @@ public:
     bool stagePlaying(int row, int column) const;
 
     int length() const { return steps; }      ///< @brief Stages played before looping.
-    void setLength(int value);                ///< @brief Set the length, clamped to 1..stages.
+    void setLength(int value);                ///< @brief Set the length, clamped to 1..@ref maxLength.
     int division() const { return divisionIndex; }  ///< @brief Index into SynthPattern::divisions.
     void setDivision(int index);                    ///< @brief Set the clock division.
 
     /// @brief START / STOP: whether it runs with the transport.
     bool enabled() const { return runEnabled; }
-    void setEnabled(bool on) { runEnabled = on; }
+    void setEnabled(bool on) { runEnabled = on; }   ///< stopped, it lets go of its notes at the next window
     std::vector<std::string> save() const;    ///< @brief Its settings, a line each.
     void load(const std::string& line);       ///< @brief One of them back.
 
@@ -179,14 +183,21 @@ public:
     ///        little ahead, on every tick that is a multiple of @ref ticksPerStep.
     void stepAt(std::uint64_t frame, NoteSink& notes);
     // --- from the keyboard, for playWindow (KeyTrigger.hpp) -------------------
-    int lanes() const { return rows; }
+    int lanes() const { return rows; }   ///< its rows, whether they are run as two or as one
+    /// @brief @ref run, as playWindow calls it.
     void transport(bool running, std::int64_t now, NoteSink& notes) { (void)now; run(running, notes); }
+    /// @brief Transport tick @p tick, heard at @p frame: a clock step, when one falls on it and @p lanes is not empty.
     void playTick(std::int64_t tick, std::uint64_t frame, double framesPerTick, std::uint32_t lanes, NoteSink& notes);
-    void playFree(std::int64_t, std::int64_t, double, std::uint32_t, bool, NoteSink&) {}
+    void playFree(std::int64_t, std::int64_t, double, std::uint32_t, bool, NoteSink&) {}   ///< nothing: it has no clock of its own
+    /// @brief Back to the first stage on tick @p from, unless a row of @p others is playing: the two share one clock.
+    ///        @return whether it did.
     bool startLanes(std::uint32_t which, std::uint32_t others, std::int64_t from);
+    /// @brief The rows in @p which play nothing now; with no @p others it stands at its start. Their notes are let go
+    ///        of by the caller.
     void stopLanes(std::uint32_t which, std::uint32_t others);
-    void onTheGrid() { origin = 0; }
-    void keyStart() {}
+    void onTheGrid() { origin = 0; }   ///< count the steps from the transport's tick 0
+    void keyStart() {}   ///< nothing: START / STOP stays as it is
+    /// @brief Once through its length, in ticks; skipped stages are not taken off.
     std::int64_t cycleTicks(int) const { return static_cast<std::int64_t>(steps) * ticksPerStep(); }
     int ticksPerStep() const;   ///< @brief Transport ticks a clock step lasts, at the division.
     /// @brief What the screen and the outputs show: the steps heard by frame @p frame.

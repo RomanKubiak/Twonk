@@ -15,10 +15,14 @@
 #include <string>
 #include <vector>
 
+/// @file AcidView.hpp
+/// @brief The ACID page: a tab for each instrument, and what is under it.
+
 /// @brief The ACID page: the four 303s on one page and the MC-202, which are always there, and as many
 ///        Pro-Ones, Wasps, PIFs, Laikas and Acid Lamas as were added (Synths.hpp), a tab each.
 class AcidView : public View {
 public:
+    /// @brief Over the 303s' page, the engine and the parameters (none owned).
     AcidView(Tb303View& tb303, Engine& engine, Parameters& params);
 
     const char* name() const override { return "ACID"; }

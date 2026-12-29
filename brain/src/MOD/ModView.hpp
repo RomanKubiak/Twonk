@@ -8,6 +8,9 @@
 #include <string>
 #include <vector>
 
+/// @file ModView.hpp
+/// @brief The small screen's MOD page: the control routes.
+
 /// @brief The MOD screen: the routes of the @ref ModMatrix, one row each.
 ///
 /// A row is [source] [amount] [destination]: the source and destination are picked by their
@@ -19,7 +22,8 @@ public:
 
     /// @name What there is to route, set by the app
     /// @{
-    std::function<widgets::PathEntries()> sources, targets;
+    /// @brief What can drive a route, by its path.
+    std::function<widgets::PathEntries()> sources, targets;   ///< what a route can drive, by its path
     std::function<std::vector<std::string>(const std::string& key)> path;   ///< @brief Where a route's end is, in use or not.
     widgets::PathMeter meter;                                               ///< @brief What a source gives now.
     std::function<void()> look;   ///< @brief Called for the first seconds the page is shown: look for the controls.

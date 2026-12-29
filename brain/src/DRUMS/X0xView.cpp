@@ -13,6 +13,9 @@
 #include <cctype>
 #include <cstdlib>
 
+/// @file X0xView.cpp
+/// @brief The DRUMS screen's tabs and kits: see X0xView.hpp.
+
 using namespace trackparams;
 
 namespace {

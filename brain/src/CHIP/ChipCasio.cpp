@@ -12,6 +12,9 @@
 #include <deque>
 #include <string>
 
+/// @file ChipCasio.cpp
+/// @brief The Casio chips: the uPD933 (CZ) and the uPD931 (MT-65).
+
 namespace chip {
 namespace {
 

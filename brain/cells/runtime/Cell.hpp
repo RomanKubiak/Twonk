@@ -16,11 +16,11 @@ namespace cell {
 
 /// @brief A block's audio and MIDI, as a @ref Processor sees it.
 struct Io {
-    const float* in[maxChannels];
-    float* out[maxChannelsOut];
-    unsigned int frames;
+    const float* in[maxChannels];   ///< The core's channels: 0-1 the slot's pair, 2-3 the sidechain. Valid during the call.
+    float* out[maxChannelsOut];   ///< To be filled, @c frames each. Valid during the call.
+    unsigned int frames;   ///< Up to @ref maxFrames; a parameter lock cuts a block into shorter pieces.
     const MidiEvent* midi;     ///< What the core sent since the last block, in order.
-    unsigned int midiCount;
+    unsigned int midiCount;   ///< How many of @c midi there are.
     MidiRing* midiOut;         ///< To the core: midiOut->push(event).
     Transport transport;       ///< When this block is heard (see cell::Transport).
     RawPort* rawIn;            ///< The raw devices asked for (Descriptor::rawMidiIn of them): ring.read()
@@ -54,6 +54,7 @@ public:
     /// @brief The values as set, just before a @ref setParams that has them moved by the core's modulation: for a
     ///        cell that has to know how far each was moved.
     virtual void setBase(const float* /*values*/, int /*count*/) {}
+    /// @brief Make the block: read @p io's inputs and messages, write its outputs. The instance's realtime thread.
     virtual void process(const Io& io) = 0;
     /// @brief Called when a block's sound is on its way to the core: a cell that is heavy, and uneven from block to
     ///        block, can make its next block here instead of in @ref process. A block that takes long then borrows
@@ -82,8 +83,8 @@ public:
 
 /// @brief What @ref run needs: the description, and one processor per instance.
 struct Spec {
-    void (*describe)(Descriptor& d);
-    std::unique_ptr<Processor> (*make)(int instance);
+    void (*describe)(Descriptor& d);   ///< Fills in what the cell is.
+    std::unique_ptr<Processor> (*make)(int instance);   ///< Makes instance @c instance, from 0.
 };
 
 /// @brief The cell's main: call it from main() and return what it returns. Arguments, as the

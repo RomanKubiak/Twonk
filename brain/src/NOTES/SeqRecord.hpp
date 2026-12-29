@@ -13,6 +13,7 @@ namespace rec {
 ///        A slider reaches a note its row's range does not by the range growing, octave by octave.
 class Seq1601Target final : public Target {
 public:
+    /// @brief Writes into @p seq (not owned).
     explicit Seq1601Target(Seq1601& seq) : seq(seq) {}
     std::string mute(int lane) const override;
     int steps() const override { return seq.length(); }
@@ -32,6 +33,7 @@ private:
 /// @brief A Schaltwerk: its tracks are the lanes. A step's note is its offset from the track's.
 class SchaltwerkTarget final : public Target {
 public:
+    /// @param sw what is written into (not owned).
     /// @param lane the track that says which step is heard.
     SchaltwerkTarget(Schaltwerk& sw, int lane) : sw(sw), first(lane) {}
     int steps() const override { return Schaltwerk::stepCount; }
@@ -55,6 +57,8 @@ private:
 ///        semitones; what the other steps played, they still do.
 class DarkTimeTarget final : public Target {
 public:
+    /// @brief @p unit says what it plays, @p settings are its parameters, which are written (neither owned); @p lane is the row
+    ///        that says which step is heard.
     DarkTimeTarget(const DarkTime& unit, const DarkTime::Settings& settings, int lane) : unit(unit), at(settings), first(lane) {}
     std::string mute(int lane) const override;
     int steps() const override { return unit.linked() == DarkTime::sixteen ? DarkTime::steps : DarkTime::rowSteps; }

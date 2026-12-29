@@ -5,6 +5,9 @@
 #include <cstddef>
 #include <utility>
 
+/// @file Track.cpp
+/// @brief Steps, swing and the position of one track: see Track.hpp.
+
 Track::Track(std::string name, int sampleTrack, int output)
     : trackName(std::move(name))
 {

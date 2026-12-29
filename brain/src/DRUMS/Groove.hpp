@@ -30,21 +30,22 @@ enum Field {
 
 /// @brief What a setting is called and may be.
 struct FieldInfo {
-    const char* key;
-    const char* label;
-    float min, max, step, def;
+    const char* key;   ///< In the parameter's id.
+    const char* label;   ///< On the knob.
+    /// The lowest value, the highest, a knob's step ...
+    float min, max, step, def;   ///< ... and the value it starts at.
 };
 const FieldInfo& info(int field);
 
-constexpr int loopCount = 4;
-constexpr const char* loopNames[loopCount] = {"1 BAR", "2 BARS", "4 BARS", "NEVER"};
+constexpr int loopCount = 4;   ///< Choices of LOOP.
+constexpr const char* loopNames[loopCount] = {"1 BAR", "2 BARS", "4 BARS", "NEVER"};   ///< Their names; the last never repeats.
 constexpr int barTicks = 96;   ///< Transport ticks (24 PPQN) in a 4/4 bar.
 
 /// @brief A track's settings.
 struct Settings {
     Settings();
-    std::array<float, fieldCount> v;
-    bool on() const { return v[preset] >= 0.5f && v[amount] > 0.0f; }
+    std::array<float, fieldCount> v;   ///< By @ref Field.
+    bool on() const { return v[preset] >= 0.5f && v[amount] > 0.0f; }   ///< @brief Whether it does anything: a preset is chosen and AMOUNT is up.
 };
 
 /// @brief What is done to a hit.

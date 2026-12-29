@@ -17,6 +17,9 @@
 #include <cmath>
 #include <cstdio>
 
+/// @file PartialsPanel.cpp
+/// @brief PARTIALS drawn: the spectrum, the shapes, the camera, the keys (PartialsPanel.hpp).
+
 namespace {
 constexpr float pi = 3.14159265f;
 using A = Additive;

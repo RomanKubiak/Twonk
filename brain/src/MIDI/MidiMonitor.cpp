@@ -9,6 +9,9 @@
 #include <cstdio>
 #include <ctime>
 
+/// @file MidiMonitor.cpp
+/// @brief Listening to every input for the monitor.
+
 // ---- listening --------------------------------------------------------------------------------
 
 struct MidiMonitor::Impl {

@@ -3,6 +3,9 @@
 #include <string>
 #include <vector>
 
+/// @file Laika.cpp
+/// @brief The Laika's controls and its voice (Laika.hpp).
+
 using namespace soviet;
 
 namespace {

@@ -5,6 +5,9 @@
 #include <algorithm>
 #include <vector>
 
+/// @file Touch.cpp
+/// @brief The fingers past the first, and what each holds.
+
 namespace widgets::touch {
 
 namespace {

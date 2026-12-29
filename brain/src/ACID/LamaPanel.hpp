@@ -13,14 +13,20 @@ class Engine;
 class Parameter;
 class Parameters;
 
+/// @file LamaPanel.hpp
+/// @brief The ACID LAMA's face.
+
 /// @brief The ACID LAMA's face: a neon monk before a synthwave sun, his mouth, brows and halo moved by what he sings,
 ///        the pad that sings under a finger, the knobs; under them his keys or his sequencer.
 ///
 /// Drawn after the idea of AudioNerdz's Delay Lama (a singing monk over a pad and a few knobs); the picture is our own.
 class LamaPanel {
 public:
-    /// @param index which of the ACID LAMAs, from 0.
+    /// @brief Over the engine that plays it and the parameters its knobs are (neither owned). @p index: which
+    ///        of them, from 0.
     LamaPanel(Engine& engine, Parameters& params, int index) : engine(engine), params(params), index(index) {}
+    /// @brief Draw it and take its touches, fitted into @p size at @p pos (screen pixels) and centred. Every frame it shows.
+    /// @p seq: his step sequencer under him in place of the keys.
     void draw(ImVec2 pos, ImVec2 size, bool seq);
 
 private:

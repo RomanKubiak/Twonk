@@ -18,16 +18,18 @@
 
 namespace cell {
 
+/// @brief One lock: which parameter, its value, from when and for how long.
 struct Lock {
     std::uint32_t frame = 0;    ///< In its block.
     std::uint32_t index = 0;    ///< The cell's parameter.
-    float value = 0.0f;
+    float value = 0.0f;   ///< In the parameter's own units (an option's: its index).
     std::uint32_t frames = 0;   ///< How long it holds.
 };
 
-constexpr int lockEvents = 3;
+constexpr int lockEvents = 3;   ///< MIDI ring events one lock takes.
 constexpr std::uint8_t lockMark = 0x10;   ///< The first one's status; the next two follow it.
 
+/// @brief Writes @p k as the events to push into the ring, in this order.
 inline void encodeLock(const Lock& k, MidiEvent (&out)[lockEvents])
 {
     for (int i = 0; i < lockEvents; ++i) {
@@ -117,6 +119,7 @@ public:
         here = 0;
         newCount = taken = 0;
     }
+    /// @brief Forgets every lock, those that hold and those to come.
     void clear() { heldCount = newCount = taken = 0, here = 0, next = 0; }
 
 private:

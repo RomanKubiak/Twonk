@@ -9,6 +9,9 @@
 #include <cmath>
 #include <vector>
 
+/// @file Knob.cpp
+/// @brief The knobs: how they turn, their bodies and scales.
+
 namespace widgets {
 
 namespace {

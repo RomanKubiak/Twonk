@@ -15,6 +15,9 @@
 #include <string>
 #include <vector>
 
+/// @file CtrlrView.hpp
+/// @brief The CTRLR page: editors for instruments outside, from ctrlr6 device files.
+
 class RtMidiIn;
 
 class MidiHub;
@@ -43,6 +46,7 @@ class Parameters;
 /// in the prefs folder) and come back at the next start.
 class CtrlrView : public View {
 public:
+    /// @brief Over the registry the instances' parameters go into and the hub they send through (not owned).
     CtrlrView(Parameters& params, MidiHub& hub) : params(params), hub(hub) {}
     ~CtrlrView() override;
 

@@ -20,8 +20,8 @@
 /// again at the next block.
 namespace cell {
 
-constexpr int maxSlices = 64;
-constexpr int slicerVoices = 16;
+constexpr int maxSlices = 64;   ///< Slices a kit can have.
+constexpr int slicerVoices = 16;   ///< Voices the cell plays at once.
 constexpr std::uint32_t slicerBankFrames = 64u * 48000u;   ///< a bank: 64 s at 48 kHz
 
 /// @brief A slice's settings, each a float; the sample's are the defaults, a slice's own the ones
@@ -52,13 +52,15 @@ enum SliceField : int {
 
 /// @brief How a field is shown and set: its name, range, default and whether it is a choice.
 struct SliceFieldSpec {
-    const char* id;
-    const char* label;
-    float min, max, def;
+    const char* id;   ///< The key it is kept under in a kit's file and a session.
+    const char* label;   ///< The name on the screen.
+    /// Its range, in the units of @ref SliceField, ...
+    float min, max, def;   ///< ... and its default.
     int options;   ///< > 0: a choice of that many (named by @ref sliceFieldOption)
     bool log;      ///< a knob over it is logarithmic
 };
 
+/// @brief How field @p f is shown and set. @p f is a @ref SliceField and is not checked.
 inline const SliceFieldSpec& sliceField(int f)
 {
     static const SliceFieldSpec specs[sfFieldCount] = {
@@ -86,6 +88,7 @@ inline const SliceFieldSpec& sliceField(int f)
     return specs[f];
 }
 
+/// @brief The name of choice @p v of field @p f; "" when the field has no such choice.
 inline const char* sliceFieldOption(int f, int v)
 {
     static const char* offOn[] = {"OFF", "ON"};
@@ -102,9 +105,10 @@ inline const char* sliceFieldOption(int f, int v)
 
 /// @brief One slice: its frames in the sample, its key, the fields it has locked.
 struct KitSlice {
-    std::uint32_t start, end;   ///< frames, end past its last
+    /// Its first frame in the sample ...
+    std::uint32_t start, end;   ///< ... and the one past its last.
     std::uint32_t lock;         ///< bit f: field f is the slice's own
-    float value[sfFieldCount];
+    float value[sfFieldCount];   ///< By @ref SliceField; one counts only where @c lock has its bit.
 };
 
 /// @brief How the keys play the kit.
@@ -113,26 +117,27 @@ enum KeyMode : std::uint32_t {
     keysChromatic,   ///< the selected slice across the keys, at its pitch on the base note
 };
 
+/// @brief The kit as the cell plays it: the sample's place and settings, and its slices.
 struct Kit {
     std::uint32_t bank;          ///< the bank the sample is in, 0 or 1
     std::uint32_t frames;        ///< its length; 0: no sample
     std::uint32_t rate;          ///< the rate it was taken at
     float beats;                 ///< how many beats it lasts (for SYNC); 0: unknown
-    std::uint32_t sliceCount;
+    std::uint32_t sliceCount;   ///< How many of @c slice are filled.
     std::int32_t baseNote;       ///< slice 0's key, or the chromatic slice's root
-    std::uint32_t keyMode;
+    std::uint32_t keyMode;   ///< @ref KeyMode
     std::int32_t chromaticSlice; ///< the slice the keys play in keysChromatic
     float gain;                  ///< the kit's level, linear
     float velocity;              ///< 0 .. 1: how much the key's velocity sets the level
     float value[sfFieldCount];   ///< the sample's settings: every slice's, unless locked
-    KitSlice slice[maxSlices];
+    KitSlice slice[maxSlices];   ///< The slices, by index.
 };
 
 /// @brief The memory after cell::Shared.
 struct SlicerPort {
     // the core's
     alignas(cacheLine) std::atomic<std::uint32_t> kitSeq;   ///< odd while the kit is written
-    Kit kit;
+    Kit kit;   ///< The kit; read it only between two equal, even values of @c kitSeq.
     // the cell's
     alignas(cacheLine) std::atomic<std::uint32_t> reading;  ///< the bank its voices read + 1 (0: none)
     std::atomic<std::uint32_t> kitTaken;                    ///< the kitSeq it last took
@@ -140,9 +145,10 @@ struct SlicerPort {
     std::atomic<std::int32_t> voiceSlice[slicerVoices];     ///< the slice each plays (-1: the whole sample)
     std::atomic<float> auditionAt;                          ///< the whole sample's playhead (AUDITION), < 0 stopped
     // the banks: left then right, slicerBankFrames each
-    alignas(cacheLine) float bank[2][2][slicerBankFrames];
+    alignas(cacheLine) float bank[2][2][slicerBankFrames];   ///< By bank, channel and frame.
 };
 
+/// @brief The bytes the SLICER's cell needs after cell::Shared (Shared::extraBytes).
 constexpr std::size_t slicerPortBytes() { return sizeof(SlicerPort); }
 
 /// @brief The SLICER's controls in the panel block (besides the common ones of cell/Instrument.hpp).

@@ -6,6 +6,9 @@
 #include <algorithm>
 #include <cmath>
 
+/// @file Hardware.cpp
+/// @brief Lamps, keys, toggles and knobs as hardware has them.
+
 namespace widgets {
 
 namespace {

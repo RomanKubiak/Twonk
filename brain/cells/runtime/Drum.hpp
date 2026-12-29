@@ -35,6 +35,7 @@
 
 namespace cell {
 
+/// @brief One voice of drum model @p S as the runtime's Processor; what @p S must have is above.
 template <class S> class DrumProcessor : public Processor {
 public:
     void prepare(float sampleRate) override
@@ -49,6 +50,7 @@ public:
     }
     void setParams(const float*, int) override {}
 
+    /// @brief Renders the block piece by piece, each hit struck on its frame.
     void process(const Io& io) override
     {
         static_assert(static_cast<int>(S::controlCount) <= static_cast<int>(ctlOn), "the model's controls end before the common ones");
@@ -113,7 +115,7 @@ public:
     }
 
 protected:
-    S synth;
+    S synth;   ///< The model.
 
 private:
     DrumHitReader reader;

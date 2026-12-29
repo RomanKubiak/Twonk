@@ -11,12 +11,13 @@
 
 namespace mesh {
 
-constexpr int modeCount = 16;
-constexpr int bodyCount = 8;
+constexpr int modeCount = 16;   ///< Modes each body rings with.
+constexpr int bodyCount = 8;   ///< How many of @ref Body there are.
 
 /// @brief The bodies, in the order of the BODY choice.
 enum Body : int { membrane, tom, bar, marimba, plate, bell, bowl, block };
 
+/// @brief The bodies' names as the panel shows them, by @ref Body.
 inline const char* const bodyNames[bodyCount] = {"MEMBRANE", "TOM", "BAR", "MARIMBA", "PLATE", "BELL", "BOWL", "BLOCK"};
 
 /// @brief Mode @p k's frequency over the lowest, for body @p b.

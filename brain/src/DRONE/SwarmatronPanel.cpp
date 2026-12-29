@@ -12,6 +12,9 @@
 #include <cstdio>
 #include <vector>
 
+/// @file SwarmatronPanel.cpp
+/// @brief The Swarmatron's front panel drawn (SwarmatronPanel.hpp).
+
 // The plate is laid out in a 1000 x 600 space (its teal face, from photo 1 of the guide's
 // panel), the case around it; everything scales to the page.
 namespace {

@@ -33,41 +33,56 @@
 /// audio thread; a source is built on the control thread and handed over whole.
 class Drone {
 public:
+    /// @brief The values, each 0..1; @ref valueText says what one stands for.
+    ///
+    /// SCAN is a speed, -4 .. +4 times, still at 0.5; SIZE 5 ms .. 1 s; DENSITY 1 .. 300 grains a second;
+    /// PITCH SPREAD up to 24 semitones; NOTE C1 .. C7; DETUNE up to 50 cents; TONE 100 Hz .. 20 kHz, open at
+    /// the top; ATTACK and RELEASE 10 ms .. 20 s; SKEW is where in a grain its window peaks.
     enum Value : int {
         position, scan, scatter, size, density, jitter, pitchSpread, stereo, reverse,
         note, detune, tone, level, attack, release, skew, valueCount
     };
-    static const char* valueName(int value);
+    static const char* valueName(int value);   ///< "PITCH SPREAD"; in small letters with _ for a space it is the parameter's key
     /// @brief What value @p v of @p which stands for, as text ("120ms", "C3", "+0.4x").
     static std::string valueText(int which, float v);
 
+    /// @brief How the source is played (see the class).
     enum Mode : int { grain, wavetable, modeCount };
+    /// @brief How the scan moves on: round, to and fro, at random, not at all.
     enum ScanMode : int { loopScan, pingPong, drift, freeze, scanModeCount };
+    /// @brief A grain's shape; tukey is flat with short ends, decay is struck and dies away.
     enum Window : int { hann, triangle, tukey, decay, windowCount };
+    /// @brief What PITCH SPREAD's random interval is rounded to.
     enum Quantize : int { free, semitones, chordTones, octaves, quantizeCount };
-    static constexpr int chordCount = 8;
+    static constexpr int chordCount = 8;   ///< UNISON .. CLUSTER, of four notes each
+    /// @name The settings' names, as the screen shows them
+    /// A number out of range gets the nearest.
+    /// @{
     static const char* modeName(int m);
     static const char* scanModeName(int m);
     static const char* windowName(int w);
     static const char* quantizeName(int q);
     static const char* chordName(int c);
+    /// @}
     static constexpr int frameSizes = 5;              ///< 256 .. 4096
-    static int frameSize(int index) { return 256 << index; }
-    static constexpr int builtinCount = 6;
-    static const char* builtinName(int index);
+    static int frameSize(int index) { return 256 << index; }   ///< samples, for @p index 0..4
+    static constexpr int builtinCount = 6;   ///< tables made here
+    static const char* builtinName(int index);   ///< "SAW TO SQUARE"
 
     /// @brief What it plays: a loop (read where it is) and/or a table, with the wavetable's mipmaps.
     struct Source {
         Looper::LoopPtr loop;                ///< a recording, read in place (GRAIN)
-        std::vector<float> left, right;      ///< or audio of its own (a built-in, as frames end to end)
-        int frame = 2048, frames = 0;        ///< the wavetable: frames of this many samples...
-        static constexpr int levels = 5;     ///< ...each band-limited to frame/2, /8, /32, /128, /512 harmonics
+        /// Or audio of its own (a built-in, as frames end to end).
+        std::vector<float> left, right;
+        /// The wavetable: samples a frame, and how many frames.
+        int frame = 2048, frames = 0;
+        static constexpr int levels = 5;     ///< copies of a frame, each band-limited to frame/2, /8, /32, /128, /512 harmonics
         std::vector<float> table;            ///< [frame][level][sample]
         float rate = 48000.0f;               ///< the audio's sample rate
-        std::string name;
-        const float* l() const { return loop ? loop->left.data() : left.data(); }
-        const float* r() const { return loop ? loop->right.data() : right.data(); }
-        std::size_t length() const { return loop ? loop->left.size() : left.size(); }
+        std::string name;   ///< the loop's or the table's, for the screen
+        const float* l() const { return loop ? loop->left.data() : left.data(); }   ///< the audio grains read, left
+        const float* r() const { return loop ? loop->right.data() : right.data(); }   ///< ... and right
+        std::size_t length() const { return loop ? loop->left.size() : left.size(); }   ///< its samples a side
     };
     /// @brief A loop as a source: read in place for grains, cut into @p frame-sample cycles for the
     ///        wavetable. Control thread (it does the FFTs).
@@ -76,32 +91,38 @@ public:
     static std::shared_ptr<const Source> builtin(int index, float rate);
 
     Drone();
+    /// @brief Take the output's rate (Hz) and empty the live input's ring. Allocates: while the audio device is stopped.
     void prepare(unsigned int sampleRate);
     /// @brief Play @p source from now (null: nothing). Control thread; the old one is kept until
     ///        the audio thread cannot be using it (@ref collect).
     void setSource(std::shared_ptr<const Source> source);
+    /// @brief Null: none. For the control thread, which keeps it alive.
     const Source* currentSource() const { return active.load(std::memory_order_acquire); }
     /// @brief Let go of sources replaced over a second ago. Control thread, now and then.
     void collect(double now);
 
     // --- settings, any thread ---------------------------------------------------------------
+    /// @brief Value @p which (a @ref Value) to @p v, 0..1; an unknown one is ignored.
     void setValue(int which, float v) { if (which >= 0 && which < valueCount) values[static_cast<std::size_t>(which)].store(v, std::memory_order_relaxed); }
+    /// @brief Without the modulation; @p which is not checked.
     float valueOf(int which) const { return values[static_cast<std::size_t>(which)].load(std::memory_order_relaxed); }
-    std::atomic<bool> on{false};
+    std::atomic<bool> on{false};   ///< it sounds; off, it plays its release out
+    /// The settings, by their enumerations; the chord 0 .. chordCount - 1, its voices 1 .. 4.
     std::atomic<int> mode{grain}, scanMode{loopScan}, window{hann}, quantize{free}, chord{0}, voices{1};
-    std::atomic<bool> sync{false};
-    std::atomic<int> division{1};            ///< synced: the note value the scan crosses the source in
+    std::atomic<bool> sync{false};   ///< the scan goes by the transport's beat (not in FREEZE)
+    std::atomic<int> division{1};            ///< synced: the time the scan crosses the source in, 0..5: 32, 16, 8, 4, 2, 1 beats
     /// @brief KEYS: notes play it - a held note opens it and is its pitch (ON still holds it open).
     std::atomic<bool> keys{false};
     /// @brief LIVE INPUT: grains from the audio input as it comes, kept for the last
     ///        @ref liveSeconds (FREEZE stops the keeping, so a moment can be held and scanned).
     std::atomic<bool> live{false};
-    static constexpr float liveSeconds = 8.0f;
+    static constexpr float liveSeconds = 8.0f;   ///< the ring's length
     /// @brief A note for KEYS: on (@p velocity > 0) or off. One thread only (the MIDI hub's).
     void noteEvent(int note, int velocity);
 
     // --- audio thread ------------------------------------------------------------------------
-    /// @brief Modulate value @p which for the next block (see fx::Slot::setMod).
+    /// @brief Modulate value @p which for the next block (see fx::Slot::setMod): @p source is a value a
+    ///        sample of that block, not owned; the next @ref render uses it and forgets it.
     void setMod(int which, float depth, const float* source);
     /// @brief Render a block into @p left and @p right (overwritten). @return false when silent.
     bool render(float* left, float* right, unsigned int frames, double beat, double beatsPerFrame, bool running,
@@ -110,8 +131,9 @@ public:
     // --- for the screen ----------------------------------------------------------------------
     float scanShown() const { return scanAt.load(std::memory_order_relaxed); }   ///< where the scan is, 0..1
     /// @brief The live grains' positions (0..1 of the source) and how far through they are, 0..1.
+    /// @return how many there are, 64 at most.
     int grainsShown(std::array<float, 64>& where, std::array<float, 64>& age) const;
-    float levelShown() const { return envShown.load(std::memory_order_relaxed); }
+    float levelShown() const { return envShown.load(std::memory_order_relaxed); }   ///< the gate's fade, 0..1
     /// @brief The live input's ring, for drawing: its audio, its length, where it writes now.
     const float* liveRing(std::size_t& length, std::size_t& writing) const
     {

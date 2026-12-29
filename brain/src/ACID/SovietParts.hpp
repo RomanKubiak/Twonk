@@ -14,7 +14,7 @@
 /// data sheets' limits (no published SPICE card was found, and no part was measured).
 namespace soviet {
 
-constexpr float pi = 3.14159265f;
+constexpr float pi = 3.14159265f;   ///< (single precision)
 
 /// @brief tanh, near enough (exact at 0, 1 from +-3).
 inline float softTanh(float x)
@@ -35,9 +35,11 @@ inline float blep(float t, float dt)
 }
 
 /// @brief The two-transistor astable (KT315 x2, 1k8 collectors, base timing resistors to the rail,
-///        cross-coupling capacitors): the PIF's oscillator. Its waveform is followed exactly - the
+///        cross-coupling capacitors): the pifpaf's oscillator. Its waveform is followed exactly - the
 ///        off base charging through Rt, the off collector through its load - and it flips when
 ///        the base reaches the transistor's threshold; the collector's fall is band-limited.
+///
+/// The PIF does not run it: Pif.hpp's oscillator was measured from the instrument. The tests do.
 struct Multivibrator {
     static constexpr float rail = 6.2f;       ///< the KS162A's rail
     static constexpr float load = 1850.0f;    ///< a collector's 1k8 and the base it charges into
@@ -75,12 +77,15 @@ struct Multivibrator {
         return std::sqrt(lo * hi);
     }
 
+    /// The timing resistor (ohms), the capacitor (farads), the rail (volts).
     float rt = 10000.0f, c = 47e-9f, vcc = rail;
-    float base = -5.0f, collector = low;   ///< the off transistor's
+    /// The off transistor's, in volts.
+    float base = -5.0f, collector = low;
     bool firstOn = true;                   ///< the first transistor is the one conducting
     bool fell = false;                     ///< its collector fell in the last step
-    float pending = 0.0f;
+    float pending = 0.0f;   ///< the last step's output, kept a step for the band-limiting
 
+    /// @brief As switched on; the parts keep their values.
     void reset() { base = -5.0f; collector = low; firstOn = true; pending = 0.0f; fell = false; }
 
     /// @brief @p dt on. @return the first collector, in volts (a step late, for the band-limiting).
@@ -138,7 +143,9 @@ inline float powerAmp(float volts)
 
 /// @brief A biquad, transposed direct form II.
 struct Biquad {
+    /// The coefficients (a0 is 1) and the state.
     float b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, z1 = 0, z2 = 0;
+    /// @brief One sample.
     float run(float x)
     {
         const float y = b0 * x + z1;
@@ -146,7 +153,8 @@ struct Biquad {
         z2 = b2 * x - a2 * y;
         return y;
     }
-    void clear() { z1 = z2 = 0.0f; }
+    void clear() { z1 = z2 = 0.0f; }   ///< the state only
+    /// @brief A 12 dB an octave low-pass at @p fc Hz (at most 0.45 of @p fs), run at @p fs Hz.
     static Biquad lowpass(float fc, float q, float fs)
     {
         const float w = 2.0f * pi * std::min(fc, 0.45f * fs) / fs, cw = std::cos(w), alpha = std::sin(w) / (2.0f * q), a0 = 1.0f + alpha;
@@ -158,6 +166,7 @@ struct Biquad {
         b.a2 = (1.0f - alpha) / a0;
         return b;
     }
+    /// @brief The high-pass; @p fc is not limited.
     static Biquad highpass(float fc, float q, float fs)
     {
         const float w = 2.0f * pi * fc / fs, cw = std::cos(w), alpha = std::sin(w) / (2.0f * q), a0 = 1.0f + alpha;
@@ -173,21 +182,25 @@ struct Biquad {
 
 /// @brief Takes an oversampled signal down: a fourth-order Butterworth at 0.45 of the output rate.
 struct Decimator {
-    std::array<Biquad, 2> s;
+    std::array<Biquad, 2> s;   ///< in series
+    /// @brief For an output at @p rate Hz, its input @p over times that.
     void prepare(float rate, int over)
     {
         const float fs = rate * static_cast<float>(over);
         s = {Biquad::lowpass(0.45f * rate, 0.5411961f, fs), Biquad::lowpass(0.45f * rate, 1.3065630f, fs)};
     }
+    /// @brief Every oversampled sample goes in; the last of each @c over is the output.
     float run(float x) { return s[1].run(s[0].run(x)); }
 };
 
 /// @brief What the set makes with nothing played: the mains adapter's ripple (100 Hz and its
 ///        harmonics, a little 50), and the amplifier's hiss. About 1 rms; fades in and out.
 struct SetNoise {
+    /// The mains' cycle (0..1), the fade (0..1), the hiss after its filter.
     float phase = 0.0f, level = 0.0f, hiss = 0.0f;
-    std::uint32_t seed = 0x5051u;
-    bool silent() const { return level < 1e-4f; }
+    std::uint32_t seed = 0x5051u;   ///< the hiss's
+    bool silent() const { return level < 1e-4f; }   ///< faded out
+    /// @brief One sample at @p rate Hz, fading toward @p on.
     float run(bool on, float rate)
     {
         level += ((on ? 1.0f : 0.0f) - level) * (60.0f / rate);
@@ -206,9 +219,12 @@ struct SetNoise {
 
 /// @brief The keys, from the thread that plays them to the audio thread (one producer).
 struct KeyQueue {
+    /// @brief A key down (@c on 1) or up (0), and its MIDI note.
     struct Event { std::uint8_t on, note; };
-    std::array<Event, 64> events{};
+    std::array<Event, 64> events{};   ///< a ring
+    /// Events taken and put since the start; the place in the ring is the remainder.
     std::atomic<unsigned> head{0}, tail{0};
+    /// @brief Put a key; dropped when the queue is full. The producer's thread.
     void push(bool on, int note)
     {
         const unsigned t = tail.load(std::memory_order_relaxed);
@@ -221,6 +237,7 @@ struct KeyQueue {
     {
         for (unsigned h = head.load(std::memory_order_relaxed); h != tail.load(std::memory_order_acquire); ++h) f(events[h % events.size()]);
     }
+    /// @brief Take the oldest into @p e. Audio thread. @return false when there is none.
     bool pop(Event& e)
     {
         const unsigned h = head.load(std::memory_order_relaxed);

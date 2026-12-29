@@ -22,23 +22,28 @@
 /// use; the camera is read ten times a second, but only while something asks for its picture.
 class QwiicDevices {
 public:
+    /// @brief The camera's picture, 8 by 8, degrees C.
     using Picture = ThermalPartials::Picture;
 
     ~QwiicDevices();
+    /// @brief Start the thread that looks for both; again while it runs does nothing.
     void start();
     void stop();   ///< @brief Stop reading, and leave the display dark.
 
+    /// @brief Whether the camera answers now. Any thread.
     bool camera() const { return cameraThere.load(std::memory_order_relaxed); }
+    /// @brief Whether the display answers now. Any thread.
     bool display() const { return displayThere.load(std::memory_order_relaxed); }
     /// @brief The latest picture (degrees C, row 0 on top, turned as chosen), and that it is still
     ///        wanted: called every frame by whoever shows or plays it.
-    /// @param seen The number of the picture last read; changed when there is a new one.
+    /// @param[out] out  The picture.
+    /// @param[in,out] seen The number of the picture last read; changed when there is a new one.
     /// @return Whether there is a picture (@p out is only written then).
     bool picture(Picture& out, std::uint64_t& seen);
 
     /// @brief How the picture is turned (@ref ThermalPartials::turned), for how the sensor is fixed.
     int way() const { return turn.load(std::memory_order_relaxed); }
-    void setWay(int w) { turn.store(w & 7, std::memory_order_relaxed); }
+    void setWay(int w) { turn.store(w & 7, std::memory_order_relaxed); }   ///< 0..7, only the low three bits taken; any thread
 
     /// @brief The display's memory for up to four characters ("." is not shown).
     static std::array<std::uint8_t, 16> segments(const std::string& text);

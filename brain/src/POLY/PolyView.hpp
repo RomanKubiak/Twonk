@@ -10,6 +10,9 @@
 class CellRack;
 class Parameters;
 
+/// @file PolyView.hpp
+/// @brief The POLY page.
+
 /// @brief The POLY page: polyphonic synths that are cells, a tab each, added and removed on demand.
 ///
 /// Up to synths::each at once, whichever each is (CellRack::polyNames; today the JD-990, the M1, the Virus C, the VALVE, the PRO-600 and the DEXED). Which is
@@ -18,11 +21,12 @@ class Parameters;
 /// the one shown.
 class PolyView : public View {
 public:
+    /// @brief The page. @p params say which synths there are, @p rack runs their cells; neither is owned.
     PolyView(Parameters& params, CellRack& rack);
 
     const char* name() const override { return "POLY"; }
     const char* alias() const override { return "jd990"; }
-    LiveTarget liveTarget() const override;
+    LiveTarget liveTarget() const override;   ///< the synth shown; nothing of its own when there is none
     /// @brief The JD-990's four tones: pink, cyan, yellow, green.
     TabColours tabColours() const override
     {

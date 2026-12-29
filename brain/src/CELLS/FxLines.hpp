@@ -10,7 +10,7 @@
 /// CellRack and kept by the session). The line is a MIDI destination (MidiHub::fxOut) and a target of
 /// the sequencers (Seq1601::fx1), so notes go to that one effect, on any channel.
 namespace fxlines {
-constexpr int count = 16;
+constexpr int count = 16;   ///< How many lines there are.
 
 /// @brief What is on each line now ("RESONATOR"), "" for nothing. The control thread, only.
 inline std::array<std::string, count>& effects()
@@ -26,5 +26,6 @@ inline const char* name(int line)
     shown[i] = "FX " + std::to_string(i + 1) + (effects()[i].empty() ? "" : " " + effects()[i]);
     return shown[i].c_str();
 }
+/// @brief Whether an effect is on @p line; false for a line there is not. The control thread, only.
 inline bool used(int line) { return line >= 0 && line < count && !effects()[static_cast<std::size_t>(line)].empty(); }
 }  // namespace fxlines

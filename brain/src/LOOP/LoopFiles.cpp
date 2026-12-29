@@ -10,6 +10,9 @@
 #include <fstream>
 #include <sstream>
 
+/// @file LoopFiles.cpp
+/// @brief Loops from and to WAV files, racks on disk, and the hits in a loop: see LoopFiles.hpp.
+
 namespace loopfiles {
 
 namespace fs = std::filesystem;

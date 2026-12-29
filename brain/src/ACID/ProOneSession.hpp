@@ -11,11 +11,12 @@
 /// @brief Sessions from before the ACID page's Pro-One was the board (ProOneBoard.hpp): their knobs, moved to where the
 ///        board sounds the nearest to what they had.
 
-/// The line a session has since then.
+/// @brief The line a session has since then: without it the knobs in it are the old ones.
 inline constexpr const char* proOneBoardLine = "proone board\n";
 
 /// @brief After @p body is in @p params: the Pro-Ones it sets, converted when it is an old one.
-/// @return How many were.
+///        Control thread.
+/// @return How many were converted.
 inline int convertProOnes(const std::string& body, Parameters& params)
 {
     if (body.rfind(proOneBoardLine, 0) == 0 || body.find(std::string("\n") + proOneBoardLine) != std::string::npos) return 0;

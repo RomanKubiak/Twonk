@@ -8,6 +8,9 @@
 #include <cstdio>
 #include <string>
 
+/// @file VoiceMidiOut.cpp
+/// @brief The choosers of a MIDI OUT (VoiceMidiOut.hpp).
+
 bool midiOutChoice(const char* id, const char* title, int& destination, ImVec2 size, const char* prefix)
 {
     const std::vector<int> list = MidiHub::outputChoices(destination);

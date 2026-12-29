@@ -3,6 +3,9 @@
 #include <algorithm>
 #include <cmath>
 
+/// @file Swarmatron.cpp
+/// @brief The SWARM: its oscillators, filter and envelope (Swarmatron.hpp).
+
 namespace {
 constexpr float twoPi = 6.28318530718f;
 

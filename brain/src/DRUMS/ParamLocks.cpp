@@ -15,6 +15,9 @@
 #include <cstdlib>
 #include <sstream>
 
+/// @file ParamLocks.cpp
+/// @brief What can be locked, and the locks on their way to the engine: see ParamLocks.hpp.
+
 using namespace trackparams;
 
 namespace {

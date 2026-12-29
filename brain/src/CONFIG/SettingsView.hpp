@@ -14,10 +14,13 @@
 #include <string>
 #include <vector>
 
+/// @file SettingsView.hpp
+/// @brief The CONFIG page and what it changes in the App.
+
 class OdysseyLink;
 class Prefs;
 
-/// @brief Settings screen, in five tabs: AUDIO, MIDI, CONTROL, LOCATIONS and UI.
+/// @brief Settings screen, in eight tabs: AUDIO, MIDI, CONTROL, LOCATIONS, UI, MOD, NETWORK and CELLS.
 ///
 /// Every multi-way setting is a "- name +" choice whose name opens a scrolling list, the
 /// same control as everywhere else. Device and port lists are read when a tab is shown
@@ -30,7 +33,8 @@ public:
         std::string name;           ///< the first one's name, as SDL has it
         int touches = 0;            ///< fingers down since start
         double secondsAgo = -1.0;   ///< since the last one; negative = none yet
-        float x = 0.0f, y = 0.0f;   ///< where it was, 0..1
+        /// @brief Where the last touch was, across the screen, 0..1.
+        float x = 0.0f, y = 0.0f;   ///< and down it, 0..1
     };
 
     /// @brief What the screen changes that belongs to the App rather than to a part it holds.

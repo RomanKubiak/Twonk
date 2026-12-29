@@ -17,6 +17,9 @@
 #include <cmath>
 #include <cstdio>
 
+/// @file TransportBar.cpp
+/// @brief The top bar drawn: its buttons, the tempo, the readout blocks.
+
 namespace {
 
 const char* stateName(Transport::State state)
@@ -178,9 +181,9 @@ void TransportBar::draw(ImVec2 pos, float width)
     static constexpr icons::Device pictures[blockCount] = {icons::Device::pi, icons::Device::odyssey, icons::Device::evolver,
                                                            icons::Device::prophet, icons::Device::xiao, icons::Device::network,
                                                            icons::Device::live};
-    /// @param glyphs small icons before the lines (the CPU block's chip and memory), or none
-    /// @param after  drawn after the second line, given where it ends (the throttle bolt)
-    /// @return whether it was drawn; it is the last item then, @c false for a hidden one
+    // glyphs: small icons before the lines (the CPU block's chip and memory), or none
+    // after: drawn after the second line, given where it ends (the throttle bolt)
+    // returns whether it was drawn; it is the last item then, @c false for a hidden one
     const auto block = [&](Block which, bool there, bool warn, bool glyphs = false,
                            const std::function<void(float x, float y, float size)>& after = {}) {
         // a machine not there, or switched off, is not shown at all

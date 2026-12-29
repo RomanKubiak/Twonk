@@ -26,6 +26,7 @@
 /// a page on PITCH 2 plays VCO 2 - as it starts, A and B, with C on the filter.
 class Laika {
 public:
+    /// @brief The panel's controls (a knob 0..1, a switch its position), then the step sequencer's.
     enum Control : int {
         v1Coarse, v1Fine, v1Fm1, v1Fm1Src, v1Fm2, v1Fm2Src, v1Pw, v1Pwm, v1PwmSrc, v1Kbd,
         v2Coarse, v2Fine, v2Fm1, v2Fm1Src, v2Fm2, v2Fm2Src, v2Pw, v2Pwm, v2PwmSrc, v2Sync,
@@ -43,39 +44,47 @@ public:
         sqDest, sqAmount = sqKnobs + StepSeq::amount, sqPage = sqKnobs + StepSeq::page,
         controlCount = sqKnobs + StepSeq::count
     };
+    /// @brief The control of @p step's knob (0..15) on @p page (0..2).
     static int sqKnob(int page, int step) { return sqKnobs + StepSeq::knob(page, step); }
-    static int sqGate(int step) { return sqGates + step; }
-    static int sqFlow(int step) { return sqFlows + step; }
-    /// @brief The destinations a page can take, and what position @p d is: -1 OFF, -2 PITCH 1, -3 PITCH 2, else
-    ///        a control.
-    static int sqDestCount();
+    static int sqGate(int step) { return sqGates + step; }   ///< the control of its SKIP / OFF / ON switch
+    static int sqFlow(int step) { return sqFlows + step; }   ///< the control of its STOP / CONT / JUMP switch
+    static int sqDestCount();   ///< positions of a page's destination switch
+    /// @brief What position @p d of that switch goes to: -1 OFF, -2 PITCH 1 (VCO 1), -3 PITCH 2 (VCO 2), else a control.
     static int sqDestControl(int d);
+    /// @brief A control: its key in the parameters' ids, its name, its positions (0: a knob, 0..1) and its default.
     struct Spec { const char* key; const char* name; int positions; float def; };
-    static const Spec& spec(int c);
-    static const char* positionName(int c, int position);
+    static const Spec& spec(int c);   ///< of control @p c, clamped into the list
+    static const char* positionName(int c, int position);   ///< the name of @p position of switch @p c; "" for a knob
 
     Laika();
+    /// @brief Take the output's rate (Hz; 0 is taken as 48000) and start from silence. Not while @ref render runs.
     void prepare(unsigned int sampleRate);
+    /// @brief Control @p c to @p v: a knob 0..1, a switch its position. Any thread; an unknown @p c is ignored.
     void set(int c, float v) { if (c >= 0 && c < controlCount) controls[static_cast<std::size_t>(c)].store(v, std::memory_order_relaxed); }
+    /// @brief As set, without what the sequencer adds; @p c is not checked.
     float get(int c) const { return controls[static_cast<std::size_t>(c)].load(std::memory_order_relaxed); }
-    std::atomic<bool> on{false};
+    std::atomic<bool> on{false};   ///< the power: off, it plays its release out
     std::atomic<float> midiBend{0.0f};   ///< -1..1: two semitones either way
 
+    /// @brief A MIDI note down (velocity 0: up), for the next block; how hard makes no difference.
+    /// One thread only: the queue has one producer. A full queue (64) drops the event.
     void noteOn(int note, int velocity) { keys.push(velocity > 0, note); }
-    void noteOff(int note) { keys.push(false, note); }
-    void allNotesOff() { panic.store(true, std::memory_order_release); }
+    void noteOff(int note) { keys.push(false, note); }   ///< from the thread of @ref noteOn
+    void allNotesOff() { panic.store(true, std::memory_order_release); }   ///< any thread: at the next block every key is let go
 
+    /// @brief Render a block, the same in both channels. Audio thread.
+    /// @return false when it rests (nothing held, the envelopes run down); the block is then left as it was.
     bool render(float* left, float* right, unsigned int frames);
     /// @brief The transport, for the sequencer's TEMPO. Audio thread, before render.
     void setTransport(double beat, double beatsPerFrame, bool running) { seq.setTransport(beat, beatsPerFrame, running); }
     void sqMonitor(bool on) { seq.setMonitor(on); }   ///< @brief Being recorded (StepSeq::setMonitor). Audio thread.
-    void sqReset() { seq.reset(); }
-    void sqAdvance() { seq.advance(); }
-    void sqJump(int step) { seq.jump(step); }
-    int sqStepShown() const { return seq.stepShown(); }
-    bool sqHaltedShown() const { return seq.haltedShown(); }
-    bool gateShown() const { return gateLed.load(std::memory_order_relaxed); }
-    float lfoShown() const { return lfoLed.load(std::memory_order_relaxed); }
+    void sqReset() { seq.reset(); }   ///< back to the first step. Any thread, as the next two: taken at the next block
+    void sqAdvance() { seq.advance(); }   ///< one step on
+    void sqJump(int step) { seq.jump(step); }   ///< to @p step (0..15), running again if a STOP halted it
+    int sqStepShown() const { return seq.stepShown(); }   ///< -1, or the step it is on
+    bool sqHaltedShown() const { return seq.haltedShown(); }   ///< a STOP switch halted it
+    bool gateShown() const { return gateLed.load(std::memory_order_relaxed); }   ///< a key, or the sequencer, holds the gate
+    float lfoShown() const { return lfoLed.load(std::memory_order_relaxed); }   ///< 0..1, its sine; 0.5 the middle
 
     static float lfoHz(float k) { return 0.2f * std::pow(100.0f, k); }             ///< 0.2 .. 20 Hz
     static float attackSeconds(float k) { return 0.005f * std::pow(1000.0f, k); }  ///< 5 ms .. 5 s
@@ -85,8 +94,8 @@ public:
     /// @brief The filter on its own (public for the tests): one oversampled step, its four stages'
     ///        coefficient @p g, the feedback @p k (4 is the edge of oscillation).
     struct Ladder {
-        std::array<float, 4> s{};
-        float process(float x, float g, float k);
+        std::array<float, 4> s{};   ///< the stages' capacitors
+        float process(float x, float g, float k);   ///< @p x in; @return the fourth stage
     };
 
 private:

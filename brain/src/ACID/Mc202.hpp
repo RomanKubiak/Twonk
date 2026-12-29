@@ -31,6 +31,7 @@
 /// thread, nothing allocated there.
 class Mc202 {
 public:
+    /// @brief The panel's controls: a knob or slider 0..1, a switch its position.
     enum Control : int {
         lfoRate, lfoDelay,
         vcoMod, vcoRange, pulseWidth, pwSource,
@@ -42,22 +43,26 @@ public:
         accentMode, cycle, sync, swap,
         controlCount
     };
+    /// @brief A control: its key in the parameters' ids, its name, its positions (0: a knob, 0..1) and its default.
     struct Spec { const char* key; const char* name; int positions; float def; };
-    static const Spec& spec(int c);
-    static const char* positionName(int c, int position);
+    static const Spec& spec(int c);   ///< of control @p c, clamped into the list
+    static const char* positionName(int c, int position);   ///< the name of @p position of switch @p c; "" for a knob
 
     // --- the sequence --------------------------------------------------------------------------
     static constexpr int maxNotes = 512;   ///< a channel's (the unit holds 2600 steps in all)
+    /// @brief A note or a rest of the sequence.
     struct Note {
         std::uint8_t pitch = 60;   ///< MIDI note
         std::uint8_t flags = 0;    ///< accent, portamento
         std::uint16_t step = 24;   ///< step time, 48 a quarter note
         std::uint16_t gate = 12;   ///< gate time, the same units (0: a rest)
     };
+    /// Bits of Note::flags.
     static constexpr std::uint8_t accentFlag = 1, portaFlag = 2;
+    /// @brief One of the two channels: its notes, played one after the other.
     struct Channel {
-        std::array<Note, maxNotes> notes{};
-        int count = 0;
+        std::array<Note, maxNotes> notes{};   ///< the first @c count are the sequence
+        int count = 0;   ///< 0: the channel plays nothing
     };
     /// @brief A channel's notes as they are (UI thread).
     const Channel& channel(int ch) const { return seq[static_cast<std::size_t>(ch & 1)]; }
@@ -69,44 +74,56 @@ public:
         f(seq[static_cast<std::size_t>(ch & 1)]);
         seqVersion.fetch_add(1, std::memory_order_acq_rel);   // even: done
     }
-    /// @brief The sequence as session lines ("mc202 CH PITCH STEP GATE FLAGS ...") and back.
+    /// @brief The sequence as session lines, one a channel: "mc202 CH PITCH.STEP.GATE.FLAGS ...", CH 0 or 1. UI thread.
     std::string capture() const;
+    /// @brief Take one session line, replacing its channel's notes. UI thread. @return whether it was one of these.
     bool apply(const std::string& line);
-    void clearAll();
+    void clearAll();   ///< both channels empty. UI thread
 
     Mc202();
+    /// @brief Take the output's rate (Hz; 0 is taken as 48000) and start from silence. Not while @ref render runs.
     void prepare(unsigned int sampleRate);
 
     // --- settings, any thread ---------------------------------------------------------------------
+    /// @brief Control @p c to @p v: a knob 0..1, a switch its position. An unknown @p c is ignored.
     void set(int c, float v) { if (c >= 0 && c < controlCount) controls[static_cast<std::size_t>(c)].store(v, std::memory_order_relaxed); }
+    /// @brief As set; @p c is not checked.
     float get(int c) const { return controls[static_cast<std::size_t>(c)].load(std::memory_order_relaxed); }
-    std::atomic<bool> on{false};
-    std::atomic<bool> transportRunning{false};
-    std::atomic<float> transportTempo{120.0f};
+    std::atomic<bool> on{false};   ///< the power: off, it plays its release out
+    std::atomic<bool> transportRunning{false};   ///< the transport's, followed with SYNC on
+    std::atomic<float> transportTempo{120.0f};   ///< BPM, with SYNC on
     std::atomic<bool> running{false};   ///< its own START / STOP (sync off)
 
     // --- notes, one producer (MIDI, or the screen's keys): play the synth live -----------------------
+    /// @brief A MIDI note down (velocity 0: up), for the next block; how hard makes no difference.
+    /// A full queue (64) drops the event.
     void noteOn(int note, int velocity);
-    void noteOff(int note);
+    void noteOff(int note);   ///< the key up
 
     // --- CH-2's notes, out to MIDI: the audio thread puts them, the app takes them -------------------
-    struct OutEvent { std::uint64_t frame; std::uint8_t note, velocity; };   ///< velocity 0: off
+    /// @brief A note on its way out: the frame of the audio clock it falls on, the MIDI note, its velocity
+    ///        (0: off, 127 with ACCENT, else 96).
+    struct OutEvent { std::uint64_t frame; std::uint8_t note, velocity; };
+    /// @brief The next one waiting, into @p e. Control thread, the only taker. @return false when there is none.
     bool popOut(OutEvent& e);
     void setFrameCounter(std::uint64_t f) { frameAt = f; }   ///< the block's first frame (audio thread)
 
     // --- audio thread --------------------------------------------------------------------------------
+    /// @brief Render a block, the same in both channels.
+    /// @return false when it is off and its release is over; the block is then left as it was.
     bool render(float* left, float* right, unsigned int frames);
 
     // --- for the screen ------------------------------------------------------------------------------
+    /// @brief The note of channel @p ch started last, from 0.
     int playingIndex(int ch) const { return playIndexShown[static_cast<std::size_t>(ch & 1)].load(std::memory_order_relaxed); }
-    bool gateShown() const { return gateLed.load(std::memory_order_relaxed); }
-    float lfoShown() const { return lfoLed.load(std::memory_order_relaxed); }
+    bool gateShown() const { return gateLed.load(std::memory_order_relaxed); }   ///< the synth's gate
+    float lfoShown() const { return lfoLed.load(std::memory_order_relaxed); }   ///< 0..1, its triangle before DELAY
 
-    static float attackSeconds(float k);
-    static float decaySeconds(float k);
-    static float releaseSeconds(float k);
-    static float lfoHz(float k);
-    static float tempoBpm(float k) { return 40.0f + 260.0f * k; }
+    static float attackSeconds(float k);   ///< 2 ms .. 1.5 s
+    static float decaySeconds(float k);   ///< 2 ms .. 5 s
+    static float releaseSeconds(float k);   ///< 1 ms .. 5 s
+    static float lfoHz(float k);   ///< 0.1 .. 30 Hz
+    static float tempoBpm(float k) { return 40.0f + 260.0f * k; }   ///< its own TEMPO, 40 .. 300 BPM
 
 private:
     std::array<std::atomic<float>, controlCount> controls;

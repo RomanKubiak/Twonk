@@ -24,62 +24,68 @@
 /// and read here; what the sources are now is published back for the screens.
 class ModEngine {
 public:
-    static constexpr int lfoCount = 4;
-    static constexpr int envCount = 4;
+    static constexpr int lfoCount = 4;   ///< sources 0 ..
+    static constexpr int envCount = 4;   ///< the sources after them
     static constexpr int sourceCount = lfoCount + envCount;   ///< LFO 1-4, then ENV 1-4
-    static constexpr int maxStages = 8;
-    static constexpr int routeCount = 16;
-    static constexpr int maxFrames = 8192;
+    static constexpr int maxStages = 8;   ///< an envelope's stages at most
+    static constexpr int routeCount = 16;   ///< routes to effects' values
+    static constexpr int maxFrames = 8192;   ///< the longest block; what is past it is not filled
 
+    /// @brief An LFO's wave. SAMPLE & HOLD takes a new random value each cycle, SMOOTH RANDOM glides to it.
     enum Shape : int { sine, triangle, sawUp, sawDown, square, pulse, sampleHold, smoothRandom, shapeCount };
-    static const char* shapeName(int shape);
-    /// @brief How an envelope stage travels from where it starts to its level.
+    static const char* shapeName(int shape);   ///< as the screen shows it; an index out of range is taken as the nearest one
+    /// @brief How an envelope stage travels from where it starts to its level: @ref travel.
     enum Curve : int { bend, sCurve, step, hold, curveCount };
-    static const char* curveName(int curve);
+    static const char* curveName(int curve);   ///< as @ref shapeName
     /// @brief What starts an envelope.
     enum Trigger : int { manual, transportStart, sixteenth, eighth, beat, twoBeats, bar, twoBars, fourBars, triggerCount };
-    static const char* triggerName(int trigger);
+    static const char* triggerName(int trigger);   ///< as @ref shapeName
     /// @brief The note values a synced time can take, slowest first, and their beats.
     static constexpr int divisionCount = 18;
-    static const char* divisionName(int division);
+    static const char* divisionName(int division);   ///< "1/4", as @ref shapeName
+    /// @brief How long note value @p division is, in quarter notes: 32 (8/1) .. 0.125 (1/32).
     static double divisionBeats(int division);
 
+    /// @brief One LFO's settings.
     struct Lfo {
-        std::atomic<int> shape{sine};
+        std::atomic<int> shape{sine};   ///< a @ref Shape
         std::atomic<float> hz{1.0f};           ///< free rate, 0.01 Hz .. audio rate
-        std::atomic<bool> sync{false};
+        std::atomic<bool> sync{false};   ///< its cycle is a note value, locked to the beat; else free, in Hz
         std::atomic<int> division{8};          ///< synced: its cycle, a note value
         std::atomic<float> phase{0.0f};        ///< where its cycle starts, 0..1
         std::atomic<float> width{0.5f};        ///< PULSE's duty cycle
         std::atomic<bool> unipolar{false};     ///< 0..1 instead of -1..1
         std::atomic<bool> retrigger{true};     ///< back to its phase when the transport starts
     };
+    /// @brief One stage of an envelope: where to, how long, along what curve.
     struct Stage {
         std::atomic<float> level{0.0f};        ///< where it goes, 0..1
         std::atomic<float> seconds{0.1f};      ///< how long, free
         std::atomic<int> division{14};         ///< how long, synced
         std::atomic<float> bendAmount{0.0f};   ///< BEND: -1 (fast then slow) .. 1 (slow then fast)
-        std::atomic<int> curve{bend};
+        std::atomic<int> curve{bend};   ///< a @ref Curve
     };
+    /// @brief One envelope's settings: @ref stages stages, one after the other. No stage waits for a key.
     struct Env {
-        std::atomic<int> stages{4};
-        std::atomic<int> trigger{bar};
-        std::atomic<bool> loop{false};
+        std::atomic<int> stages{4};   ///< in use, 1..maxStages
+        std::atomic<int> trigger{bar};   ///< a @ref Trigger
+        std::atomic<bool> loop{false};   ///< after the last stage back to @ref loopFrom; else it ends there
         std::atomic<int> loopFrom{1};          ///< 0-based stage the loop goes back to
         std::atomic<bool> sync{false};         ///< the stages last note values
         std::atomic<unsigned> pressed{0};      ///< bumped by trigger(): a manual start
-        std::array<Stage, maxStages> stage;
+        std::array<Stage, maxStages> stage;   ///< only the first @ref stages count
     };
+    /// @brief From a source to a value of an effect.
     struct Route {
         std::atomic<int> source{-1};           ///< 0..sourceCount-1, -1 off
         std::atomic<int> slot{-1};             ///< ChannelMixer slot, -1 none
-        std::atomic<int> param{0};
+        std::atomic<int> param{0};   ///< which of the effect's values
         std::atomic<float> depth{0.0f};        ///< -1..1 of the value's range
     };
 
-    std::array<Lfo, lfoCount> lfo;
-    std::array<Env, envCount> env;
-    std::array<Route, routeCount> route;
+    std::array<Lfo, lfoCount> lfo;   ///< their settings; any thread
+    std::array<Env, envCount> env;   ///< their settings; any thread
+    std::array<Route, routeCount> route;   ///< kept here for the mixer, which applies them
 
     ModEngine();
     void prepare(unsigned int sampleRate);   ///< @brief While the audio device is stopped.
@@ -98,10 +104,13 @@ public:
     const float* buffer(int source) const { return buffers[static_cast<std::size_t>(source)].data(); }
 
     // --- any thread: what they are now, for the screens --------------------------------------
+    /// @brief Source @p source at the end of the last block: an LFO -1..1 (0..1 unipolar), an envelope 0..1.
     float value(int source) const { return shown[static_cast<std::size_t>(source)].load(std::memory_order_relaxed); }
+    /// @brief Where LFO @p index is in its cycle, 0..1.
     float lfoPhase(int index) const { return phaseShown[static_cast<std::size_t>(index)].load(std::memory_order_relaxed); }
     /// @brief Envelope @p index's stage now (-1 idle) and how far through it, 0..1.
     int envStage(int index) const { return stageShown[static_cast<std::size_t>(index)].load(std::memory_order_relaxed); }
+    /// @brief How far envelope @p index is through its stage, 0..1; idle, where it was last.
     float envProgress(int index) const { return progressShown[static_cast<std::size_t>(index)].load(std::memory_order_relaxed); }
 
     /// @brief Where a stage of @p curve, @p bendAmount, is at @p x (0..1 of its time): 0..1 of its way.

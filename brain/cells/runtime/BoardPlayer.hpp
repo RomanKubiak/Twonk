@@ -23,8 +23,9 @@ namespace board {
 template <class Unit, class Resampler>
 class Player {
 public:
-    Unit unit;
+    Unit unit;   ///< The board; the cell sets its knobs here.
 
+    /// @brief For the core's rate @p sampleRate, in Hz. Clears the state.
     void prepare(double sampleRate)
     {
         host = sampleRate > 0.0 ? sampleRate : 48000.0;
@@ -32,6 +33,7 @@ public:
         want.fill(true);
         reset();
     }
+    /// @brief Silence at once and at rest until the next hit; the gain jumps to where it was going.
     void reset()
     {
         unit.rest();

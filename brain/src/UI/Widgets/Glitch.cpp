@@ -6,6 +6,9 @@
 #include <algorithm>
 #include <cstdint>
 
+/// @file Glitch.cpp
+/// @brief The glitch look drawn.
+
 namespace widgets::glitch {
 
 ImU32 alpha(ImU32 colour, float a)

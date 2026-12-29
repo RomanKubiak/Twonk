@@ -10,6 +10,9 @@
 #include <cstdio>
 #include <string>
 
+/// @file ArpStrip.cpp
+/// @brief The strip over a keyboard: the arpeggiator's buttons and choices (KeyArp.hpp).
+
 namespace widgets {
 
 float arpStripHeight() { return Theme::px(34.0f); }

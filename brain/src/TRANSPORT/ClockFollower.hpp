@@ -16,7 +16,7 @@
 /// threads; the times are given to it.
 class ClockFollower {
 public:
-    using Time = std::chrono::steady_clock::time_point;
+    using Time = std::chrono::steady_clock::time_point;   ///< the steady clock's, as MIDI input stamps it
 
     /// @brief What is known now.
     struct Line {
@@ -34,7 +34,7 @@ public:
     /// @brief One message: clock (F8), START (FA), CONTINUE (FB), STOP (FC), SONG POSITION (F2).
     ///        Any other is let by.
     void message(const unsigned char* bytes, std::size_t count, Time at);
-    Line line(Time now) const;
+    Line line(Time now) const;   ///< what is known; @p now says whether the clock still comes
     void reset();   ///< @brief Another clock, or this one was unplugged. The counts of starts and stops stay.
 
     static constexpr double silence = 0.5;   ///< seconds without a tick, and the clock is gone

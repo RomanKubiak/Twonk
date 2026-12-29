@@ -19,6 +19,9 @@
 #include <cstdio>
 #include <cstdlib>
 
+/// @file RoutingView.cpp
+/// @brief The patch bay: jacks, cables and what each patch sets. See RoutingView.hpp.
+
 namespace {
 // what a jack is
 enum Kind : int {

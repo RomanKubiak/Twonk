@@ -17,6 +17,7 @@ class Parameters;
 /// UI thread only.
 class NoteLinks {
 public:
+    /// @brief Over @p params (not owned), whose values it moves.
     explicit NoteLinks(Parameters& params) : params(params) {}
     /// @brief From @p frame on @p param is at @p value (0..1 of its range) for the note @p key.
     void hold(std::uint64_t key, const std::string& param, float value, std::uint64_t frame);

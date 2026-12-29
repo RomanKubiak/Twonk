@@ -19,7 +19,9 @@
 class SlicerCell final : public InstrumentCell {
 public:
     SlicerCell() : InstrumentCell("slicer", "LOOP slicer", cell::slControlCount, cell::slicerPortBytes()) {}
+    /// @brief Play the whole sample from its start.
     void audition() { control(cell::slAudition, control(cell::slAudition) + 1.0f); }
+    /// @brief ... and stop it.
     void stopAudition() { control(cell::slAuditionStop, control(cell::slAuditionStop) + 1.0f); }
 };
 
@@ -30,8 +32,8 @@ public:
 /// halves its locks; two slices joined keep the first's.
 class Slicer {
 public:
-    using Slice = cell::KitSlice;
-    explicit Slicer(SlicerCell& cell) : cell(cell) { defaults(); }
+    using Slice = cell::KitSlice;   ///< One slice: its frames and the settings it has locked.
+    explicit Slicer(SlicerCell& cell) : cell(cell) { defaults(); }   ///< @param cell not owned; it outlives this.
 
     // --- the sample ------------------------------------------------------------------------------
     /// @brief Take @p loop (a copy) as the sample, recorded at @p rate: one slice over it all,
@@ -39,16 +41,16 @@ public:
     void load(const Looper::Loop& loop, unsigned int rate);
     /// @brief The sample from a WAV file, its beats from @p bpm. @return false, with @p error.
     bool loadWav(const std::string& path, unsigned int rate, double bpm, std::string& error);
-    bool empty() const { return !sample || sample->frames() == 0; }
+    bool empty() const { return !sample || sample->frames() == 0; }   ///< @brief Whether there is no sample.
     const Looper::Loop* source() const { return sample.get(); }   ///< @brief The sample (null: none).
-    std::size_t frames() const { return sample ? sample->frames() : 0; }
-    unsigned int rate() const { return sampleRate; }
-    double beats() const { return sample ? sample->beats : 0.0; }
+    std::size_t frames() const { return sample ? sample->frames() : 0; }   ///< @brief The sample's length in frames, 0 without one.
+    unsigned int rate() const { return sampleRate; }   ///< @brief The rate it was taken at, in Hz.
+    double beats() const { return sample ? sample->beats : 0.0; }   ///< @brief How many beats it lasts, 0 when that is not known.
     void setBeats(double b);   ///< @brief How many beats the sample lasts (SYNC).
 
     // --- the slices ------------------------------------------------------------------------------
-    int count() const { return static_cast<int>(slices.size()); }
-    const Slice& slice(int s) const { return slices[static_cast<std::size_t>(s)]; }
+    int count() const { return static_cast<int>(slices.size()); }   ///< @brief How many slices there are.
+    const Slice& slice(int s) const { return slices[static_cast<std::size_t>(s)]; }   ///< @brief Slice @p s, which is not checked.
     /// @brief The slice holding @p frame.
     int sliceAt(std::size_t frame) const;
     /// @brief Cut the slice holding @p frame there. @return the new slice (the later half), or -1.
@@ -59,6 +61,7 @@ public:
     void move(int s, std::size_t frame);
     /// @brief The whole sample as one slice again (locks kept on it from the first).
     void clear();
+    /// @brief @p parts slices of one length (1 to 64), each cut moved to a zero crossing near it.
     void chopEqual(int parts);
     /// @brief At the hits found (LoopFiles' onsets), @p sensitivity 0..1.
     void chopTransients(float sensitivity);
@@ -72,19 +75,21 @@ public:
     float value(int s, int field) const;
     /// @brief Set a field of the sample (@p s -1), or of slice @p s, which locks it.
     void set(int s, int field, float v);
+    /// @brief Whether slice @p s has a value of its own for @p field; false for the sample (-1).
     bool locked(int s, int field) const { return s >= 0 && s < count() && ((slice(s).lock >> field) & 1u); }
-    void unlock(int s, int field);
-    void unlockAll(int s);
+    void unlock(int s, int field);   ///< @brief Give the field back to the sample.
+    void unlockAll(int s);   ///< @brief Give every field of slice @p s back.
 
-    int baseNote() const { return kit.baseNote; }
-    void setBaseNote(int n);
-    bool chromatic() const { return kit.keyMode == cell::keysChromatic; }
+    int baseNote() const { return kit.baseNote; }   ///< @brief The MIDI note slice 0 is on, 0 to 127; with @ref chromatic, the one that plays at pitch.
+    void setBaseNote(int n);   ///< @brief Set it; brought within the range.
+    bool chromatic() const { return kit.keyMode == cell::keysChromatic; }   ///< @brief Whether the keys play one slice at pitches, not a slice each.
+    /// @brief Turn that on or off, @p slice being the one the keys then play.
     void setChromatic(bool on, int slice);
-    int chromaticSlice() const { return kit.chromaticSlice; }
-    float gain() const { return kit.gain; }
-    void setGain(float g);
-    float velocity() const { return kit.velocity; }
-    void setVelocity(float v);
+    int chromaticSlice() const { return kit.chromaticSlice; }   ///< @brief The slice they play then.
+    float gain() const { return kit.gain; }   ///< @brief The kit's level, linear.
+    void setGain(float g);   ///< @brief Set it, 0 to 4.
+    float velocity() const { return kit.velocity; }   ///< @brief How much the key's velocity sets the level, 0 to 1.
+    void setVelocity(float v);   ///< @brief Set it, 0 to 1.
     /// @brief The key slice @p s plays on (-1 beyond the keys).
     int noteOf(int s) const;
 
@@ -104,8 +109,8 @@ public:
     unsigned int sampleVersion() const { return samples; }
     /// @brief The kit as last saved or loaded is this one (@p version, @p sample: as above).
     void markSaved() { savedChanges = changes, savedSamples = samples; }
-    bool unsaved() const { return changes != savedChanges; }
-    bool sampleUnsaved() const { return samples != savedSamples; }
+    bool unsaved() const { return changes != savedChanges; }   ///< @brief Whether anything changed since @ref markSaved.
+    bool sampleUnsaved() const { return samples != savedSamples; }   ///< @brief Whether the sample is another since then.
 
     // --- files -----------------------------------------------------------------------------------
     /// @brief The kit into folder @p dir: kit.json, and sample.wav unless @p withSample is false

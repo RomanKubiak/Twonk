@@ -8,6 +8,9 @@
 
 #include <algorithm>
 
+/// @file Fader.cpp
+/// @brief The fader, its meter and its cap.
+
 namespace widgets {
 
 void faderCap(ImDrawList* d, ImVec2 c0, ImVec2 c1, ImU32 colour, bool held)

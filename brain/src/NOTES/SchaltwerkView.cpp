@@ -11,6 +11,9 @@
 #include <cstdio>
 #include <string>
 
+/// @file SchaltwerkView.cpp
+/// @brief The Schaltwerk's front panel drawn.
+
 namespace {
 ImU32 rgb(int r, int g, int b, int a = 255) { return IM_COL32(r, g, b, a); }
 const ImU32 ink = IM_COL32(30, 32, 36, 255);          // the panel's black print

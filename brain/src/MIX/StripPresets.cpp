@@ -7,6 +7,9 @@
 #include <fstream>
 #include <sstream>
 
+/// @file StripPresets.cpp
+/// @brief A strip's presets and their file: see StripPresets.hpp.
+
 std::vector<std::string> StripPresets::suffixes()
 {
     std::vector<std::string> out = {"level", "pan", "trim", "phase", "send.a", "send.b", "send.c", "send.d", "eq.on", "comp.on"};

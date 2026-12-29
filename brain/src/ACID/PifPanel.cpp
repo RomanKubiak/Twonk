@@ -20,6 +20,9 @@
 #include <string>
 #include <vector>
 
+/// @file PifPanel.cpp
+/// @brief The PIF and the Laika drawn, and the step sequencer under them (PifPanel.hpp).
+
 namespace {
 ImU32 rgb(int r, int g, int b, int a = 255) { return IM_COL32(r, g, b, a); }
 constexpr float pi = 3.14159265f;

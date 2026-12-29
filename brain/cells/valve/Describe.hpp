@@ -37,7 +37,7 @@ enum Value {
     vTube = vWarning + 11,            ///< 48 texts: a letter for its kind and its name
     vMorphTubes = vTube + 48,         ///< whether the tubes change over too, half way
     vBankOn,                          ///< B has a sound
-    vBank,                            ///< B: each value of a sound once more, in the order of @ref soundOf
+    vBank,                            ///< B: each value of a sound once more, in the order of @c soundOf
 };
 /// @brief Whether value @p i is part of a sound (so of a preset, and of B); the others are how it is played, or only shown.
 constexpr bool ofSound(int i)

@@ -12,6 +12,9 @@
 #include <memory>
 #include <sstream>
 
+/// @file KeyArp.cpp
+/// @brief The arpeggiator: its divisions and scales, its sequences, its notes on the audio clock.
+
 namespace {
 std::vector<KeyArp*>& registry()
 {

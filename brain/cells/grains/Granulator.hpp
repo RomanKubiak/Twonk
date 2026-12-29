@@ -43,7 +43,7 @@ class Granulator {
 public:
     void prepare(float sampleRate);   ///< @brief Size the history and clear it. Allocates.
     void reset();                     ///< @brief Clear the history and stop every grain.
-    /// @brief Process a stereo block in place; @p v holds @ref paramCount values, @p beat the transport's
+    /// @brief Process a stereo block in place; @p v holds @c paramCount values, @p beat the transport's
     ///        at the first frame and @p beatsPerFrame its pace.
     void process(float* left, float* right, unsigned int frames, const float* v, double beat, double beatsPerFrame);
     int active() const;                                        ///< @brief Grains sounding or waiting.

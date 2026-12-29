@@ -5,6 +5,9 @@
 #include <cmath>
 #include <cstring>
 
+/// @file LoopRecorder.cpp
+/// @brief The recording thread and the FLAC encoder: see LoopRecorder.hpp.
+
 // --- the encoder: libsndfile's FLAC writer over a vector -----------------------------------------
 struct FlacIo {
     static LoopRecorder::Flac& of(void* user) { return *static_cast<LoopRecorder::Flac*>(user); }

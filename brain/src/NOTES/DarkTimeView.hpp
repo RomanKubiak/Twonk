@@ -16,7 +16,9 @@ class Parameters;
 ///        the panel where its rows play.
 class DarkTimeView {
 public:
+    /// @brief A panel that finds its knobs in @p params (not owned).
     explicit DarkTimeView(Parameters& params) : params(params) {}
+    /// @brief Draw @p dt, unit @p unit (from 0), at @p pos, and handle its touches. Every frame it is shown.
     void draw(DarkTime& dt, int unit, ImVec2 pos, ImVec2 size);
 
 private:

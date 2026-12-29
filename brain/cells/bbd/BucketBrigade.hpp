@@ -7,7 +7,7 @@
 /// @brief The BBD cell's chip: a bucket-brigade delay, as cells/bbd/main.cpp runs it.
 namespace bbd {
 
-/// @brief The panel, in this order: STAGES the option's index (@ref stagesOf), the rest 0..1.
+/// @brief The panel, in this order: STAGES the option's index (@c stagesOf), the rest 0..1.
 enum Param { pTime, pStages, pRate, pDepth, pFeedback, pMix, pSpread, pTone, pAge, pDrive, paramCount };
 constexpr int stageCount = 5;   ///< 256 .. 4096
 inline int stagesOf(int index) { return 256 << (index < 0 ? 0 : index >= stageCount ? stageCount - 1 : index); }

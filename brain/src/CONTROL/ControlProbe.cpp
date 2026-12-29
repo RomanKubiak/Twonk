@@ -18,6 +18,9 @@
 #include <sys/ioctl.h>
 #include <unistd.h>
 
+/// @file ControlProbe.cpp
+/// @brief The probe of the hardware controls (ControlProbe.hpp).
+
 namespace fs = std::filesystem;
 
 namespace {

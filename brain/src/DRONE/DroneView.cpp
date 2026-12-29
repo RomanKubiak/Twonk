@@ -19,6 +19,9 @@
 #include <cstdio>
 #include <cstdlib>
 
+/// @file DroneView.cpp
+/// @brief The DRONE page (DroneView.hpp).
+
 namespace {
 std::string valueKey(int k)
 {

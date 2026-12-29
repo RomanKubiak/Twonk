@@ -11,6 +11,9 @@
 #include <fstream>
 #include <sstream>
 
+/// @file SessionStore.cpp
+/// @brief The sessions' files on disk (SessionStore.hpp).
+
 namespace fs = std::filesystem;
 
 namespace {

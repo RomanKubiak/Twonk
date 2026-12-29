@@ -24,17 +24,20 @@ struct FaderLook {
     float mark = -1.0f;                 ///< Position of a reference tick such as 0 dB, or < 0 for none.
     const char* text = nullptr;         ///< Readout drawn at the top of the bar, or nullptr.
     bool thumb = false;                 ///< A thin bar: the level fills it and a thumb marks the value.
-    ImU32 cap = 0;                      ///< With @ref thumb: a plastic cap of this colour (@ref caps) for the thumb.
+    ImU32 cap = 0;                      ///< With @c thumb, a plastic cap of this colour (@ref caps) for the thumb.
 };
 
 /// @brief The plastic caps' colours: a channel's, a group's, an input's, an output's, the GAME's, the master's.
 namespace caps {
+/// @name What each colour is for
+/// @{
 constexpr ImU32 channel = IM_COL32(228, 228, 222, 255);
 constexpr ImU32 group = IM_COL32(246, 200, 22, 255);
 constexpr ImU32 input = IM_COL32(40, 62, 168, 255);
 constexpr ImU32 output = IM_COL32(28, 158, 82, 255);
 constexpr ImU32 game = IM_COL32(255, 52, 176, 255);
 constexpr ImU32 master = IM_COL32(214, 38, 34, 255);
+/// @}
 }  // namespace caps
 
 /// @brief A fader's plastic cap, seen from above, filling @p min..@p max: ridges on its back

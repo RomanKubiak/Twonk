@@ -4,6 +4,9 @@
 
 #include <functional>
 
+/// @file MachineTrackView.hpp
+/// @brief The drum machines' tracks on the DRUMS screen.
+
 /// @brief The drum machines' part of the x0x screen: a track is one sound of a machine that is a cell.
 ///
 /// A step has all the settings of the other tracks': its level is how hard it hits, STUTTER repeats it,
@@ -11,6 +14,7 @@
 /// one hit's voice. The sound itself is set on the machine's panel.
 class MachineTrackView : public SequencerView {
 public:
+    /// @brief Over the sequencer and the parameters, neither owned.
     MachineTrackView(Sequencer& sequencer, Parameters& params);
 
     const char* name() const override { return "DRUM MACHINE"; }

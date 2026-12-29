@@ -32,12 +32,14 @@ public:
     /// @brief Put them into @p list with their place at @p at: one call where GL draws, else a copy of them.
     void draw(ImDrawList* list, ImVec2 at) const;
 
-    struct Piece {   ///< As many as 16-bit indices reach.
+    /// @brief One call's worth of the triangles: as many corners as 16-bit indices reach.
+    struct Piece {
+        /// @brief Its first corner in @ref corners and how many; its first in @ref order and how many.
         unsigned corner = 0, corners = 0, index = 0, indices = 0;
     };
-    std::vector<ImDrawVert> corners;
-    std::vector<ImDrawIdx> order;
-    std::vector<Piece> pieces;
-    const std::uint64_t id;
+    std::vector<ImDrawVert> corners;   ///< around the place, in pixels
+    std::vector<ImDrawIdx> order;   ///< three a triangle, counted from the piece's first corner
+    std::vector<Piece> pieces;   ///< all of it, in order
+    const std::uint64_t id;   ///< its own, never used twice: what the graphics chip's copy is found by
 };
 }  // namespace gldraw

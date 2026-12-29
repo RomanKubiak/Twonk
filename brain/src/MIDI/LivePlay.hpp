@@ -33,10 +33,13 @@ class LivePlay {
 public:
     /// @brief Where the notes go now.
     struct Route {
-        enum Kind { none, hub, evolver, queued } kind = none;
+        /// @brief Who gets them: nobody, a destination of the hub, an Evolver unit, or the control thread
+        ///        through @ref take.
+        enum Kind { none, hub, evolver, queued } kind = none;   ///< what the numbers below mean
         int destination = 0;   ///< hub: MidiHub's destination
         int channel = 0;       ///< hub: 0-15
         int unit = 0;          ///< evolver: the unit; queued: what the App makes of it (a 303, the drums)
+        /// @brief The same place, number for number.
         bool operator==(const Route& o) const
         {
             return kind == o.kind && destination == o.destination && channel == o.channel && unit == o.unit;
@@ -44,12 +47,13 @@ public:
     };
     /// @brief A message held for the control thread, with the route it was meant for.
     struct Queued {
-        Route route;
-        std::array<unsigned char, 3> bytes{};
+        Route route;   ///< where it goes
+        std::array<unsigned char, 3> bytes{};   ///< status, data 1, data 2; the status with the controller's own channel, 0 what a short one lacks
     };
     /// @brief What sends a short message to an Evolver unit (on the hub's thread).
     using EvolverSend = std::function<void(int unit, int status, int data1, int data2)>;
 
+    /// @brief Over the hub (not owned) that sends, and what sends to the Evolvers. Listens to nothing yet.
     LivePlay(MidiHub& hub, EvolverSend evolver);
     ~LivePlay();
     LivePlay(const LivePlay&) = delete;
@@ -57,6 +61,7 @@ public:
 
     /// @brief Where the notes go from now on. UI thread.
     void setRoute(const Route& route);
+    /// @brief Where the notes go now. Any thread.
     Route route() const;
     /// @brief Listen to every input port there is but those in @p exclude, the core's own, and
     ///        the modules not in @p include; one that has gone is closed, one that came is opened.
@@ -68,9 +73,10 @@ public:
     std::vector<std::string> ports() const;
     /// @brief A note a controller played, whatever it was routed to.
     struct Heard {
-        bool on = false;
-        int note = 0, velocity = 0, channel = 0;   ///< channel 0-15
-        std::chrono::steady_clock::time_point at;
+        bool on = false;   ///< pressed; else let go
+        /// @brief The note and its velocity, 0-127; let go, the release's velocity.
+        int note = 0, velocity = 0, channel = 0;   ///< 0-15
+        std::chrono::steady_clock::time_point at;   ///< when it came in
     };
     /// @brief The notes since the last call (the recorder's, the note sequencers'). UI thread.
     std::vector<Heard> takeHeard();
@@ -79,8 +85,9 @@ public:
     /// @brief A controller's control change delivered to a hub destination, for the page that
     ///        shows that device (CTRLR) to show it too.
     struct Forwarded {
-        int destination = 0, channel = 0;   ///< channel 0-15
-        std::array<unsigned char, 3> bytes{};
+        /// @brief MidiHub's destination it went to.
+        int destination = 0, channel = 0;   ///< the channel it went out on, 0-15
+        std::array<unsigned char, 3> bytes{};   ///< as the controller sent it, its own channel in the status
     };
     /// @brief The control changes delivered to hub destinations since the last call. UI thread.
     std::vector<Forwarded> takeForwarded();

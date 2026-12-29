@@ -17,6 +17,9 @@
 #include "imgui.h"
 #include "imgui_impl_sdlrenderer2.h"
 
+/// @file GlDraw.cpp
+/// @brief ImGui's draw lists by OpenGL ES 2, in SDL's context.
+
 namespace gldraw {
 namespace {
 

@@ -10,6 +10,9 @@
 #include <map>
 #include <sstream>
 
+/// @file MidiThru.cpp
+/// @brief The patches, their ports and the notes they hold.
+
 namespace {
 constexpr const char* prefsKey = "midi.thru";   ///< "port name<TAB>destination" a line each
 
@@ -27,7 +30,7 @@ struct MidiThru::Route {
     std::atomic<int> destination{0};
     std::unique_ptr<RtMidiIn> in;
     MidiHub* hub = nullptr;
-    std::mutex heldLock;                       ///< Of the two below: the input's thread and the UI's. Never held while @ref in is closed.
+    std::mutex heldLock;                       ///< Of the two below: the input's thread and the UI's. Never held while @c in is closed.
     std::map<std::pair<int, int>, int> held;   ///< channel, note -> where it sounds
     std::map<std::pair<int, int>, int> pedals; ///< channel, controller (128: the bend) -> where it is off its rest
 

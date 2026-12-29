@@ -11,6 +11,9 @@
 #include <fstream>
 #include <sstream>
 
+/// @file InsertPresets.cpp
+/// @brief The insert effects' presets, their file and their categories: see InsertPresets.hpp.
+
 namespace {
 
 constexpr const char* categories[] = {"FILTER", "DYNAMICS", "DRIVE", "MODULATION", "SPACE", "RESONATORS", "LO-FI", "GLITCH", "UTILITY"};

@@ -30,6 +30,9 @@
 #include <filesystem>
 #include <utility>
 
+/// @file SettingsView.cpp
+/// @brief The CONFIG page's tabs.
+
 namespace fs = std::filesystem;
 
 namespace {

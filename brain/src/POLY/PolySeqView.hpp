@@ -12,6 +12,9 @@
 
 class CellRack;
 
+/// @file PolySeqView.hpp
+/// @brief What is under a synth of the POLY page: its keyboard or its step sequencer.
+
 /// @brief What is under a synth of the POLY page: its keyboard with the wheels, or its sequencer (PolySeq).
 ///
 /// The sequencer is written with the keyboard under it: the steps chosen on the ruler (a tap, or a drag over as many as the
@@ -19,6 +22,7 @@ class CellRack;
 /// to make it longer, its body to move it; LINK does it to the whole chord.
 class PolySeqView {
 public:
+    /// @brief Over @p rack (not owned), whose POLY cells its keys play.
     explicit PolySeqView(CellRack& rack) : rack(rack) {}
     /// @brief The keyboard, for synth @p index (from 0).
     void drawKeys(int index, ImVec2 pos, ImVec2 size);

@@ -14,7 +14,8 @@ extern bool keyboardNoteNames;
 
 /// @brief A keyboard's range and what it keeps between frames.
 struct Keyboard {
-    int low = 12, high = 127;  ///< the notes it can play, inclusive: C0 to G9 (begin and end on white keys)
+    /// @brief The lowest note it can play: a white key, C0 to start with.
+    int low = 12, high = 127;  ///< the highest: a white key, G9 to start with
     int whites = 15;           ///< the white keys it shows when there is room (fewer when there isn't)
     int octave = 3;            ///< the lowest C shown: C<octave>; < and > move it
     bool chord = false;        ///< every finger on it plays (else the pointer only, sliding legato)

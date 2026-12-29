@@ -19,11 +19,13 @@ struct Shape {
     float decay = 0.0f;    ///< -1 (a tick) to 1 (its tail held up).
     float cutoff = 0.0f;   ///< Below 0 a low-pass closing down to 100 Hz, above it a high-pass opening up to 5 kHz.
     float reso = 0.0f;     ///< Up from 0: that filter's resonance.
-    bool plain() const { return pitch == 0.0f && decay == 0.0f && cutoff == 0.0f && reso == 0.0f; }
+    bool plain() const { return pitch == 0.0f && decay == 0.0f && cutoff == 0.0f && reso == 0.0f; }   ///< Whether it asks nothing.
 };
 
 constexpr int firstController = 20;   ///< Pitch, decay, cutoff, reso.
+/// @brief -1 to 1 as a controller's value, 1 to 127 with 64 for 0.
 inline std::uint8_t to7(float x) { return static_cast<std::uint8_t>(std::clamp(64 + static_cast<int>(std::lround(x * 63.0f)), 1, 127)); }
+/// @brief ... and back.
 inline float from7(std::uint8_t v) { return std::clamp(static_cast<float>(v) - 64.0f, -63.0f, 63.0f) / 63.0f; }
 
 /// @brief Hand @p send the messages of a hit: {status, data 1, data 2}, the note last.
@@ -94,7 +96,9 @@ public:
         a3 = g * a2;
         if (!was) z1 = z2 = 0.0f;
     }
+    /// @brief Whether the last hit asked for anything: if not, the sound need not go through @ref process.
     bool active() const { return shaped; }
+    /// @brief One sample through the filter and the envelope.
     float process(float x)
     {
         const float v3 = x - z2, v1 = a1 * z1 + a2 * v3, v2 = z2 + a2 * z1 + a3 * v3;

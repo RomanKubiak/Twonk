@@ -207,8 +207,8 @@ inline std::unique_ptr<Bench> build(std::shared_ptr<const Shelf::Tubes> tubes, c
     return b;
 }
 
-/// @brief The thread that looks at the folder and does the soldering. The sound asks with @ref want and takes what is
-///        ready with @ref take; it hands the last back with @ref giveBack, for this thread to clear away.
+/// @brief The thread that looks at the folder and does the soldering. The sound asks with @c want and takes what is
+///        ready with @ref take; it hands the last back with @c giveBack, for this thread to clear away.
 class Bencher {
 public:
     explicit Bencher(const std::array<int, sockets>& first, bool matched) : shelf(Shelf::place())

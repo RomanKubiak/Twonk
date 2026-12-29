@@ -12,6 +12,9 @@
 #include <cstdlib>
 #include <strings.h>
 
+/// @file AcidView.cpp
+/// @brief The ACID page: its tabs, adding and removing synths (AcidView.hpp).
+
 namespace {
 constexpr const char* what[synths::poly] = {
     "the Sequential Pro-One: one voice, its sequencer and arpeggiator",

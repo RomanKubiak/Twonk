@@ -63,52 +63,81 @@ namespace p1 {
 
 /// @brief The front panel: a knob 0..1 (0..10 on the dial), a switch its position.
 struct Panel {
-    enum Route { wheel, direct };          ///< A source's ROUTE switch.
-    enum Dest { toWheel, off, toDirect };  ///< A destination's switch: WHEEL, off, DIRECT.
+    /// A source's ROUTE switch.
+    enum Route { wheel, direct };
+    /// A destination's switch: WHEEL, off, DIRECT.
+    enum Dest { toWheel, off, toDirect };
+    /// The ARPEGGIATE switch.
     enum Arp { arpOff, arpUp, arpUpDown };
 
     // MODULATION
+    /// The three sources' amounts: FIL ENV, OSC B, LFO.
     float modEnv = 0.0f, modOscB = 0.0f, modLfo = 0.0f;
+    /// Their ROUTE switches (Route).
     int routeEnv = direct, routeOscB = direct, routeLfo = wheel;
+    /// Which bus each destination takes (Dest).
     int destAFreq = off, destAPw = off, destBFreq = off, destBPw = off, destFilter = off;
     // OSCILLATOR A
+    /// FREQUENCY.
     float aFreq = 0.0f;
+    /// OCTAVE, 0..3: octaves up from the lowest.
     int aOctave = 1;
+    /// The waves, summed.
     bool aSaw = true, aPulse = false;
+    /// PULSE WIDTH; square between 0.5 and 0.6.
     float aPw = 0.62f;
+    /// SYNC: OSC A begins again with each cycle of OSC B.
     bool aSync = false;
     // OSCILLATOR B
+    /// FREQUENCY.
     float bFreq = 0.0f;
+    /// OCTAVE, 0..3: octaves up from the lowest.
     int bOctave = 1;
+    /// The waves, summed.
     bool bSaw = true, bTri = false, bPulse = false;
+    /// PULSE WIDTH.
     float bPw = 0.62f;
+    /// LO FREQ, and KYBD: off, the keys do not move it.
     bool bLoFreq = false, bKybd = true;
     // LFO/CLOCK
+    /// FREQUENCY, up to 30 Hz.
     float lfoFreq = 0.6f;
+    /// The waves, summed.
     bool lfoSaw = false, lfoTri = true, lfoPulse = false;
     // MODE, ARPEGGIATE
+    /// RETRIG: the newest key plays, each with a trigger. REPEAT: the clock gates. DRONE: the gate held on.
     bool retrig = false, repeat = false, drone = false;
-    int arp = arpOff;
+    int arp = arpOff;   ///< an Arp
     // MIXER
+    /// The MIXER's knobs; the last is NOISE / EXT.
     float mixA = 0.5f, mixB = 0.0f, mixNoise = 0.0f;
     bool ext = false;   ///< A plug in AUDIO IN: the knob takes the input instead of the noise.
     // GLIDE
+    /// RATE.
     float glide = 0.0f;
+    /// AUTO: full speed for about 30 ms after a new gate, so only keys held over one another glide.
     bool glideAuto = false;
     // FILTER
+    /// CUTOFF, RESONANCE, ENVELOPE AMOUNT, KEYBOARD AMOUNT.
     float cutoff = 0.5f, resonance = 0.0f, filterEnv = 0.4f, filterKybd = 0.8f;
+    /// The filter's ADSR.
     float fAttack = 0.0f, fDecay = 0.5f, fSustain = 0.3f, fRelease = 0.3f;
     // AMPLIFIER
+    /// The amplifier's ADSR.
     float aAttack = 0.0f, aDecay = 0.5f, aSustain = 1.0f, aRelease = 0.3f;
+    /// MASTER TUNE (0.5 the middle) and VOLUME.
     float masterTune = 0.5f, volume = 0.8f;
     // the wheels
     float pitchWheel = 0.0f;   ///< -1..1, sprung to the middle.
     float modWheel = 0.0f;     ///< 0..1.
 
     // the mods of tellun.com/proone
+    /// What the LFO gives: its waves, the same upside down, or a random level each cycle.
     enum Lfo { lfoNormal, lfoInverted, lfoSampleHold };
+    /// The noise's colour.
     enum Noise { white, pink, red };
     float aTri = 0.0f;                 ///< OSC A's sawtooth mixed toward its triangle.
+    /// A Noise, and a Lfo.
     int noise = white, lfoSource = lfoNormal;
     int destRes = off;                 ///< RESONANCE as a destination.
     bool envInvert = false;            ///< The filter's envelope upside down, to the filter and the busses.
@@ -120,8 +149,11 @@ struct Panel {
 /// @brief Who plays the board in place of its 8021: asked once a sample.
 class Keys {
 public:
+    /// @brief What is played at this sample.
     struct Now {
-        float a = 0.0f, b = 0.0f;      ///< The DAC's volts (a twelfth a semitone, 0 at MIDI 23), OSC A's and OSC B's.
+        /// The DAC's volts (a twelfth a semitone, 0 at MIDI 23), OSC A's and OSC B's.
+        float a = 0.0f, b = 0.0f;
+        /// The gate, and a trigger on this sample (it counts only with the gate).
         bool gate = false, trigger = false;
         bool restart = false;          ///< Q102: the LFO begins its cycle again.
     };
@@ -141,14 +173,15 @@ public:
     static constexpr int codes = 64;        ///< The DAC's six bits.
     static constexpr int midiOfCode0 = 23;  ///< Key C0 is number 1, sent as 13: MIDI 36 with OCTAVE 1 at A-440.
 
+    /// @brief No key held, everything as at power on.
     void reset();
     /// @brief A MIDI note pressed or let go; out of the DAC's range it is brought in by octaves.
     void key(int midiNote, bool down);
-    void allOff();
+    void allOff();   ///< every key let go
     /// @brief One sample: the mode switches and the clock (the LFO's square). True on the sample
     ///        a TRIGGER goes out.
     bool tick(const Panel& p, bool clockHigh);
-    int dac() const { return code; }
+    int dac() const { return code; }   ///< the code of the key playing, 0..63: semitones from @ref midiOfCode0
     /// @brief GATE as the envelope generators get it: after REPEAT/EXT (S129) and DRONE (S130).
     bool gate() const { return finalGate; }
     /// @brief True once when the arpeggiator's first key goes down: Q102 resets the LFO, and the
@@ -170,19 +203,31 @@ private:
 
 /// @brief What the knobs come to, worked out once a block.
 struct Derived {
-    float aBase = 0, bBase = 0, bKybd = 0;        // octaves at the summing nodes, without the keyboard and the modulation
-    float aPw = 0, bPw = 0;                       // volts at the PW MOD pins, unmodulated
-    float aSaw = 0, aPulseLow = 0, aPulseSwing = 0;   // OSC A's summer: volts per unit
+    /// Octaves from 440 Hz at the summing nodes, without the keyboard and the modulation; OSC B's KYBD, 1 or 0.
+    float aBase = 0, bBase = 0, bKybd = 0;
+    /// Volts at the PW MOD pins, unmodulated: 0..5 for 0..100 %.
+    float aPw = 0, bPw = 0;
+    /// OSC A's summer: the sawtooth's gain, the pulse's low level and its swing (volts).
+    float aSaw = 0, aPulseLow = 0, aPulseSwing = 0;
+    /// OSC B's summer: its waves' gains and the volts added.
     float bSaw = 0, bPulse = 0, bTri = 0, bOffset = 0;
+    /// The LFO's, the same.
     float lSaw = 0, lPulse = 0, lTri = 0, lOffset = 0;
-    float mixA = 0, mixB = 0, mixNoise = 0;       // into the filter's first cell, as gains
-    float dirEnv = 0, dirB = 0, dirLfo = 0, whEnv = 0, whB = 0, whLfo = 0;   // the busses' gains
-    float cutBase = 0, cutKybd = 0, cutEnv = 0;   // volts at the 3320's pin 12 per unit
-    float resonance = 0, resAt = 0;               // the loop gain; 4 sings; and the current for it
-    float fa = 0, fd = 0, fr = 0, fs = 0, aa = 0, ad = 0, ar = 0, as = 0;   // envelope coefficients and sustain volts
+    /// Into the filter's first cell, as gains; the noise's is fixed, its knob is before the preamp.
+    float mixA = 0, mixB = 0, mixNoise = 0;
+    /// The busses' gains, DIRECT's then WHEEL's, for each source.
+    float dirEnv = 0, dirB = 0, dirLfo = 0, whEnv = 0, whB = 0, whLfo = 0;
+    /// Volts at the 3320's pin 12 (more lowers the cutoff): CUTOFF's, and per volt of keyboard and of envelope.
+    float cutBase = 0, cutKybd = 0, cutEnv = 0;
+    /// The loop gain (4 sings), and the share of the full current that gives it.
+    float resonance = 0, resAt = 0;
+    /// The filter's envelope, then the amplifier's: attack, decay and release as shares of the way a sample,
+    /// sustain in volts.
+    float fa = 0, fd = 0, fr = 0, fs = 0, aa = 0, ad = 0, ar = 0, as = 0;
+    /// Volts at Q105's base (the second; the first is not used).
     float glideAmps = 0, glideVb = 0;
-    float lfoInc = 0;
-    float volume = 0;
+    float lfoInc = 0;   ///< cycles a sample
+    float volume = 0;   ///< 0..1, on the amplifier's envelope
 };
 /// @brief ... from the panel.
 Derived derived(const Panel& p, float sampleRate);
@@ -195,37 +240,38 @@ public:
     void prepare(float sampleRate);
     /// @brief The panel as it stands; taken at the start of the next @ref process.
     void set(const Panel& panel) { p = panel; }
-    Micro& micro() { return cpu; }
+    Micro& micro() { return cpu; }   ///< its own 8021, to press keys on
     /// @brief @p frames of AUDIO OUT, 1.0 being the VCA flat out at VOLUME 10 (12 V on the board).
     ///        @p audioIn is the AUDIO IN jack, 1.0 being 1 V; null for nothing plugged in.
     ///        @p keys plays it instead of its own @ref micro, where there is one.
     void process(const float* audioIn, float* out, unsigned int frames, Keys* keys = nullptr);
-    /// @brief The pitch after the glide, as a MIDI note; where the LFO is in its cycle, 0..1.
+    /// @brief The pitch after the glide, as a MIDI note.
     float noteNow() const { return glideV * 12.0f + static_cast<float>(Micro::midiOfCode0); }
-    float lfoNow() const { return static_cast<float>(lfoPhase); }
+    float lfoNow() const { return static_cast<float>(lfoPhase); }   ///< where the LFO is in its cycle, 0..1
     void hush() { ampEnv.v = filtEnv.v = ampWas = 0.0f, line.fill(0.0f); }   ///< @brief Quiet at once.
     /// @brief Nothing more comes out: the amplifier's envelope is under what opens the VCA.
     bool silent() const { return !gateNow && ampEnv.v < shut; }
-    /// @brief The loop gain at RESONANCE @p k (4 sings), the filter's cutoff with only its knob at @p k (Hz) and what an
-    ///        envelope's or a key's volt moves it by (octaves), an envelope's time constant and the LFO's rate: the
-    ///        knobs' laws, for settings made for other ones (ProOne::convert).
-    static float loopGain(float k);
-    static float cutoffAt(float k);
-    static float envOctavesPerVolt(float k);
-    static float keyOctavesPerVolt(float k);
-    static float attackSeconds(float k);
-    static float decaySeconds(float k);
-    static float lfoHz(float k);
-    static float glideVoltsPerSecond(float k);
+    /// @name The knobs' laws, at @p k 0..1
+    /// For settings made for other ones (ProOne::convert).
+    /// @{
+    static float loopGain(float k);   ///< RESONANCE: the loop gain, 4 sings
+    static float cutoffAt(float k);   ///< CUTOFF: Hz, with nothing else moving the filter
+    static float envOctavesPerVolt(float k);   ///< ENVELOPE AMOUNT: octaves of cutoff for a volt of envelope
+    static float keyOctavesPerVolt(float k);   ///< KEYBOARD AMOUNT: for a volt (an octave) of keyboard; 1 tracks
+    static float attackSeconds(float k);   ///< an attack's or a release's time constant
+    static float decaySeconds(float k);   ///< a decay's
+    static float lfoHz(float k);   ///< the LFO's rate
+    static float glideVoltsPerSecond(float k);   ///< GLIDE: octaves a second
     static float aOctaves(float k);              ///< FREQUENCY, from its 0.
-    static float bOctaves(float k, bool lo);     ///< ... from NORMAL's 0.
+    static float bOctaves(float k, bool lo);     ///< ... from NORMAL's 0; @p lo: on LO FREQ.
+    /// @}
     /// @brief The GATE LED.
     bool gate() const { return gateNow; }
-    /// @brief Oscillator A's pitch as last set (Hz), and the filter's cutoff (Hz): for tests.
+    /// @brief Oscillator A's pitch as last set, in Hz: for tests, as the next two.
     float oscAHz() const { return lastAHz; }
-    float cutoffHz() const { return lastCutoffHz; }
-    float envelope(int which) const { return which ? ampEnv.v : filtEnv.v; }
-    static constexpr int oversample = 4;
+    float cutoffHz() const { return lastCutoffHz; }   ///< the filter's cutoff as last set, Hz
+    float envelope(int which) const { return which ? ampEnv.v : filtEnv.v; }   ///< 0 the filter's, else the amplifier's: volts, 0..5
+    static constexpr int oversample = 4;   ///< steps of the circuit a sample
 
 private:
     /// @brief A CEM 3340's core: the phase of its sawtooth (0..1 for 0..10 V).

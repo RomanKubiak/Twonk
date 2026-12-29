@@ -9,6 +9,9 @@
 #include <cmath>
 #include <cstdio>
 
+/// @file MidiTrackView.cpp
+/// @brief A MIDI track's properties and its MIDI OUT picker: see MidiTrackView.hpp.
+
 using namespace trackparams;
 
 namespace {

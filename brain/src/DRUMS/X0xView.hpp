@@ -11,6 +11,9 @@
 #include <string>
 #include <vector>
 
+/// @file X0xView.hpp
+/// @brief The DRUMS screen: every kind of track on one grid, with the kits and machines on tabs.
+
 /// @brief The x0x screen: every step-sequenced track on one grid - sampler, drum synth and MIDI.
 ///
 /// The grid, gestures and step menu are the common ones; what a track is called, its colours,
@@ -58,11 +61,11 @@ public:
     void setAudition(std::function<void(int track)> play) { drums.setAudition(std::move(play)); }
     /// @brief The same for a sampler track and its sound picker (SamplerView::setAudition).
     void setSampleAudition(std::function<void(int track)> play) { sampler.setAudition(std::move(play)); }
-    /// @brief A track's level, for the drum panels' meters (DrumSynthView::setLevels).
     /// @brief The same for a drum machine's track.
     void setMachineAudition(std::function<void(int track)> play) { machine.setAudition(std::move(play)); }
     /// @brief What draws the panel of the cell with prefix @p prefix ("tr707") in a rectangle.
     void setMachinePanel(std::function<void(const std::string& prefix, ImVec2 pos, ImVec2 size)> draw) { machinePanel = std::move(draw); }
+    /// @brief A track's level, for the drum panels' meters (DrumSynthView::setLevels).
     void setLevels(DrumSynthView::Levels read) { drums.setLevels(std::move(read)); }
     /// @brief Set what SAVE AS PACK calls (the App: it knows where the user's packs go).
     void setSavePack(SavePack save) { savePack = std::move(save); }

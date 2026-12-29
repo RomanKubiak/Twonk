@@ -13,8 +13,8 @@ class Parameters;
 
 /// @brief One pattern: its steps and its length.
 struct Tb303Pattern {
-    std::array<Tb303::Step, Tb303::steps> steps{};
-    int length = Tb303::steps;
+    std::array<Tb303::Step, Tb303::steps> steps{};   ///< all 16, those past @c length too
+    int length = Tb303::steps;   ///< 1..16: where it turns round
 };
 
 /// @brief The patterns of the four 303s.
@@ -25,12 +25,12 @@ struct Tb303Pattern {
 /// one goes back into the bank first. A session stores the bank as lines of its own.
 class Tb303Bank {
 public:
-    static constexpr int voices = 4;
-    static constexpr int patterns = 8;
+    static constexpr int voices = 4;   ///< 303s
+    static constexpr int patterns = 8;   ///< each 303's
 
     /// @brief Pattern @p pattern of @p voice (clamped).
     Tb303Pattern& at(int voice, int pattern);
-    const Tb303Pattern& at(int voice, int pattern) const;
+    const Tb303Pattern& at(int voice, int pattern) const;   ///< the same, to read
 
     /// @brief The edited steps of @p voice into the bank, as its current pattern.
     void store(Parameters& params, int voice);
@@ -43,7 +43,8 @@ public:
     static Tb303Pattern edited(Parameters& params, int voice);
 
     /// @brief The bank as session lines ("tb303pat V P LEN k.o.a.s.g.t ..."), the edited
-    ///        patterns stored first so the current ones are in it.
+    ///        patterns stored first so the current ones are in it. V and P count from 0, an octave
+    ///        is written as 0 .. 2, and empty patterns are left out.
     std::string capture(Parameters& params);
     /// @brief Take one session line; @return whether it was one of the bank's.
     bool apply(const std::string& line);
@@ -59,8 +60,8 @@ public:
         float gate = 0.75f;            ///< how many steps play
         float slide = 0.2f;            ///< how many slide
         float accent = 0.3f;           ///< how many are accented
-        int seed = 1;
-        bool operator==(const Random& o) const
+        int seed = 1;   ///< another seed, another pattern
+        bool operator==(const Random& o) const   ///< the same settings: Live writes only when they differ
         {
             return root == o.root && scale == o.scale && octaves == o.octaves && note == o.note && gate == o.gate && slide == o.slide &&
                    accent == o.accent && seed == o.seed;
@@ -71,8 +72,8 @@ public:
     ///        pattern chosen stay until something is changed.
     class Live {
     public:
-        bool on() const { return enabled; }
-        void toggle() { enabled = !enabled, fresh = enabled; }
+        bool on() const { return enabled; }   ///< the switch
+        void toggle() { enabled = !enabled, fresh = enabled; }   ///< switched on, the pattern is written at the next @ref due
         /// @brief Once a frame while the page shows: whether to write the pattern @p now gives. Settings
         ///        that moved while it did not show (@p frame jumped) or with a session loading
         ///        (@p clears moved) are not a change made here.

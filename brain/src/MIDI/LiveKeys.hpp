@@ -28,7 +28,8 @@ float mod();
 /// @brief A view's wheels following the controller's: each count seen, so a wheel moved on the
 ///        screen stays where it was put until the controller moves again.
 struct Follow {
-    unsigned bendSeen = 0, modSeen = 0;
+    /// @brief How often the bend had moved when @ref follow last looked.
+    unsigned bendSeen = 0, modSeen = 0;   ///< the same of the mod wheel
 };
 /// @brief When the controllers play @p target and moved a wheel since the last call, put it in
 ///        @p pitch (0..1, 0.5 the middle) or @p mod (0..1); either may be null. Returns whether

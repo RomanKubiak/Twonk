@@ -38,7 +38,7 @@ class Shifter {
 public:
     void prepare(float sampleRate);   ///< @brief Size the line and clear it. Allocates.
     void reset();                     ///< @brief Clear the line; the pitch starts where it is set.
-    /// @brief Process a stereo block in place; @p v holds @ref paramCount values.
+    /// @brief Process a stereo block in place; @p v holds @c paramCount values.
     void process(float* left, float* right, unsigned int frames, const float* v);
     float semitones() const { return at; }   ///< @brief The pitch now, as GLIDE moves it.
     unsigned int splices() const { return spliceCount; }   ///< @brief Jumps since prepare, for the tests.

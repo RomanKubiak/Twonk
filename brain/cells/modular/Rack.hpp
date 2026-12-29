@@ -13,8 +13,8 @@
 /// @brief The modular rack's frame: the modules there can be, their values and jacks, and the cables.
 ///
 /// A module is there while its `at` is not 0: its place in the row. A cable is a value of the input it goes into:
-/// `<module>.<jack>.from`, the number of the output it comes from (@ref outCode), 0 for none. So an input takes one
-/// cable, and an output as many as one likes (stacking plugs). The numbers, the ids and the order of @ref list are
+/// `<module>.<jack>.from`, the number of the output it comes from (@c rack::outCode), 0 for none. So an input takes one
+/// cable, and an output as many as one likes (stacking plugs). The numbers, the ids and the order of @c list are
 /// kept in sessions: add at the end.
 namespace rack {
 
@@ -85,7 +85,7 @@ struct Panel {
 };
 const Panel& panelOf(Kind kind);
 
-/// @brief One module, running. Its jacks are arrays of volts: the rack fills @ref in before each sample.
+/// @brief One module, running. Its jacks are arrays of volts: the rack fills @c in before each sample.
 class Module {
 public:
     virtual ~Module() = default;

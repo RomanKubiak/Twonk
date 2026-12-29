@@ -6,6 +6,9 @@
 #include <algorithm>
 #include <cstdio>
 
+/// @file PositionBar.cpp
+/// @brief The row that shows where the pattern is.
+
 namespace {
 
 /// Steps covered by the whole bar: every page, end to end.

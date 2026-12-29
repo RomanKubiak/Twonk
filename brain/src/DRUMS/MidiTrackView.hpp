@@ -2,6 +2,9 @@
 
 #include "SequencerView.hpp"
 
+/// @file MidiTrackView.hpp
+/// @brief The MIDI tracks on the DRUMS screen.
+
 /// @brief The MIDI tracks' part of the x0x screen: steps that play an external synth.
 ///
 /// A MIDI track has everything a sampler track's steps have, as MIDI: the step's level scales

@@ -5,6 +5,9 @@
 #include <string>
 #include <vector>
 
+/// @file Wasp.cpp
+/// @brief The Wasp's controls and its voice (Wasp.hpp).
+
 namespace {
 constexpr float pi = 3.14159265f;
 

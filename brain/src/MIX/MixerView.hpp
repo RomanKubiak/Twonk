@@ -20,6 +20,9 @@ class Parameters;
 class SamplePacks;
 class Sequencer;
 
+/// @file MixerView.hpp
+/// @brief The MIX screen: the strips, their effects pages and the buses.
+
 /// @brief The MIXER screen: the input, a scrolling row of one strip per track, and the mix.
 ///
 /// A strip has pan, its level with the fader's thumb riding in it, mute, solo and FX down the
@@ -58,6 +61,7 @@ public:
     void expandStrip(int track) { if (track >= 0) { expanded.assign(ChannelMixer::trackCount, false); expanded[static_cast<std::size_t>(track)] = true; } }
     /// @brief Open insert slot @p slot's effect list (launch options), at the effect in it.
     void openEffectList(const std::string& slot) { pickSlot = slot, pickType = -2, pickSaving = false; }
+    /// @brief Open track @p track's presets page (launch options); @p track from 0.
     void openPresets(int track) { presetTrack = track; presetName = "TRACK " + std::to_string(track + 1); }
     void draw(ImVec2 pos, ImVec2 size) override;
     /// @brief The glitch look (the strip screen's): neon on black, wider strips, bigger faders and buttons.

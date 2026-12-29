@@ -8,6 +8,9 @@
 #include <cstdio>
 #include <sstream>
 
+/// @file XyPad.cpp
+/// @brief The points' physics, and the take.
+
 namespace {
 constexpr float turnRadius = 0.08f;   ///< the hexagon's, for the walls: rolling a pad's width turns it about twice
 constexpr float twoPi = 6.2831853f;

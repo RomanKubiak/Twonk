@@ -36,16 +36,20 @@ class Parameter;
 /// the session.
 class XyPad {
 public:
+    /// @brief What a point does when its finger lets go: see above.
     enum Mode : int { hold = 0, spring, bounce, kaoss, modeCount };
     static constexpr int points = 3;           ///< fingers, each a point
     static constexpr int pointsPerBeat = 48;   ///< the take's resolution
-    static constexpr int maxBars = 8;
+    static constexpr int maxBars = 8;   ///< the longest take
 
+    /// @brief Where a point is.
     struct Point {
+        /// @brief Across and up, 0..1 (0.5 the middle, y up); touched, 0..1 (KAOSS fades it, else 0 or 1).
         float x = 0.5f, y = 0.5f, touch = 0.0f;
         float turn = 0.0f;   ///< 0..1 clockwise, 0 upright
     };
     using Frame = std::array<Point, points>;   ///< the points at one moment
+    /// @brief idle: no recording (a take may play); armed: waiting for the bar; recording.
     enum class Rec { idle, armed, recording };
 
     /// @brief Over the parameters it reads its settings from and writes its points to (not owned).
@@ -91,11 +95,14 @@ public:
     /// @brief REC: arm (or start) a take; again while armed or recording: stop (a recording cut
     ///        short keeps what it has, rounded to whole beats).
     void record();
+    /// @brief Forget the take, a recording under way too.
     void clearTake();
+    /// @brief Whether REC is on, and has begun.
     Rec recState() const { return rec; }
-    bool hasTake() const { return !take.empty(); }
+    bool hasTake() const { return !take.empty(); }   ///< there is one, or one being recorded
     /// @brief Where the take is, 0..1: being recorded, or played.
     float takePosition() const { return position; }
+    /// @brief The take, @ref pointsPerBeat frames a beat; empty without one. Good until the next @ref update.
     const std::vector<Frame>& takePoints() const { return take; }
     /// @brief Whether a point moves by itself now (a ball flying, a spring going back, a KAOSS
     ///        depth fading, the take playing) or under a finger: a screen showing the pad keeps its
@@ -103,7 +110,9 @@ public:
     bool moving() const;
     /// @brief Point @p which now (as written to the parameters).
     Point point(int which = 0) const { return ball(which).now; }
+    /// @brief Whether a finger holds point @p which (0..2).
     bool fingerDown(int which = 0) const { return ball(which).down; }
+    /// @brief Whether a finger is on the pad at all.
     bool anyFingerDown() const { return balls[0].down || balls[1].down || balls[2].down; }
     /// @brief How fast point @p which turns, clockwise turns a second.
     float spin(int which = 0) const { return ball(which).spin; }

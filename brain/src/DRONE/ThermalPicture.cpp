@@ -2,6 +2,9 @@
 
 #include <algorithm>
 
+/// @file ThermalPicture.cpp
+/// @brief The thermal camera's picture, drawn (ThermalPicture.hpp).
+
 namespace thermal {
 
 ImU32 colour(float c, float low, float high)

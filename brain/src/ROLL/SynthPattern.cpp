@@ -4,6 +4,9 @@
 #include <cmath>
 #include <utility>
 
+/// @file SynthPattern.cpp
+/// @brief A roll's notes: added, moved, cut to make room.
+
 int SynthPattern::Note::end() const { return std::max(start() + 1, (finish() + fine / 2) / fine); }
 
 float SynthPattern::Note::pitchIn(int step) const

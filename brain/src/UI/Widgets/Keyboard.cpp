@@ -10,6 +10,9 @@
 #include <cstdio>
 #include <vector>
 
+/// @file Keyboard.cpp
+/// @brief The keyboard on screen.
+
 namespace widgets {
 
 bool keyboardNoteNames = false;

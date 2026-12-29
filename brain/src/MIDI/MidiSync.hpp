@@ -19,6 +19,9 @@
 ///  - a clock that goes quiet leaves the transport as it is, at the last tempo.
 class MidiSync {
 public:
+    /// @brief Follow the clock for this frame. Control thread.
+    /// @param transport what is started, stopped and steered.
+    /// @param l the clock as it is now (MidiClockIn::line).
     /// @param frameHeardAt the audio frame heard at a time (Engine::frameHeardAt).
     /// @return whether the clock sets the tempo now.
     template <typename FrameHeardAt>

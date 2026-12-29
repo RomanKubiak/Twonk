@@ -26,6 +26,8 @@ public:
     /// @brief Whether place @p place, "track.3" or "mod.lfo.1", is in use; true for one it does not know.
     using Query = std::function<bool(const std::string& place, const InUse& self)>;
 
+    /// @brief Look through @p params (not owned) once: what is not at its default, what is sent where. What
+    ///        changes later is not seen. @p query answers for places this does not know. Control thread.
     InUse(const Parameters& params, Query query);
 
     bool has(const Parameter& param) const;            ///< @brief Neither retired nor of something not in use.

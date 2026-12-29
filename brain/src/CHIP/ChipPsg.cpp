@@ -17,6 +17,9 @@ extern "C" {
 
 #include <array>
 
+/// @file ChipPsg.cpp
+/// @brief The square-wave and wavetable chips: AY, SN76489, NES, Game Boy, POKEY, SCC.
+
 namespace chip {
 namespace {
 

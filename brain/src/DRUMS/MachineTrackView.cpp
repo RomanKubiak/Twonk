@@ -8,6 +8,9 @@
 #include <algorithm>
 #include <cstdio>
 
+/// @file MachineTrackView.cpp
+/// @brief A drum machine track's names and properties: see MachineTrackView.hpp.
+
 using namespace trackparams;
 
 namespace {

@@ -12,6 +12,9 @@
 #include <utility>
 #include <vector>
 
+/// @file OscSender.cpp
+/// @brief OSC messages over UDP, packed and unpacked.
+
 namespace {
 
 void pad4(std::vector<std::uint8_t>& b)

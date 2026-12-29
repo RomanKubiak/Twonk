@@ -21,6 +21,9 @@
 #include <iterator>
 #include <string>
 
+/// @file ChipEsqEditor.cpp
+/// @brief The ESQ-1 slot's program editor and its banks (ChipView.hpp).
+
 namespace {
 
 ImDrawList* dl() { return ImGui::GetWindowDrawList(); }

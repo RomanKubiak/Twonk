@@ -23,7 +23,7 @@ namespace dly {
 constexpr int taps = 4;
 constexpr double maxSeconds = 40.0;   ///< The longest a tap may be: 8 bars at 48 BPM.
 
-/// @brief What each tap has, @ref tapParams of them for tap 1, then for tap 2...; then @ref Global.
+/// @brief What each tap has, @c tapParams of them for tap 1, then for tap 2...; then @c Global.
 enum Tap { tOn, tTime, tLevel, tPan, tFeed, tType, tCutoff, tReso, tMod, tapParams };
 enum Global {
     gSync = taps * tapParams, gTime, gChange, gGlide,

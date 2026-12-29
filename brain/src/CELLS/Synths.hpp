@@ -16,6 +16,7 @@ class Parameters;
 /// there while "<owner>.here" is on, or for the POLY page's while "<owner>.synth" is one.
 namespace synths {
 
+/// @brief The kinds, in the order of the mixer's tracks and of a session's numbers.
 enum Kind : int { proOne, wasp, pif, laika, lama, poly, kinds };   // the ACID page's before poly
 constexpr int each = 4;   ///< Instances of a kind at most: their mixer tracks are fixed.
 
@@ -23,16 +24,19 @@ constexpr int each = 4;   ///< Instances of a kind at most: their mixer tracks a
 ///        The Acid Lama came after everything else: all of its are numbered on their own, behind the rest
 ///        (ChannelMixer::lamaTracks, Seq1601::lama1, MidiHub::lamaOut), so that no session's numbers moved.
 constexpr int moreKinds = kinds - 1;
-constexpr int more = moreKinds * (each - 1);
+constexpr int more = moreKinds * (each - 1);   ///< Instances past the first, of every kind but the Lama.
 constexpr int moreTracks = more - 1;   ///< The second Pro-One's track was there before them.
 
+/// @brief Which synth: its kind and which instance of it.
 struct Id {
     int kind = -1;   ///< -1: none.
-    int index = 0;
+    int index = 0;   ///< From 0.
 };
 constexpr int moreOf(int kind, int index) { return (kind == poly ? moreKinds - 1 : kind) * (each - 1) + index - 1; }   ///< Not the Lama's.
+/// @brief The other way round: which instance number @p k is.
 constexpr Id moreAt(int k) { return {k / (each - 1) == moreKinds - 1 ? static_cast<int>(poly) : k / (each - 1), k % (each - 1) + 1}; }
 
+/// @brief The start of the parameter names of @p kind ("wasp"); @p kind is not checked.
 inline const char* prefix(int kind)
 {
     static constexpr const char* names[kinds] = {"proone", "wasp", "pif", "laika", "lama", "poly"};
@@ -42,14 +46,16 @@ inline std::string owner(int kind, int index) { return std::string(prefix(kind))
 
 /// @brief What there is now, as the app last looked (@ref refresh). The control thread, only.
 struct Now {
-    std::array<std::array<bool, each>, kinds> here{};
+    std::array<std::array<bool, each>, kinds> here{};   ///< By kind and instance.
     std::array<std::string, each> polyName;   ///< "JD-990"
 };
+/// @brief The one there is. The control thread, only.
 inline Now& now()
 {
     static Now state;
     return state;
 }
+/// @brief Whether instance @p index of @p kind is there. The control thread, only; neither is checked.
 inline bool here(int kind, int index) { return now().here[static_cast<std::size_t>(kind)][static_cast<std::size_t>(index)]; }
 
 /// @brief "WASP", "WASP 2"; of the POLY page's the synth it is, "JD-990", or "POLY" for none.

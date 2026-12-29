@@ -14,7 +14,7 @@
 
 namespace m1 {
 
-constexpr int programSize = 143;     ///< Its name in ten, what is common, then two of @ref voiceSize.
+constexpr int programSize = 143;     ///< Its name in ten, what is common, then two of @c voiceSize.
 constexpr int voiceFirst = 63, voiceSize = 40, voices = 2;
 constexpr int programs = 100;
 constexpr int waves = 100, kits = 4;
@@ -112,7 +112,7 @@ constexpr int commonCount = static_cast<int>(sizeof common / sizeof common[0]);
 constexpr bool isSlot(const Control& c) { return c.page == 24 || c.page == 26; }
 
 /// @brief What each oscillator has, its bytes from its own block and the page the first one's is on. The first
-///        @ref voiceShown can be modulated. @c wave and @c octave are elsewhere for the second (@ref placeOf).
+///        @ref voiceShown can be modulated. @c wave and @c octave are elsewhere for the second (@c placeOf).
 constexpr int voiceShown = 24;
 inline constexpr Control voice[] = {
     number("level", "LEVEL", "OSC", 1, 11, 23),

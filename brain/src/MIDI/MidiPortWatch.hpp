@@ -19,6 +19,7 @@
 /// ALSA is kept out of this header.
 class MidiPortWatch {
 public:
+    /// @brief One port that came or went.
     struct Event {
         bool plugged = false;   ///< it came; else it went
         std::string name;       ///< as RtMidi names it, numbers and all: "MiniBrute:MiniBrute 36:0"

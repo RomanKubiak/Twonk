@@ -20,18 +20,20 @@
 ///   (sputter, gating), higher cleans it up toward a smoother, more symmetrical fuzz.
 class ToneBender {
 public:
+    /// @brief Clear everything and set the time constants for @p sampleRate (Hz; 0 or less is taken as 48000).
     void init(float sampleRate);
     /// @brief Every value 0..1: @p attack the fuzz, @p bias the insert's TONE, @p level the
     ///        output; @p gate, @p loCut, @p hiCut 0 for out of the way.
     void set(float attack, float bias, float level, float gate, float loCut, float hiCut);
+    /// @brief One sample through the pedal, all of it. Audio thread.
     float process(float in);
     /// @brief LO CUT alone, keying the gate - ahead of another model's shaper.
     float pre(float in);
     /// @brief HI CUT and GATE alone - after another model's shaper.
     float post(float v);
 
-    static float loCutHz(float v);
-    static float hiCutHz(float v);
+    static float loCutHz(float v);   ///< LO CUT's corner for @p v 0..1: 20 to 800 Hz
+    static float hiCutHz(float v);   ///< HI CUT's corner for @p v 0..1: 20 kHz down to 1 kHz
     static float gateDb(float v);   ///< the gate's threshold (v > 0)
 
 private:

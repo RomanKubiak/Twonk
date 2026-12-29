@@ -25,7 +25,8 @@ namespace cellui {
 /// @brief What a cell's program file carries for its panel: the contents of its ".twonk.ui"
 ///        (a ctrlr6 panel, JSON) and ".twonk.lua" (Lua) sections, each empty when it has none.
 struct Sections {
-    std::string json, lua;
+    /// The panel, a ctrlr6 one in JSON ...
+    std::string json, lua;   ///< ... and its Lua.
     std::string presets;   ///< ".twonk.presets": its presets, for InsertPresets
 };
 
@@ -73,35 +74,44 @@ public:
         virtual void play(int /*note*/, int /*velocity*/) {}      ///< A note to the cell at once, where it takes them (a drum machine, a synth of the POLY page: there velocity 0 ends it).
         /// A preset of the user's for this cell's program: its name, and the values by id.
         struct Preset {
-            std::string name;
-            std::vector<std::pair<std::string, float>> values;
+            std::string name;   ///< As the user typed it.
+            std::vector<std::pair<std::string, float>> values;   ///< By the cell's own ids ("freq").
         };
         virtual std::string folder() { return {}; }               ///< The folder the cell's program is in, for the ones whose panel is in parts (the script's folder.*).
         virtual unsigned int presetsVersion() { return 0; }       ///< Another number when they have changed.
         virtual std::vector<Preset> presets() { return {}; }      ///< The user's, A to Z.
         virtual bool savePreset(const std::string& /*name*/, std::vector<std::pair<std::string, float>> /*values*/) { return false; }   ///< Kept, over one of that name.
-        virtual void removePreset(const std::string& /*name*/) {}
+        virtual void removePreset(const std::string& /*name*/) {}   ///< Deletes the one of that name.
     };
 
     /// @brief A colour: an RGBA value, or one of the theme's.
     struct Colour {
+        /// Where it comes from: @c rgba, or a colour of the theme, which changes with it.
         enum Theme { literal, ink, dim, accent, panel, well };   ///< well: a meter's empty track
-        Theme theme = ink;
+        Theme theme = ink;   ///< @c literal for the value in @c rgba.
         std::uint32_t rgba = 0;   ///< 0xRRGGBBAA, for @c literal.
     };
 
     /// @brief One thing a script drew, in its canvas's pixels from the top left.
     struct Kept;
+    /// @brief One thing a script drew. Lengths are in its canvas's pixels, from the top left. Which fields count depends
+    ///        on its kind.
     struct Command {
+        /// What it is: a shape, text, a widget or meter of the cell's, a button, rows of dots, a bare knob, or what
+        /// draw.keep has.
         enum class Kind { rect, line, circle, text, widget, meter, button, pixels, knob, path, kept, image };
-        Kind kind = Kind::rect;
+        Kind kind = Kind::rect;   ///< Which of them.
+        /// Its left and top edge, its width and its height.
         float x = 0, y = 0, w = 0, h = 0;   ///< A line: from (x, y) to (w, h); a circle: centre (x, y), radius w.
-        float thick = 1.0f, round = 0.0f, size = 0.0f;
+        /// A line's or an outline's width, how round a rectangle's corners are, and a text's height (0: the usual one) or a dot's.
+        float thick = 1.0f, round = 0.0f, size = 0.0f;   ///< A text's height (0: the usual one), or how large one dot is.
         float glow = 0.0f;  ///< A rectangle, a line, pixels: light round it, this far out.
-        bool fill = false, lit = false;
+        /// Whether a shape is filled, not an outline.
+        bool fill = false, lit = false;   ///< Whether a button is lit.
         bool dark = false;  ///< A widget, a meter: light print and a black knob, for a dark panel in either theme.
-        Colour colour;
-        Colour band{Colour::literal, 0}, cap{Colour::literal, 0};   ///< A bare knob's scale and top, rgba 0 for none (colour: its pointer).
+        Colour colour;   ///< The colour it is drawn in.
+        /// A bare knob's scale (colour: its pointer), or a path's filling; rgba 0 for none.
+        Colour band{Colour::literal, 0}, cap{Colour::literal, 0};   ///< A bare knob's top; rgba 0 for none.
         std::vector<float> points;   ///< A path's: x and y in turn.
         float base = -1.0f;          ///< A path's: when not negative, what lies between it and this height is filled with @c band.
         std::string text;   ///< Text, a button's or a widget's label ("" for its own); pixels: rows of them, '\n' between, a space an empty one.
@@ -113,14 +123,15 @@ public:
     };
     /// @brief What a function given to draw.keep drew. It does not change; who draws it may keep its triangles with it.
     struct Kept {
-        std::vector<Command> list;
+        std::vector<Command> list;   ///< In the order drawn.
         std::size_t things = 0;      ///< With what is kept inside it.
         std::shared_ptr<void> made;  ///< The view's own.
     };
 
     /// @brief The finger or pointer over a canvas, in its pixels.
     struct Pointer {
-        float x = 0, y = 0;
+        /// From the canvas's left edge ...
+        float x = 0, y = 0;   ///< ... and from its top.
         bool inside = false;    ///< Over the canvas, or held since it went down on it.
         bool down = false;      ///< Held.
         bool pressed = false;   ///< Went down this frame.
@@ -136,6 +147,7 @@ public:
     CellUi(const CellUi&) = delete;
     CellUi& operator=(const CellUi&) = delete;
 
+    /// @brief The cell as it described itself when the panel was made.
     const cell::Descriptor& descriptor() const { return desc; }
     /// @brief The pages to draw: the JSON's, or the made one (one page).
     const std::vector<ctrlr::Page>& pages() const;
@@ -164,8 +176,8 @@ public:
     static Colour colour(const std::string& name);
     int var(const std::string& name) const;   ///< @brief A var of the panel (0 when there is none).
     void setVar(const std::string& name, int value);   ///< @brief Set one; its onVar runs at the next tick.
-    int page() const { return current; }
-    void setPage(int page);
+    int page() const { return current; }   ///< @brief The page shown, from 0.
+    void setPage(int page);   ///< @brief Show page @p page; one outside the panel's is brought within it.
     bool keysUnder = false;   ///< The page has a keyboard of its own under the panel (core.under): a panel with keys at its foot leaves them out.
 
     /// @brief Parameter @p index changed (whoever changed it): its onParam runs at the next tick.

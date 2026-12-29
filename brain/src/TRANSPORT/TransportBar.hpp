@@ -15,6 +15,9 @@ class Parameters;
 class SessionDialog;
 class SessionStore;
 
+/// @file TransportBar.hpp
+/// @brief The top bar of the screen.
+
 /// @brief Top bar: play/pause, stop, open/save, tempo, sync source and the bar.beat.step readout.
 class TransportBar {
 public:
@@ -31,11 +34,13 @@ public:
 
     /// @brief The readout blocks, each one's colour its device's; every one can be left out.
     enum Block { cpuBlock, oddyBlock, evoBlock, prophetBlock, xiaoBlock, netBlock, liveBlock, blockCount };
+    /// @brief How a readout block is named and coloured.
     struct BlockInfo {
         const char* key;     ///< for the settings file (Prefs::barBlock + it)
         const char* name;    ///< on CONFIG > UI
         ImU32 back, ink;     ///< the block's colour, and its first line's
     };
+    /// @brief Of @p block, a @ref Block (not checked).
     static const BlockInfo& blockInfo(int block);
     static inline std::array<bool, blockCount> blockShown{true, true, true, true, true, true, true};   ///< CONFIG > UI
 

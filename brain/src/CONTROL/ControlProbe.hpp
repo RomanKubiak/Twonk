@@ -47,7 +47,7 @@ public:
     /// @brief One ADS1115 input.
     struct AdcChannel {
         int raw = 0;          ///< the driver's reading
-        double millivolts = 0.0;
+        double millivolts = 0.0;   ///< the reading times the driver's scale
         bool clipped = false; ///< at the top of the range: the voltage is above what the gain can read
     };
 
@@ -69,7 +69,7 @@ public:
         std::string adcNode;                  ///< its sysfs node, e.g. iio:device0
         int adcAddress = 0;                   ///< I2C address the driver is bound at
         double adcFullScale = 0.0;            ///< volts at the top of the range, from the gain
-        std::array<AdcChannel, adcChannels> adc{};
+        std::array<AdcChannel, adcChannels> adc{};   ///< by input, A0 first
 
         // Waveshare High-Precision AD/DA board: ADS1256 24-bit ADC and DAC8532 DAC on SPI0
         bool hatPresent = false;              ///< the ADS1256 answered with its id

@@ -32,7 +32,7 @@
 /// Settings from any thread, rendered on the audio thread; nothing allocates there.
 class Swarmatron {
 public:
-    static constexpr int voiceCount = 8;
+    static constexpr int voiceCount = 8;   ///< oscillators
     /// @brief The knobs, each 0..1 as turned (ENV and TRACK are +/-: 0.5 the middle).
     enum Knob : int {
         volume, trackAmount, cluster, swarmRange, filterFloor, resonance, filterSwarm, envAmount, drive,
@@ -42,17 +42,20 @@ public:
     static const char* knobKey(int k);   ///< the parameter's key ("drone.2.v.<key>")
 
     Swarmatron();
+    /// @brief Take the output's rate (Hz; 0 is taken as 48000) and start from silence. While the audio device is stopped.
     void prepare(unsigned int sampleRate);
 
     // --- settings, any thread ---------------------------------------------------------------
+    /// @brief Knob @p k to @p v, 0..1; an unknown @p k is ignored.
     void setKnob(int k, float v) { if (k >= 0 && k < knobCount) knobs[static_cast<std::size_t>(k)].store(v, std::memory_order_relaxed); }
-    float knob(int k) const { return knobs[static_cast<std::size_t>(k)].load(std::memory_order_relaxed); }
-    std::atomic<bool> on{false};
+    float knob(int k) const { return knobs[static_cast<std::size_t>(k)].load(std::memory_order_relaxed); }   ///< @p k is not checked
+    std::atomic<bool> on{false};   ///< the power key: off, it plays its release out
     std::atomic<bool> interrupt{false};          ///< I: the audio cut while it is held
-    std::array<std::atomic<bool>, voiceCount> voiceOn;
+    std::array<std::atomic<bool>, voiceCount> voiceOn;   ///< the voices' switches
     std::array<std::atomic<float>, voiceCount> trim;   ///< each voice's tuning trim, -1..1 (+-25 cents)
     std::atomic<bool> tracking{true};            ///< T
     std::atomic<bool> cross{false};              ///< X down
+    /// What opens the envelope: A the ribbon or a note, B only both at once, A and B a note, neither the ribbon.
     std::atomic<bool> trigA{true}, trigB{false};
     std::atomic<bool> sine{false};               ///< the voices' wave: sines, else saws
 
@@ -60,7 +63,8 @@ public:
     std::atomic<float> pitchRibbon{0.3f};        ///< where the pitch ribbon is (or was last) pressed, 0..1
     std::atomic<float> swarmRibbon{0.0f};        ///< the swarm ribbon, 0..1 (it stays where it was left)
     std::atomic<bool> pitchDown{false};          ///< a finger on the pitch ribbon: the gate
-    /// @brief A MIDI note: the external trigger, and the pitch while it is the last thing played.
+    /// @brief A MIDI note, on (@p velocity > 0) or off: the external trigger, and the pitch while it is the
+    ///        last thing played. One thread only (the MIDI hub's).
     void noteEvent(int note, int velocity);
 
     // --- audio thread ------------------------------------------------------------------------
@@ -68,12 +72,12 @@ public:
     bool render(float* left, float* right, unsigned int frames);
 
     // --- for the screen ----------------------------------------------------------------------
-    float levelShown() const { return envShown.load(std::memory_order_relaxed); }
+    float levelShown() const { return envShown.load(std::memory_order_relaxed); }   ///< the envelope, 0..1
     float pitchShown() const { return centreShown.load(std::memory_order_relaxed); }    ///< Hz, the cluster's centre
     float spreadShown() const { return spreadSemis.load(std::memory_order_relaxed); }   ///< semitones between voices
-    float cutoffShown() const { return cutoffHz.load(std::memory_order_relaxed); }
+    float cutoffShown() const { return cutoffHz.load(std::memory_order_relaxed); }   ///< Hz
 
-    static float trimCents(float t) { return t * 25.0f; }
+    static float trimCents(float t) { return t * 25.0f; }   ///< a trim's -1..1 in cents, +-25
 
 private:
     std::array<std::atomic<float>, knobCount> knobs;

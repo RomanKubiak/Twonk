@@ -10,6 +10,9 @@
 #include <cstdint>
 #include <cstdio>
 
+/// @file ExternalInserts.cpp
+/// @brief The parameters of the EXTERNAL inserts: see ExternalInserts.hpp.
+
 static_assert(external::deviceInputs == ChannelMixer::inputTracks && external::mixerInputs == ChannelMixer::mxrTracks);
 
 void ExternalInserts::poll()

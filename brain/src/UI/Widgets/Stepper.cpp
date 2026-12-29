@@ -5,6 +5,9 @@
 #include "Common.hpp"
 #include "Text.hpp"
 
+/// @file Stepper.cpp
+/// @brief The stepper (Stepper.hpp).
+
 namespace widgets {
 
 int stepper(const char* id, const char* value, ImVec2 size)

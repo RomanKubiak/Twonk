@@ -78,12 +78,12 @@ public:
     };
     /// @brief What a control is: its parameter key, name, positions (0: a knob) and default.
     struct Spec {
-        const char* key;
-        const char* name;
-        int positions;
-        float def;
+        const char* key;   ///< the end of its parameter's id, after "proone.N."
+        const char* name;   ///< in capitals: "OSC A PULSE WIDTH"
+        int positions;   ///< a switch's; 0: a knob, 0..1
+        float def;   ///< a knob's 0..1 or a switch's position
     };
-    static const Spec& spec(int c);
+    static const Spec& spec(int c);   ///< of control @p c, clamped into the list
     /// @brief A switch's position names, top to bottom ("WH", "OFF", "DIR").
     static const char* positionName(int c, int position);
 
@@ -93,18 +93,18 @@ public:
     /// PULSE WIDTH, the keys transposing it) or any of the panel's knobs, its step's value
     /// added there, scaled by the page's amount. It runs FREE at its CLOCK, or on the
     /// transport's beat at the CLOCK's note value (TEMPO).
-    static constexpr int sqSteps = StepSeq::steps, sqPages = StepSeq::pages;
+    static constexpr int sqSteps = StepSeq::steps, sqPages = StepSeq::pages;   ///< pages of knobs, 3
+    /// @brief The control of @p step's knob (0..15) on @p page (0..2).
     static int sqKnob(int page, int step) { return sqKnobs + page * sqSteps + step; }
-    static int sqGate(int step) { return sqGates + step; }
-    static int sqFlow(int step) { return sqFlows + step; }
-    /// @brief How many destinations a page can take, and what position @p d is: -1 OFF,
-    ///        -2 PITCH, else the knob (a control).
-    static int sqDestCount();
+    static int sqGate(int step) { return sqGates + step; }   ///< the control of its SKIP / OFF / ON switch
+    static int sqFlow(int step) { return sqFlows + step; }   ///< the control of its STOP / CONT / JUMP switch
+    static int sqDestCount();   ///< positions of a page's destination switch
+    /// @brief What position @p d of that switch goes to: -1 OFF, -2 PITCH, -3 PITCH OSC B (the last position:
+    ///        oscillator B alone), else a knob (a control).
     static int sqDestControl(int d);
-    /// @brief What the CLOCK knob at @p k says: a rate (FREE) or a note value (TEMPO).
-    static float sqHz(float k);
-    static double sqBeats(float k);
-    static const char* sqDivisionName(float k);
+    static float sqHz(float k);   ///< the CLOCK knob on FREE: steps a second, 0.25 .. 40
+    static double sqBeats(float k);   ///< the CLOCK knob on TEMPO: beats a step, 1/1 .. 1/32
+    static const char* sqDivisionName(float k);   ///< the same as text: "1/16"
 
     void sqMonitor(bool on) { seq.setMonitor(on); }   ///< @brief Being recorded (StepSeq::setMonitor). Audio thread.
     void sqReset() { seq.reset(); }             ///< @brief Back to the first step.
@@ -112,7 +112,7 @@ public:
     /// @brief To step @p step now (its JUMP switch), running again if a STOP halted it.
     void sqJump(int step) { seq.jump(step); }
     int sqStepShown() const { return seq.stepShown(); }   ///< -1, or the step it is on
-    bool sqHaltedShown() const { return seq.haltedShown(); }
+    bool sqHaltedShown() const { return seq.haltedShown(); }   ///< a STOP switch halted it
 
     /// @brief The transport, for TEMPO: its beat at the block's first frame, beats per frame,
     ///        and whether it plays. Audio thread, before render.
@@ -122,20 +122,25 @@ public:
     static constexpr int rest = -1;          ///< a step that plays nothing
 
     ProOne();
+    /// @brief Take the output's rate (Hz; 0 is taken as 48000) and start from silence. Not while @ref render runs.
     void prepare(unsigned int sampleRate);
 
     // --- settings, any thread ---------------------------------------------------------------
+    /// @brief Control @p c to @p v: a knob 0..1, a switch its position. An unknown @p c is ignored.
     void set(int c, float v) { if (c >= 0 && c < controlCount) controls[static_cast<std::size_t>(c)].store(v, std::memory_order_relaxed); }
+    /// @brief As set, without what the sequencer adds; @p c is not checked.
     float get(int c) const { return controls[static_cast<std::size_t>(c)].load(std::memory_order_relaxed); }
-    std::atomic<bool> on{false};
+    std::atomic<bool> on{false};   ///< the power: off, it fades out
     std::atomic<float> bend{0.0f};        ///< the pitch wheel, -1..1 (a fifth each way)
-    std::atomic<bool> transportRunning{false};
-    std::atomic<float> transportTempo{120.0f};
+    std::atomic<bool> transportRunning{false};   ///< for CLOCK on TEMPO: stopped, the LFO is the clock
+    std::atomic<float> transportTempo{120.0f};   ///< BPM; on TEMPO the clock is its sixteenths
 
     // --- notes, one producer (the MIDI thread or the screen's keys) ----------------------------
+    /// @brief A MIDI note down (velocity 0: up), for the next block; how hard makes no difference.
+    /// A full queue (64) drops the event.
     void noteOn(int note, int velocity);
-    void noteOff(int note);
-    void allNotesOff();
+    void noteOff(int note);   ///< the key up
+    void allNotesOff();   ///< any thread: at the next block every key is let go, the arpeggiator's latched ones too
 
     // --- the sequencer's memory: the audio thread records it, the session keeps it ---------------
     /// @brief The memory as it is now: @p notes (rest for a rest), SEQ 1's length then SEQ 2's.
@@ -150,9 +155,11 @@ public:
     bool render(float* left, float* right, unsigned int frames);
 
     // --- for the screen ----------------------------------------------------------------------
-    bool gateShown() const { return gateLed.load(std::memory_order_relaxed); }
+    bool gateShown() const { return gateLed.load(std::memory_order_relaxed); }   ///< the voice's gate, as the LED
+    /// @brief The MIDI note sounding, after the glide; -1 before the first block.
     int noteShown() const { return noteLed.load(std::memory_order_relaxed); }
     int stepShown() const { return stepLed.load(std::memory_order_relaxed); }   ///< -1, or the step playing
+    /// @brief 0..1, a triangle in the LFO's phase, whatever its wave.
     float lfoShown() const { return lfoLed.load(std::memory_order_relaxed); }
 
     /// @brief The knobs of a panel set before the voice was the board (sessions until December 2026), moved to where

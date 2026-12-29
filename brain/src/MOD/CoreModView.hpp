@@ -6,6 +6,9 @@
 #include <utility>
 #include <vector>
 
+/// @file CoreModView.hpp
+/// @brief The MOD page: the core's LFOs, envelopes and their routes.
+
 class Engine;
 class Parameters;
 class Parameter;
@@ -23,6 +26,7 @@ class CellRack;
 /// so it lives in the session. The small screen's MOD page (control routes) is apart from this.
 class CoreModView : public View {
 public:
+    /// @brief Over the engine (what the sources do now), the registry and the transport (none owned).
     CoreModView(Engine& engine, Parameters& params, Transport& transport) : engine(engine), params(params), transport(transport) {}
 
     const char* name() const override { return "MOD"; }

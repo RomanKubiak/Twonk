@@ -19,6 +19,9 @@
 #include <jpeglib.h>
 #endif
 
+/// @file VideoCapture.cpp
+/// @brief The capture thread: V4L2, the conversions and the measuring.
+
 VideoCapture::~VideoCapture()
 {
     stop();

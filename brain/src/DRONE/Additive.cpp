@@ -3,6 +3,9 @@
 #include <algorithm>
 #include <cmath>
 
+/// @file Additive.cpp
+/// @brief PARTIALS, rendered (Additive.hpp).
+
 namespace {
 constexpr float twoPi = 6.28318530718f;
 typedef float v4 __attribute__((vector_size(16)));   // four partials at once (NEON, SSE)

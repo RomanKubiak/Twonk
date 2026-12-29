@@ -21,20 +21,24 @@
 /// put together by its address.
 class BtPads {
 public:
+    /// @brief One stick axis, button, trigger or sensor.
     struct Control {
         std::string key;      ///< for the mod sources: "pad.wireless-controller.x"
         std::string label;    ///< "LEFT STICK X"
-        float value = 0.0f;
-        bool button = false;
+        float value = 0.0f;   ///< 0..1; what springs back rests at 0.5, a button is 0 or 1
+        bool button = false;   ///< a button: only ever 0 or 1
     };
+    /// @brief A controller: all its nodes together.
     struct Device {
         std::string name;     ///< "Wireless Controller"
-        std::string address;
-        std::vector<Control> controls;
+        std::string address;   ///< its Bluetooth address
+        std::vector<Control> controls;   ///< of all its nodes, one after the other
     };
 
     ~BtPads();
+    /// @brief Start the thread that looks for them; again while it runs does nothing.
     void start();
+    /// @brief Join the thread and close the nodes. The list is empty afterwards.
     void stop();
 
     /// @brief The controllers and where their controls are now.

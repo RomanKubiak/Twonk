@@ -23,13 +23,21 @@ class SamplePacks;
 ///        NoteSampler for their sounds. It also finds the audio of a linked sound, for playing and for drawing. UI thread only.
 class RollNotes final : public SynthPlayer::Out {
 public:
+    /// @param engine its NoteSampler plays the sounds, its looper has the loops.
+    /// @param params the voices' MIDI OUT settings, and what the notes hold.
+    /// @param hub where the notes are sent.
+    /// @param packs where a pack's sounds are found. None of the four is owned.
     /// @param heardIn seconds until audio frame @p frame is heard.
     RollNotes(Engine& engine, Parameters& params, MidiHub& hub, SamplePacks& packs, std::function<double(std::uint64_t)> heardIn)
         : links(params), engine(engine), params(params), hub(hub), packs(packs), heardIn(std::move(heardIn)) {}
 
+    /// @brief The note on the voice's MIDI OUT, timed. Where it went is kept for its @ref off.
     void on(int voice, int note, int velocity, std::uint64_t frame) override;
+    /// @brief Its end, to where its start went, though the voice may play elsewhere by now.
     void off(int voice, int note, std::uint64_t frame) override;
+    /// @brief Its events held and its sound started. A MIDI event goes out half a millisecond before the note.
     void begin(int voice, const SynthPattern::Note& note, std::uint64_t key, std::uint64_t frame) override;
+    /// @brief Its events given back, a bend to the middle and a pressure to 0; its sound let go, but for one on toggle.
     void end(int voice, std::uint64_t key, std::uint64_t frame) override;
 
     void frame(const SynthPlayer& player);     ///< @brief Every frame, after the pump.
@@ -42,7 +50,7 @@ public:
     /// @brief The voice's MIDI OUT: a MidiHub destination.
     int destination(int voice) const;
 
-    NoteLinks links;
+    NoteLinks links;   ///< the parameters the notes hold
 
 private:
     void midi(int voice, const std::string& what, float value, std::uint64_t frame);

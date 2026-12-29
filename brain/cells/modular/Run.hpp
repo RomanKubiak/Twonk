@@ -60,7 +60,7 @@ void go(Node& n, const Stretch& s, int from, int to)
     }
 }
 
-/// @brief The steps: a node, or the nodes of a ring, one after the other in @ref nodes.
+/// @brief The steps: a node, or the nodes of a ring, one after the other in @c nodes.
 struct Plan {
     static constexpr int room = modules + 1;   ///< AUDIO I/O is two.
     struct Step {

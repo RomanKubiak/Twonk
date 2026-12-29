@@ -21,6 +21,8 @@ public:
     using Handler = std::function<void(const std::string& port, const unsigned char* bytes, std::size_t count,
                                        std::chrono::steady_clock::time_point at)>;
 
+    /// @brief Listens to nothing until told which ports.
+    /// @param handler given every message.
     /// @param clientName as other programs see it (the core's own begin with "twonk").
     /// @param realtime the thread runs with the MIDI threads' priority: for a clock.
     SeqInputs(std::string clientName, Handler handler, bool realtime = false);

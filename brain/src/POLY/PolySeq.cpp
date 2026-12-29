@@ -11,6 +11,9 @@
 #include <sstream>
 #include <utility>
 
+/// @file PolySeq.cpp
+/// @brief The POLY page's step sequencer: its notes edited, played and recorded, its session record.
+
 namespace {
 std::size_t at(int i) { return static_cast<std::size_t>(i); }
 template <class T, class F> void eraseIf(std::vector<T>& v, F gone) { v.erase(std::remove_if(v.begin(), v.end(), gone), v.end()); }

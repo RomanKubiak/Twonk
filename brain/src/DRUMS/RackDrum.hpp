@@ -82,44 +82,44 @@ public:
 
     /// @brief A sound, in the device's ranges.
     struct Settings {
-        Osc osc[2];
+        Osc osc[2];   ///< Osc 1 and osc 2.
         int fm = 0;              ///< 0..127: osc 2 phase-modulates osc 1, up to 8 cycles.
         int fmMod = 64;          ///< Bipolar.
         int fmCtl = 64;          ///< Bipolar.
         int fmSource = env1;     ///< @ref Source.
-        int fmControl = velocity;
+        int fmControl = velocity;   ///< @ref Control, which scales @c fmCtl.
         int mix1 = 100;          ///< 0..127: osc 1 level.
         int mix2 = 0;            ///< 0..127: osc 2 level.
         int ring = 0;            ///< 0..127: ring modulator level.
         int osc2Mod = 64;        ///< Bipolar: osc 2 level modulation.
         int osc2Ctl = 64;        ///< Bipolar.
-        int osc2Source = env1;
-        int osc2Control = velocity;
+        int osc2Source = env1;   ///< @ref Source of @c osc2Mod.
+        int osc2Control = velocity;   ///< @ref Control of @c osc2Ctl.
         int crackMix = 0;        ///< 0..127.
         int crackSpeed = 64;     ///< 0..127: 1 Hz..5 kHz.
         int crackLength = 3;     ///< 1..49 cycles, `crackInfinite`: never ends (0 counts as 1).
-        int filterType = lowPass;
+        int filterType = lowPass;   ///< @ref FilterType.
         int cutoff = 127;        ///< 0..127: a semitone a step, 64 = 440 Hz.
         int reso = 0;            ///< 0..127; above 113 the filter rings on by itself.
         int drive = 0;           ///< 0..127: up to 60 dB into a saturator, after the filter.
         int keytrack = 64;       ///< Filter keytrack, 64 = none, 96 = +100 %.
-        int cutMod[2] = {64, 64};
-        int cutCtl[2] = {64, 64};
-        int cutSource[2] = {env1, lfo1};
-        int cutControl[2] = {velocity, velocity};
+        int cutMod[2] = {64, 64};   ///< Bipolar: the cutoff's two modulations ...
+        int cutCtl[2] = {64, 64};   ///< ... and more of each, scaled by its control.
+        int cutSource[2] = {env1, lfo1};   ///< @ref Source of each.
+        int cutControl[2] = {velocity, velocity};   ///< @ref Control of each.
         int volume = 100;        ///< 0..127.
         int volMod = 64;         ///< Bipolar: more amplitude modulation, over envelope 2.
-        int volSource = env2;
+        int volSource = env2;   ///< @ref Source of @c volMod.
         int pan = 64;            ///< 0 left, 64 centre, 127 right.
-        int panMod = 64;
-        int panCtl = 64;
-        int panSource = lfo2;
-        int panControl = velocity;
-        Env env[2];
-        Lfo lfo[2];
+        int panMod = 64;   ///< Bipolar: moves the pan by @c panSource.
+        int panCtl = 64;   ///< Bipolar: more of it, scaled by @c panControl.
+        int panSource = lfo2;   ///< @ref Source.
+        int panControl = velocity;   ///< @ref Control.
+        Env env[2];   ///< The second is the amplifier's.
+        Lfo lfo[2];   ///< LFO 1 and LFO 2.
         bool lfo1OneShot = false;  ///< LFO 1 runs a single cycle: a third envelope.
         int lfo2Mod = 64;          ///< Bipolar: LFO 2 speed by @ref lfo2Control.
-        int lfo2Control = velocity;
+        int lfo2Control = velocity;   ///< @ref Control.
         int transpose = 0;         ///< Semitones, -48..48.
     };
 

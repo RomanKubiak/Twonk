@@ -15,6 +15,9 @@
 #include <cstdio>
 #include <string>
 
+/// @file Mc202Panel.cpp
+/// @brief The MC-202 drawn, its notes edited (Mc202Panel.hpp).
+
 // Laid out in a 2000 x 1000 space: the synth's row, the knobs' row, the notes, the keys.
 namespace {
 ImU32 rgb(int r, int g, int b, int a = 255) { return IM_COL32(r, g, b, a); }

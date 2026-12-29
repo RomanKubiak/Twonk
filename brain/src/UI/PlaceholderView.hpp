@@ -4,6 +4,9 @@
 
 #include <string>
 
+/// @file PlaceholderView.hpp
+/// @brief A page that is not built yet.
+
 /// @brief Stand-in @ref View for screens that are not built yet; shows a name and a description.
 class PlaceholderView : public View {
 public:

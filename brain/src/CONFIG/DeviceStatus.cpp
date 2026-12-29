@@ -16,6 +16,9 @@
 #include <string>
 #include <vector>
 
+/// @file DeviceStatus.cpp
+/// @brief The thread reading the boards' status.
+
 namespace {
 long long nowMs()
 {

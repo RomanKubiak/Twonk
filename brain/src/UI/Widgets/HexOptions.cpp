@@ -6,6 +6,9 @@
 
 #include <algorithm>
 
+/// @file HexOptions.cpp
+/// @brief The track's hexagon drawn.
+
 namespace widgets {
 
 bool hexOptions(const char* id, ImVec2 size, const HeaderLook& look)

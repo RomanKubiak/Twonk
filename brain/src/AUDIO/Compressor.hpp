@@ -18,9 +18,12 @@ enum CompValue { compThreshold, compRatio, compAttack, compRelease, compMakeup, 
 /// and a dry/wet mix for parallel compression.
 class Compressor {
 public:
+    /// @brief The rate in Hz the attack and release times are counted at. Audio thread, or before it runs.
     void setSampleRate(float rate) { sampleRate = rate; }
+    /// @brief Forget the gain reduction reached: the next block starts from none.
     void reset() { smoothed = 0.0f; }
-    /// @brief Compress a block with the @ref compValueCount values. @p key: what the detector
+    /// @brief Compress a block with the @c compValueCount values (each 0..1, @ref CompValue's order).
+    ///        @p key: what the detector
     ///        hears instead of the signal (a sidechain, one channel), or null for the signal.
     /// @return the most gain reduction in the block, in dB (>= 0).
     float process(float* left, float* right, unsigned int frames, const float* values, const float* key = nullptr);

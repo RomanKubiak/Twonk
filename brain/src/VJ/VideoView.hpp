@@ -8,6 +8,9 @@
 #include <string>
 #include <vector>
 
+/// @file VideoView.hpp
+/// @brief The VIDEO page: the C2's shader, its parameters and what moves them.
+
 class ModSources;
 class VideoCapture;
 class VideoControl;

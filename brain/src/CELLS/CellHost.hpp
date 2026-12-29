@@ -10,8 +10,10 @@
 #include "cell/Abi.hpp"
 
 /// @file CellHost.hpp
+/// @brief The core's side of one cell: a plugin in a process of its own (see cell/Abi.hpp).
+
 /// @brief A block's extras for CellHost::process: the core's modulation of the cell's values,
-///        and a synchronous block's deadline.
+///        its other inputs, and a synchronous block's deadline.
 struct CellBlockOptions {
     std::uint64_t modMask = 0;    ///< Bit i: @c mod[i] is an offset for this block.
     const float* mod = nullptr;   ///< cell::modParams offsets, in units of each value's range.
@@ -19,8 +21,6 @@ struct CellBlockOptions {
     const float* sidechain = nullptr;   ///< The block's sidechain, mono (inputs 2 and 3, cell::Block::in); null: silence.
     const float* const* feeds = nullptr;   ///< The block's four inputs one by one (cell::maxChannels), any of them null: silence. For a cell with no signal of its own.
 };
-
-/// @brief The core's side of one cell: a plugin in a process of its own (see cell/Abi.hpp).
 
 /// @brief Runs one cell: makes its shared memory, starts it, watches it and starts it again.
 ///
@@ -90,6 +90,8 @@ public:
     /// @brief A MIDI message from @p instance. One consumer thread only.
     bool receiveMidi(int instance, cell::MidiEvent& event);
 
+    /// @brief A block's extras, for @ref process and @ref beginBlock.
+    using BlockOptions = CellBlockOptions;
     /// @brief Run a block of @p instance through the pipeline, in place: @p left and @p right go
     ///        to the cell, and come back as the cell's output for the block before - one block
     ///        late, always. Never waits. Returns false (and leaves the block untouched) when there
@@ -100,13 +102,13 @@ public:
     ///        one thread per instance. Synchronous (@ref setSynchronous), it waits for this
     ///        block's output instead, until @p options' deadline: no delay; a block that misses
     ///        it goes out dry (counted in lateBlocks).
-    using BlockOptions = CellBlockOptions;
     bool process(int instance, float* left, float* right, unsigned int frames, const cell::Transport& transport = {},
                  const BlockOptions& options = {});
     /// @name A block in two halves, for an instrument (no audio in)
     /// What @ref process does for an effect, split, so that several cells render at once while the
     /// audio thread does its other work. The audio thread, one after the other.
     /// @{
+
     /// @brief Send the block (@p frames, at @p transport). Never waits. False: not sent.
     ///        @p options: the core's modulation goes with it.
     bool beginBlock(int instance, unsigned int frames, const cell::Transport& transport, const BlockOptions& options = {});

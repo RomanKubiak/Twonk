@@ -16,9 +16,10 @@ namespace widgets::touch {
 
 /// @brief One finger past the first.
 struct Finger {
-    long long id = 0;
+    long long id = 0;   ///< SDL's, the same for as long as it is down
     ImGuiContext* context = nullptr;   ///< the screen it is on
-    ImVec2 pos, start;                 ///< where it is, where it went down (pixels)
+    /// @brief Where it is, pixels.
+    ImVec2 pos, start;                 ///< where it went down, pixels
     ImVec2 delta;                      ///< how far it moved since the last frame
     ImGuiID owner = 0;                 ///< the control it drags, 0 for none yet
     bool fresh = true;                 ///< went down since the last frame

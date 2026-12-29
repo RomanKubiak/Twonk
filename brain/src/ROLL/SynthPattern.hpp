@@ -27,29 +27,33 @@ public:
     /// @brief Something held at a value while a note sounds: a parameter by its id, or a MIDI message to where the notes
     ///        go - "midi:bend", "midi:pressure", "midi:cc74".
     struct Event {
-        std::string target;
+        std::string target;          ///< the parameter's id, or "midi:..."
         float value = 0.5f;          ///< 0..1 of its range
-        bool operator==(const Event& o) const { return target == o.target && value == o.value; }
+        bool operator==(const Event& o) const { return target == o.target && value == o.value; }   ///< the same target and value
     };
 
     /// @brief A sound started by the note: a loop of a LOOP rack, or a sound of a sample pack.
     struct Sound {
+        /// @brief Where the audio is: nowhere, in a LOOP rack, in a sample pack.
         enum Source : int { none, loop, pack };
-        enum Mode : int { gate, oneShot, toggle, modes };   ///< while the note lasts; to its end; one note starts it, the next stops it
-        int source = none;
+        /// @brief How long it plays: while the note lasts; to its own end; until the next note with the same sound.
+        enum Mode : int { gate, oneShot, toggle, modes };
+        int source = none;           ///< a @ref Source
         int rack = 0;                ///< the LOOP rack it is in, and whose mixer strip it goes through (a pack's: the strip)
         int index = 0;               ///< the loop's place in its rack
         std::string bank, name;      ///< the pack's id; the loop's or the sound's name
-        int mode = gate;
+        int mode = gate;             ///< a @ref Mode
         bool sync = true;            ///< a loop: as fast as makes it last its beats
         bool around = true;          ///< from its end back to its start
         bool keys = false;           ///< the pitch follows the note, from C4
         bool alone = false;          ///< the note itself is not played, only this
         float attack = 0.002f, decay = 0.2f, sustain = 1.0f, release = 0.05f;   ///< seconds, and 0..1
-        float level = 1.0f, start = 0.0f;   ///< where in the sound it begins, 0..1
+        float level = 1.0f, start = 0.0f;   ///< a factor, times the velocity; where in the sound it begins, 0..1
         int tune = 0;                ///< semitones
-        bool on() const { return source != none; }
+        bool on() const { return source != none; }   ///< there is one
+        /// @brief The same audio, however it is played.
         bool same(const Sound& o) const { return source == o.source && rack == o.rack && index == o.index && bank == o.bank && name == o.name; }
+        /// @brief The same audio played the same way.
         bool operator==(const Sound& o) const
         {
             return same(o) && mode == o.mode && sync == o.sync && around == o.around && keys == o.keys && alone == o.alone && attack == o.attack && decay == o.decay &&
@@ -80,9 +84,10 @@ public:
         bool glides() const { return !glide.empty(); }               ///< @brief Whether its pitch moves.
         float pitchAt(int step) const { return pitchIn(step - start()); }   ///< @brief In semitones at a step of the roll.
         float pitchIn(int step) const;                               ///< @brief ... at a step from its own start.
-        const Event* event(const std::string& target) const;
+        const Event* event(const std::string& target) const;         ///< null: it has none for that
         void setEvent(const std::string& target, float value);       ///< @brief Added when it has none.
-        void dropEvent(const std::string& target);
+        void dropEvent(const std::string& target);                   ///< if it has one
+        /// @brief Alike in everything, the id too.
         bool operator==(const Note& o) const
         {
             return id == o.id && pitch == o.pitch && velocity == o.velocity && at == o.at && span == o.span && glide == o.glide && events == o.events && sound == o.sound;
@@ -91,8 +96,8 @@ public:
 
     /// @brief A clock division, as @ref Track defines them.
     struct Division {
-        const char* label;
-        int ticksPerStep;
+        const char* label;   ///< "1/16"
+        int ticksPerStep;   ///< 24 a beat
     };
     /// @brief The selectable divisions, the same set a @ref Track offers.
     static constexpr std::array<Division, 6> divisions{{
@@ -103,14 +108,14 @@ public:
     const std::vector<Note>& notes() const { return noteList; }  ///< @brief The notes.
 
     int length() const { return stepCount; }     ///< @brief Roll length in steps.
-    int fineLength() const { return stepCount * fine; }
+    int fineLength() const { return stepCount * fine; }   ///< the same in fine parts
     void setLength(int steps);                   ///< @brief Set the length, clamped to [1, maxSteps].
     void twice();                                ///< @brief The roll again behind itself, as far as @ref maxSteps lets it.
 
     int division() const { return divisionIndex; }   ///< @brief Index into @ref divisions.
     void setDivision(int index);                     ///< @brief Set the division by index.
-    int ticksPerStep() const { return divisions[static_cast<std::size_t>(divisionIndex)].ticksPerStep; }
-    const char* divisionLabel() const { return divisions[static_cast<std::size_t>(divisionIndex)].label; }
+    int ticksPerStep() const { return divisions[static_cast<std::size_t>(divisionIndex)].ticksPerStep; }   ///< transport ticks a step lasts, 24 a beat
+    const char* divisionLabel() const { return divisions[static_cast<std::size_t>(divisionIndex)].label; }   ///< "1/16"
 
     // --- by whole steps -----------------------------------------------------------------------------------------
     /// @brief Index of the note covering @p step on @p pitch, or -1.
@@ -152,7 +157,7 @@ public:
     /// @brief The note under @p at on @p pitch, or -1; the one added last when lines cross.
     int under(int at, int pitch) const;
     int indexOf(std::uint32_t id) const;         ///< @brief -1: gone.
-    const Note* find(std::uint32_t id) const;
+    const Note* find(std::uint32_t id) const;    ///< null: gone. Good until the roll is changed
     /// @brief Put @p note in as it is, its place and values made to fit; its row makes room. @return its id, 0 when it can't.
     std::uint32_t place(Note note);
     /// @brief Every note at once, as an edit of several leaves them. The ones in @p first keep their place, the others on

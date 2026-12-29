@@ -20,23 +20,29 @@ class DeviceStatus {
 public:
     DeviceStatus() = default;
     ~DeviceStatus();
+    /// @brief Start the thread; again while it runs does nothing. The destructor stops it.
     void start();
 
+    /// @brief The Teensy with the Evolver engine, as its last status lines said.
     struct Evolver {
         bool present = false;   ///< a status line in the last few seconds
-        float cpu = 0.0f, cpuMax = 0.0f;   ///< the audio library's load, %
-        int psramMb = 0;
+        /// @brief The audio library's load now, %.
+        float cpu = 0.0f, cpuMax = 0.0f;   ///< the most it has been, %
+        int psramMb = 0;   ///< the PSRAM it found, MB
         std::array<int, 2> voices{};       ///< each instance's sounding voices
         std::array<bool, 2> codec{};       ///< each instance's audio board answered
     };
+    /// @brief What the Teensy said last. Any thread.
     Evolver evolver() const;
 
     /// @brief The Prophet VS board (limbs/prophet): it says its load once a second in a SysEx.
     struct Prophet {
         bool present = false;   ///< its MIDI port is there
         bool status = false;    ///< it told its load in the last few seconds
+        /// @brief Its audio load now and at the most, % (127 at most), and the voices sounding.
         int load = 0, peak = 0, voices = 0;
     };
+    /// @brief What the Prophet VS board said last. Any thread.
     Prophet prophet() const;
     /// @brief The status message (F0 7D 'P' 1 load peak voices F7), or something else.
     static bool parseProphet(const unsigned char* m, std::size_t n, Prophet& out)
@@ -47,6 +53,7 @@ public:
         out.voices = m[6];
         return true;
     }
+    /// @brief Whether the XIAO synth is there: its MIDI port, or an Espressif serial port. Looked for every 1.5 s. Any thread.
     bool xiaoPresent() const { return xiao.load(std::memory_order_relaxed); }
 
 private:

@@ -11,6 +11,7 @@ class Parameter;
 
 namespace parampath {
 
+/// @brief The levels from the page down, the parameter's own name last.
 using Path = std::vector<std::string>;
 
 /// @brief The names a session gives; what is left out keeps the one its id implies.

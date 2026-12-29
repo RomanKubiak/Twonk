@@ -16,6 +16,9 @@ class NoteSource;
 class NoteSources;
 class Tascam;
 
+/// @file RoutingView.hpp
+/// @brief The ROUTING page: audio and MIDI as a patch bay.
+
 /// @brief The ROUTING page: where audio and MIDI go, as a patch bay - jacks and cables.
 ///
 /// Only what is there is on it: the strips in use, the loaded effects, the synths and sequencers
@@ -52,10 +55,13 @@ public:
     const char* alias() const override { return "route"; }
     TabColours tabColours() const override { return {{IM_COL32(120, 170, 200, 255), IM_COL32(200, 160, 110, 255)}, 2}; }
     void draw(ImVec2 pos, ImVec2 size) override;
+    /// @brief The US-16x08, for its hardware mix and what its outputs play; not owned, null: none.
     void setTascam(const Tascam* t) { tascam = t; }
     void setMixer(class MixerView* m) { mixer = m; }   ///< for the MONITOR MIXER, drawn as its strips
     void setEngine(class Engine* e) { engine = e; }    ///< for the outputs' levels
+    /// @brief Where the effects with more than their slot's own signal are listed from; neither is owned.
     void setEffects(const CellRack* cells, const ExternalInserts* outside) { rack = cells, externals = outside; }
+    /// @brief The NOTES sequencers, for their lanes; not owned.
     void setNotes(const NoteSources* n) { notes = n; }
     /// @brief Whether a MIDI destination (MidiHub's) is there: a synth switched on, a board plugged in.
     void setDestinationShown(std::function<bool(int)> f) { destinationShown = std::move(f); }

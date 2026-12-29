@@ -17,9 +17,9 @@
 /// audio callback 80, the input callback 75, the MIDI and clock threads 70.
 namespace realtime {
 
-constexpr int audioPriority = 80;
-constexpr int inputPriority = 75;
-constexpr int midiPriority = 70;
+constexpr int audioPriority = 80;   ///< the audio callback's
+constexpr int inputPriority = 75;   ///< the audio input's callback
+constexpr int midiPriority = 70;   ///< the MIDI and clock threads'
 /// The cells' processing threads: just under the audio callback (they run while it does its other
 /// work), above the input callback, which may run a slot too.
 constexpr int cellPriority = audioPriority - 2;

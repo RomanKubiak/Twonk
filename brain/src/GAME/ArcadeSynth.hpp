@@ -18,12 +18,14 @@ namespace arcade {
 
 /// @brief The game's sounds.
 enum class Sound : int { launch, blast, incoming, split, cityLost, wave, bonus, empty, over, count };
-constexpr int soundCount = static_cast<int>(Sound::count);
+constexpr int soundCount = static_cast<int>(Sound::count);   ///< sounds, each with its controls
 
 /// @brief A sound's controls, each 0..1 as its knob turns.
 enum Control : int { cWave, cPitch, cSweep, cTime, cAttack, cDecay, cNoise, cTone, cCrush, cWarble, cRepeat, cLevel, controlCount };
+/// @brief The oscillator's waves; noise is a new random level each half cycle, so it has a pitch.
 enum Wave : int { sine, square, saw, triangle, noise, waveCount };
 
+/// @brief A sound's controls, by @ref Control, each 0..1.
 using Values = std::array<float, controlCount>;
 
 const char* soundKey(Sound s);    ///< @brief Its part of a parameter's id: "launch".
@@ -48,21 +50,21 @@ float repeatSeconds(float v);        ///< @brief 0 (off) or 20 ms .. 500 ms.
 
 /// @brief One effect to play: the sound's controls as they are, where it is and how.
 struct Hit {
-    Sound sound = Sound::launch;
-    Values values{};
+    Sound sound = Sound::launch;   ///< which it is; the synth goes by @c values
+    Values values{};   ///< copied, so a knob turned later does not reach it
     float pan = 0.0f;     ///< -1 left .. 1 right
     float pitch = 1.0f;   ///< a ratio on PITCH
-    float gain = 1.0f;
+    float gain = 1.0f;   ///< over LEVEL, 0..4
 };
 
 /// @brief The effects' synth. @ref play from the control thread, @ref render on the audio thread.
 class Synth {
 public:
-    static constexpr int voices = 24;
-    void setSampleRate(float rate);
+    static constexpr int voices = 24;   ///< effects at once; one more takes the oldest's
+    void setSampleRate(float rate);   ///< Hz. While the audio device is stopped; it stops every voice
     /// @brief Queue @p hit. @return false when the queue is full (it is dropped).
     bool play(const Hit& hit);
-    /// @brief Stop every voice at the next block.
+    /// @brief Stop every voice at the next block, and drop the hits still queued.
     void silence() { hush.store(true, std::memory_order_release); }
     /// @brief The block, into @p left and @p right (overwritten). @return whether anything
     ///        sounded; both are silent when not.

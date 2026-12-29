@@ -5,6 +5,9 @@
 #include <fstream>
 #include <string>
 
+/// @file Backlight.hpp
+/// @brief A panel's backlight, set through sysfs.
+
 /// @brief A panel's backlight (/sys/class/backlight): the DSI strip's; the HDMI screens have none.
 ///
 /// Writing it needs the udev rule 90-twonk-backlight.rules, which gives the file to the video group.

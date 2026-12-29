@@ -2,6 +2,9 @@
 
 #include <cstring>
 
+/// @file Chip.cpp
+/// @brief The chips' names, and which driver each type has (Chip.hpp).
+
 namespace chip {
 
 const char* typeName(Type type)

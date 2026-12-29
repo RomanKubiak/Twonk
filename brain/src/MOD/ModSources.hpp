@@ -59,7 +59,7 @@ public:
     /// @brief What 303 @p voice plays now: its note (0..1 over C1..C6), and whether the step
     ///        is open, accented and sliding. Control thread, every frame.
     void setTb303(int voice, int note, bool gate, bool accent, bool slide);
-    static constexpr int tb303Voices = 4;
+    static constexpr int tb303Voices = 4;   ///< voices listed as sources, as many as Engine::tb303Count
 
     /// @brief The visualizer's touch screen (the C2's): a finger at @p x, @p y (0..1, y up), or
     ///        lifted. X and Y hold where the finger last was, as a CV would. Control thread.

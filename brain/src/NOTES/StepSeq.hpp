@@ -25,7 +25,7 @@
 /// one, and on the audio thread calls @ref begin once a block, @ref sample once a frame.
 class StepSeq {
 public:
-    static constexpr int steps = 16, pages = 3;
+    static constexpr int steps = 16, pages = 3;   ///< steps in a page, and the pages
     /// @brief Where each control sits from the synth's first sequencer control.
     enum Offset : int {
         knobs = 0,                    ///< page * steps + step
@@ -37,7 +37,7 @@ public:
         page = amount + pages,        ///< the page the screen shows
         count
     };
-    static int knob(int pg, int st) { return knobs + pg * steps + st; }
+    static int knob(int pg, int st) { return knobs + pg * steps + st; }   ///< a step's knob, as an @ref Offset
 
     /// @brief Control @p o's parameter key ("sqa1", "sqrun"...), name, positions (0: a knob) and
     ///        default; @p destCount the destinations a page can take, @p destDef / @p amountDef
@@ -52,13 +52,15 @@ public:
     static const char* divisionName(float k);   ///< "1/16", "1/8T"...
 
     // --- any thread: the buttons, and what it is doing --------------------------------------------
-    void reset() { resetReq.fetch_add(1, std::memory_order_relaxed); }
-    void advance() { stepReq.fetch_add(1, std::memory_order_relaxed); }
+    void reset() { resetReq.fetch_add(1, std::memory_order_relaxed); }   ///< RESET: the first step next
+    void advance() { stepReq.fetch_add(1, std::memory_order_relaxed); }   ///< STEP: one step on, also when it stands
+    /// @brief To step @p st (from 0) at once, struck there.
     void jump(int st) { jumpTo.store(st, std::memory_order_relaxed); jumpReq.fetch_add(1, std::memory_order_release); }
     int stepShown() const { return led.load(std::memory_order_relaxed); }   ///< -1, or the step it is on
-    bool haltedShown() const { return haltLed.load(std::memory_order_relaxed); }
+    bool haltedShown() const { return haltLed.load(std::memory_order_relaxed); }   ///< a STOP step holds it
 
     // --- audio thread ------------------------------------------------------------------------------
+    /// @brief The transport at the start of the block, in beats; before @ref begin, every block.
     void setTransport(double beat, double beatsPerFrame, bool running) { tBeat = beat; tPerFrame = beatsPerFrame; tRunning = running; }
     /// @brief The block's settings, the buttons and the switches' edges. @p controls: the synth's
     ///        first sequencer control.
@@ -67,10 +69,10 @@ public:
     ///        and a key is held: then the keys do, to be heard as they are played.
     bool driving() const { return drive && !(monitored && keysDown.any()); }
     void setMonitor(bool on) { monitored = on; }   ///< @brief It is being recorded.
-    bool monitoring() const { return monitored; }
+    bool monitoring() const { return monitored; }  ///< as @ref setMonitor left it
     /// @brief A key went down or up: before @ref driving is asked, every block.
     void key(bool on, int note) { keysDown.set(static_cast<std::size_t>(note & 127), on); }
-    void keysUp() { keysDown.reset(); }
+    void keysUp() { keysDown.reset(); }   ///< all of them up
     /// @brief A synth of two voices: destination @p d is the second one's pitch (its place in
     ///        addTo's list a -1). Set once, before anything plays.
     void setSecondPitch(int d) { secondDest = d; }

@@ -8,6 +8,9 @@
 #include <string>
 #include <vector>
 
+/// @file LoopCell.hpp
+/// @brief An insert effect that is a cell, run on the loop being edited.
+
 /// @brief A cell (an insert type that runs as a process, see CellRack) as the looper's effect:
 ///        heard live on the loop being edited, and rendered into it by APPLY FX.
 ///
@@ -25,13 +28,13 @@ public:
     /// @brief Whether insert type @p type can be a LoopCell.
     static bool supports(int type);
 
-    int type() const { return type_; }
+    int type() const { return type_; }   ///< @brief The insert type it runs (fx::).
     /// @brief Whether the cell is up and its values given to it. Control thread: binds the cell's
     ///        values when it has (re)started, so call it each frame.
     bool ready();
     /// @brief The cell's parameters (0 before it has been ready once).
     int count() const { return static_cast<int>(desc.paramCount); }
-    const cell::ParamInfo& info(int i) const { return desc.params[i]; }
+    const cell::ParamInfo& info(int i) const { return desc.params[i]; }   ///< @brief Parameter @p i as the cell describes it, @p i below @ref count.
     /// @brief Value @p i, 0..1 over its range. Control thread.
     float value(int i) const { return values[static_cast<std::size_t>(i)]; }
     /// @brief Set value @p i (0..1) and give it to the cell. Control thread.

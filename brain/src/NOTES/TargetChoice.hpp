@@ -11,7 +11,8 @@
 /// @brief The list of what a NOTES sequencer can play: the targets there are now (Seq1601::targetOffered).
 namespace widgets {
 
-/// @brief A choice over the targets @p offered of 0..@p count - 1, and the one it is on.
+/// @brief A choice over the targets @p offered of 0..@p count - 1, and the one it is on;
+///        @p name(target) is its label. @return whether @p target was changed.
 template <class Offered, class Name>
 bool offeredChoice(const char* id, const char* title, int& target, int count, Offered offered, Name name, ImVec2 size)
 {
@@ -25,6 +26,7 @@ bool offeredChoice(const char* id, const char* title, int& target, int count, Of
     return true;
 }
 
+/// @brief A choice over the engines there are now. @p target is a Seq1601::Target. @return whether it was changed.
 inline bool targetChoice(const char* id, const char* title, int& target, ImVec2 size)
 {
     return offeredChoice(id, title, target, Seq1601::targetCount, Seq1601::targetOffered, Seq1601::targetName, size);

@@ -7,6 +7,9 @@
 #include <algorithm>
 #include <cmath>
 
+/// @file BipolarSlider.cpp
+/// @brief The slider with its zero in the middle.
+
 namespace widgets {
 
 bool bipolarSlider(const char* id, ImVec2 size, float* value)

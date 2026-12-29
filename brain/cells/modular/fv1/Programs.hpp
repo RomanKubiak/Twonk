@@ -231,7 +231,7 @@ public:
         return ec ? "fv1" : (self.parent_path().parent_path() / "fv1").string();
     }
     /// @brief A program's words. They are written on the audio's thread, so this never waits: if the folder's is just putting
-    ///        one in, they are empty, and @ref changed has them asked for again.
+    ///        one in, they are empty, and @c changed() has them asked for again.
     struct Words {
         std::array<char, 24> name{}, error{};
         std::array<std::array<char, 18>, 3> pots{};

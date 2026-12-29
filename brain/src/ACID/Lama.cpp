@@ -4,6 +4,9 @@
 #include <cstdio>
 #include <string>
 
+/// @file Lama.cpp
+/// @brief The ACID LAMA's controls, presets, voice and effects (Lama.hpp).
+
 using soviet::blep;
 using soviet::softTanh;
 

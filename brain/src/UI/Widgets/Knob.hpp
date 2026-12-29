@@ -37,12 +37,15 @@ bool knob(const char* id, ImVec2 size, float* value, const char* label, const ch
 /// @brief A knob without its name and value, for a panel that prints its own: a black cap with a
 ///        coloured pointer, in a solid band from 7 to 5 o'clock on which the panel puts numbers.
 ///        It turns as @ref knob does.
+/// @param id     ImGui id.
 /// @param centre The cap's, on the screen.
 /// @param radius The cap's; the band reaches to @ref bandReach times that.
 /// @param band   The band's colour; 0 for none.
 /// @param mark   The pointer's.
 /// @param cap    A coloured top, as on a big cutoff knob; 0 for the black one.
+/// @param value  0..1, moved by the finger.
+/// @return whether it was turned.
 bool bandKnob(const char* id, ImVec2 centre, float radius, float* value, ImU32 band, ImU32 mark, ImU32 cap = 0);
-constexpr float bandReach = 1.55f;
+constexpr float bandReach = 1.55f;   ///< how far out the band goes, in radii of the cap
 
 }  // namespace widgets

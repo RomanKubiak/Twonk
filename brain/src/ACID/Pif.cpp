@@ -3,6 +3,9 @@
 #include <string>
 #include <vector>
 
+/// @file Pif.cpp
+/// @brief The PIF as it was measured (Pif.hpp).
+
 using namespace soviet;
 
 namespace {

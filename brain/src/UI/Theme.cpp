@@ -1,5 +1,8 @@
 #include "Theme.hpp"
 
+/// @file Theme.cpp
+/// @brief The inks, the accent and the scopes.
+
 namespace {
 
 // One ink on one background: the dark theme is the same two colours swapped, which is

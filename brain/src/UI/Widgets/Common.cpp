@@ -5,6 +5,9 @@
 #include <algorithm>
 #include <cmath>
 
+/// @file Common.cpp
+/// @brief What the widgets share: bars, taps, hexagons.
+
 namespace {
 constexpr float tapSlop = 14.0f;
 constexpr float sqrt3 = 1.7320508f;

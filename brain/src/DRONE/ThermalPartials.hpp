@@ -17,9 +17,10 @@
 /// of the picture, 8 the bottom right, 64 the top right.
 class ThermalPartials {
 public:
-    static constexpr int side = 8, count = side * side;
+    static constexpr int side = 8, count = side * side;   ///< pixels, and so partials
+    /// Degrees C: over the room and still silent, and the least that spans the levels.
     static constexpr float dead = 0.75f, leastSpan = 4.0f;
-    using Picture = std::array<float, count>;
+    using Picture = std::array<float, count>;   ///< a value a pixel, row by row from the top left
 
     /// @brief The picture's pixel (row 0 on top) a partial (0 the first) takes its level from.
     static constexpr int pixelOf(int partial) { return (side - 1 - partial / side) * side + partial % side; }
@@ -72,9 +73,10 @@ public:
         }
     }
 
+    /// @brief 0..1; @p partial from 0, past the last one 0.
     float level(int partial) const { return partial < count ? now[static_cast<std::size_t>(partial)] : 0.0f; }
     float room() const { return floorC; }   ///< what counts as nothing there, degrees C
-    void reset() { *this = ThermalPartials(); }
+    void reset() { *this = ThermalPartials(); }   ///< no picture yet: the next one sets the room
 
 private:
     Picture want{}, now{};

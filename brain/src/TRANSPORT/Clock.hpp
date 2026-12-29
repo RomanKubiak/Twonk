@@ -5,6 +5,9 @@
 #include <cstdint>
 #include <functional>
 
+/// @file Clock.hpp
+/// @brief The transport's tempo clock.
+
 /// @brief The transport's tempo clock at 24 PPQN, kept in audio frames.
 ///
 /// Its time is the audio engine's sample clock (the frames rendered so far), not the wall clock:
@@ -22,9 +25,9 @@ public:
     ///        Unset, or returning a negative number, the steady clock stands in at 48 kHz.
     void setFrameSource(std::function<std::int64_t()> frames, std::function<double()> rate);
 
-    /// @brief Set the tempo and re-anchor at the current position.
+    /// @brief Set the tempo, held to 20 .. 300 BPM, and re-anchor at the current position.
     void setTempo(double bpm);
-    double tempo() const { return bpm; }
+    double tempo() const { return bpm; }   ///< BPM
     void start();   ///< @brief Reset to tick 0 and run, tick 0 a lead ahead.
     void stop();    ///< @brief Stop and reset to tick 0.
     void pause();   ///< @brief Hold the current tick.
@@ -34,9 +37,9 @@ public:
     void startAt(std::int64_t frame, double tick, double bpm);
     /// @brief Keep to a line from elsewhere while running: a new tempo is taken at once, a
     ///        small difference a quarter at a time, a large one (over 50 ms) at once.
-    /// @return how far ahead of it this clock was, seconds.
+    /// @return how far ahead of it this clock was, seconds; 0 when it stands or takes a new tempo.
     double align(std::int64_t frame, double tick, double bpm);
-    bool isRunning() const { return running; }
+    bool isRunning() const { return running; }   ///< started and not stopped or paused, the lead included
     /// @brief Read the frames again; call once per frame. Re-anchors if the source jumped (the
     ///        audio device was restarted).
     void update();

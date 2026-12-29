@@ -4,6 +4,9 @@
 #include "Common.hpp"
 #include "Text.hpp"
 
+/// @file Button.cpp
+/// @brief The plain button.
+
 namespace widgets {
 
 bool button(const char* id, const char* label, ImVec2 size, bool enabled, bool disabled)

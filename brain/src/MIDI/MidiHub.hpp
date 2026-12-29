@@ -32,7 +32,7 @@ public:
     /// @brief The destinations, as a track's MIDI OUT stores them. New ones go at the end.
     enum Destination : int { off, oddy, evo, extA, extB, extC, extD, chip, destinationCount, device0 = destinationCount };
     /// @brief The MIDI devices of CONFIG > MIDI: each output enabled there has a slot, its own
-    ///        destination number from @ref device0, kept for good so a session's MIDI OUT stays put.
+    ///        destination number from @c device0, kept for good so a session's MIDI OUT stays put.
     static constexpr int maxDevices = 64;
     /// @brief Every insert cell that takes MIDI at once, each on the channel it picks: what sessions from
     ///        before @ref fxOut say; no list offers it (internal).
@@ -47,8 +47,8 @@ public:
     static constexpr int mc202Out = proOneOut + 1;
     /// @brief The Wasp: its synth, played live (internal).
     static constexpr int waspOut = mc202Out + 1;
-    /// @brief The PIF and the Laika: the same.
-    static constexpr int pifOut = waspOut + 1, laikaOut = pifOut + 1;
+    /// @brief The first PIF, played live (internal).
+    static constexpr int pifOut = waspOut + 1, laikaOut = pifOut + 1;   ///< the first Laika
     static constexpr int slicerOut = laikaOut + 1;   ///< the LOOP page's SLICER
     static constexpr int polyOut = slicerOut + 1;     ///< the POLY page's synth: every message, any channel
     /// @brief The insert effects that take MIDI, one by one: each cell's line (FxLines.hpp), any channel.
@@ -57,14 +57,16 @@ public:
     static constexpr int moreSynthsOut = fxOut + fxlines::count;
     static constexpr int rackOut = moreSynthsOut + synths::more;   ///< The 99€ page's modular rack: every message, channels 1-16.
     static constexpr int lamaOut = rackOut + 1;   ///< The ACID page's Acid Lamas, one each.
+    /// @brief How many destination numbers there are; the hub keeps a port for each.
     static constexpr int allDestinations = lamaOut + synths::each;
-    /// @brief The destination of a synth that comes and goes, and which one @p destination is (kind -1: none).
+    /// @brief The destination of synth @p index (from 0) of @p kind (synths::Kind), of those that come and go.
     static constexpr int synthOut(int kind, int index)
     {
         if (kind == synths::lama) return lamaOut + index;
         constexpr int first[synths::kinds] = {proOneOut, waspOut, pifOut, laikaOut, lamaOut, polyOut};
         return index > 0 ? moreSynthsOut + synths::moreOf(kind, index) : first[kind];
     }
+    /// @brief Which synth @p destination is, the other way round; kind -1 when it is none.
     static constexpr synths::Id synthOf(int destination)
     {
         for (int k = 0; k < synths::kinds; ++k)
@@ -72,7 +74,9 @@ public:
                 if (synthOut(k, i) == destination) return {k, i};
         return {};
     }
+    /// @brief Whether it is an insert effect's line (from @ref fxOut).
     static bool isFx(int destination) { return destination >= fxOut && destination < fxOut + fxlines::count; }
+    /// @brief Whether it is a slot of CONFIG > MIDI's devices, enabled or not.
     static bool isDevice(int destination) { return destination >= device0 && destination < device0 + maxDevices; }
     static const char* destinationName(int destination);   ///< @brief "OFF", "ODDY", "EVO", a device's name...
     /// @brief An ALSA port's name as a person would say it: "Teensy MIDIx4:Teensy MIDIx4 MIDI 1 20:0"
@@ -89,12 +93,13 @@ public:
     ///        enabled device - and @p current, whatever it is. Any thread that is the UI's.
     static std::vector<int> outputChoices(int current);
     /// @brief The enabled device slot whose port name, or the name given it in CONFIG > MIDI, holds
-    ///        @p fragment (any case): its destination, and its port's name in @p port. @ref off
+    ///        @p fragment (any case): its destination, and its port's name in @p port. @c off
     ///        when there is none. A ctrlr6 file's "port": "prophet" finds its module this way.
     static int deviceNamed(const std::string& fragment, std::string* port = nullptr);
     /// @brief Read the devices from Prefs again (names, enabled outputs, clock out). Control thread.
     void refreshDevices();
 
+    /// @brief Starts the sending thread; ports are opened when first needed. @p prefs is not owned.
     explicit MidiHub(const Prefs& prefs);
     ~MidiHub();
     MidiHub(const MidiHub&) = delete;

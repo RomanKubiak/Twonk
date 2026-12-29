@@ -13,6 +13,9 @@
 #include <cstdio>
 #include <string>
 
+/// @file ChipEditors.cpp
+/// @brief The CHIP page's editors for the SID, the CZ and the ESQ-1's panel (ChipView.hpp).
+
 namespace {
 
 ImDrawList* dl() { return ImGui::GetWindowDrawList(); }

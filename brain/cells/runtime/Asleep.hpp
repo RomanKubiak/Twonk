@@ -11,6 +11,8 @@
 
 namespace cell {
 
+/// @brief Keeps the last of each controller, the touch and the bend while a synth rests, and hands them over when a
+///        note wakes it. The thread that processes, only.
 class Asleep {
 public:
     /// @brief Whether @p e is a key going down.
@@ -33,7 +35,7 @@ public:
         for (MidiEvent& e : last)
             if (e.bytes[0] != 0) to(e), e = MidiEvent{};
     }
-    void forget() { last.fill(MidiEvent{}), any = false; }
+    void forget() { last.fill(MidiEvent{}), any = false; }   ///< @brief Drop what was kept without playing it.
 
 private:
     std::array<MidiEvent, 130> last{};

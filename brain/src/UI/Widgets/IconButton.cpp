@@ -5,6 +5,9 @@
 
 #include <algorithm>
 
+/// @file IconButton.cpp
+/// @brief The icons, and a button with one.
+
 namespace widgets {
 
 void drawIcon(ImVec2 center, float half, Icon icon, ImU32 color)

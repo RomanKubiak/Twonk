@@ -29,16 +29,19 @@ public:
 
     /// @brief Parameter @p index of @p target (MixerSpec.hpp), as its 14-bit number.
     int raw(std::uint8_t target, std::uint8_t index) const;
+    /// @brief Set it as that number, 0 to 16383. Ignored while the mixer is not connected.
     void setRaw(std::uint8_t target, std::uint8_t index, int raw);
-    float value(std::uint8_t target, std::uint8_t index) const;
-    void set(std::uint8_t target, std::uint8_t index, float value);
+    float value(std::uint8_t target, std::uint8_t index) const;   ///< @brief The same parameter in its own unit (MixerSpec.hpp).
+    void set(std::uint8_t target, std::uint8_t index, float value);   ///< @brief Set it in its own unit.
 
     float inputDb(int strip) const;       ///< @brief A strip's peak as it comes in, dB.
     float outputDb(int output) const;     ///< @brief An output's peak, dB.
     float reductionDb(int strip) const;   ///< @brief A strip's gain reduction, dB (0 or more).
 
+    /// @brief What the mixer says of itself: its protocol's version, how many audio boards it found, its sample rate in kHz,
+    ///        its peak processor load in percent, its PSRAM in MB, and whether its settings came from its EEPROM.
     struct Status { int version = 0, boards = 0, kHz = 0, cpu = 0, psramMb = 0; bool stored = false; };
-    Status status() const;
+    Status status() const;   ///< @brief As last reported.
 
     void store();          ///< @brief Keep the settings in the mixer (they come back at power-on).
     bool unsaved() const;  ///< @brief Something has been changed here since.

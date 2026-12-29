@@ -4,6 +4,9 @@
 
 #include <array>
 
+/// @file View.hpp
+/// @brief What every page of the menu is.
+
 /// @brief One screen selectable from the bottom menu bar.
 class View {
 public:
@@ -15,7 +18,7 @@ public:
     /// @brief Another name the view answers to (for --view), or nullptr.
     virtual const char* alias() const { return nullptr; }
 
-    /// @brief Colours of a tab: up to four bands drawn side by side, or none for the plain look.
+    /// @brief Colours of a tab: up to five bands drawn side by side, or none for the plain look.
     struct TabColours {
         std::array<ImU32, 5> bands{};  ///< left to right (top to bottom when @ref across)
         int count = 0;                 ///< bands in use; 0 = the plain tab
@@ -26,16 +29,19 @@ public:
 
     /// @brief What a MIDI controller's notes play while the view is shown (see LivePlay).
     struct LiveTarget {
+        /// @brief Who plays them.
         enum Kind {
             none,         ///< nothing of its own: the instrument shown before goes on being played
             instrument,   ///< one of the core's engines: @ref target is a Seq1601::Target
             device,       ///< a MIDI destination: @ref destination (MidiHub's) on @ref channel (1-16)
             drums,        ///< the DRUMS page: the notes play the current kit tab's tracks
             taken,        ///< a note sequencer started from the keyboard: the notes play nothing themselves
-        } kind = none;
-        int target = 0;
-        int destination = 0, channel = 1;
+        } kind = none;   ///< which of these; the members below are for some of them only
+        int target = 0;   ///< with instrument: a Seq1601::Target
+        /// @brief With device: MidiHub's destination, and the channel, 1-16.
+        int destination = 0, channel = 1;   ///< 1-16
     };
+    /// @brief What the controllers are to play while this is shown; asked every frame. UI thread.
     virtual LiveTarget liveTarget() const { return {}; }
 
     /// @brief Draw the view's content.

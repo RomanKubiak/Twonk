@@ -32,10 +32,10 @@ bool isCell(int type);
 /// @brief The transport at an audio block's first frame.
 struct Timing {
     double beat = 0.0;                          ///< quarter notes since the start
-    double beatsPerFrame = 120.0 / 60.0 / 48000.0;
-    double bpm = 120.0;
+    double beatsPerFrame = 120.0 / 60.0 / 48000.0;   ///< quarter notes a frame
+    double bpm = 120.0;   ///< the tempo
     std::uint64_t frame = 0;                    ///< the engine's frame count
-    bool running = false;
+    bool running = false;   ///< the transport plays
     std::int64_t startNs = 0;                   ///< CLOCK_MONOTONIC at the block's start: synchronous cells' deadline counts from it
 };
 

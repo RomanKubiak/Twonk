@@ -21,40 +21,44 @@
 /// UI thread only.
 class PolySeq {
 public:
-    static constexpr int lanes = 4, maxSteps = 64;
+    static constexpr int lanes = 4, maxSteps = 64;   ///< notes at once, and the longest pattern
+    /// @brief What starts at a step of a lane.
     struct Note {
         int pitch = -1;       ///< -1: none starts here
         int length = 1;       ///< in steps
-        int velocity = 100;
-        bool operator==(const Note& o) const { return pitch == o.pitch && length == o.length && velocity == o.velocity; }
+        int velocity = 100;   ///< MIDI, 1..127
+        bool operator==(const Note& o) const { return pitch == o.pitch && length == o.length && velocity == o.velocity; }   ///< the same pitch, length and velocity
     };
-    using Grid = std::array<std::array<Note, maxSteps>, lanes>;
+    using Grid = std::array<std::array<Note, maxSteps>, lanes>;   ///< by lane, then by step
+    /// @brief The way through the pattern. Ping-pong plays both ends twice; random is the same each time the transport is there.
     enum Direction : int { forward, back, pingPong, random, directions };
-    static const char* directionName(int d);
+    static const char* directionName(int d);   ///< "PINGPONG", for the screen and the session
 
+    /// @brief Where its notes go. @c index: which POLY synth, from 0.
     struct Out {
         virtual ~Out() = default;
-        virtual void on(int index, int note, int velocity, std::uint64_t frame) = 0;
+        virtual void on(int index, int note, int velocity, std::uint64_t frame) = 0;   ///< as it is to sound, transposed; frame 0: now
         virtual void off(int index, int note, std::uint64_t frame) = 0;   ///< frame 0: now
     };
 
-    explicit PolySeq(int index) : index(index) {}
+    explicit PolySeq(int index) : index(index) {}   ///< a pattern on its own; the synths' are had from @ref of
     /// @brief The one of POLY synth @p index (from 0), kept for the program's life.
     static PolySeq& of(int index);
     static std::string capture();       ///< @brief A "polyseq" record for each one not at its defaults, for the session.
-    static void resetAll();
+    static void resetAll();             ///< every one's pattern and settings as new, before a session's records
     static void restore(const std::string& record);   ///< @brief What follows "polyseq ".
-    void reset();
+    void reset();   ///< no notes, the settings at their defaults
 
     // --- the settings ------------------------------------------------------------------------------
-    bool run = false, always = false;   ///< always: also while the transport stands
+    bool run = false, always = false;   ///< run: SEQ is on; always: also while the transport stands
+    /// @brief A step's length (KeyArp::divisionName), the pattern's in steps (1..64), a @ref Direction, semitones (-48..48).
     int division = 14 /* 1/16, KeyArp's */, length = 16, direction = forward, transpose = 0;
     float gate = 0.9f;                  ///< how much of a note's last step it sounds; 1: up to the next
 
     // --- the notes -----------------------------------------------------------------------------------
-    const Grid& notes() const { return grid; }
-    void setNotes(const Grid& g) { grid = g; }
-    bool empty() const;
+    const Grid& notes() const { return grid; }   ///< what is written, past the length too
+    void setNotes(const Grid& g) { grid = g; }   ///< all of it at once (UNDO); it is taken as it is
+    bool empty() const;   ///< no note anywhere, past the length neither
     /// @brief The step where the note on @p lane that covers @p step starts, -1 none.
     int covering(int lane, int step) const;
     /// @brief The lane of the note @p pitch starting at @p step, -1 none.
@@ -63,7 +67,7 @@ public:
     /// @brief A note on a lane with room for it; where there is none, one held into this step ends there. @return its lane, -1
     ///        when four start here already.
     int put(int step, int pitch, int length, int velocity);
-    void erase(int lane, int step) { grid[static_cast<std::size_t>(lane)][static_cast<std::size_t>(step)] = {}; }
+    void erase(int lane, int step) { grid[static_cast<std::size_t>(lane)][static_cast<std::size_t>(step)] = {}; }   ///< the note that starts there
     void clearStep(int step);                      ///< @brief What starts here goes, what is held into it ends.
     /// @brief As long as @p length, on another lane when the next note on its own is in the way, else up to it. @return its lane.
     int setLength(int lane, int step, int length);
@@ -73,16 +77,17 @@ public:
     void twice();                                  ///< @brief The pattern again behind itself, up to 64 steps.
     /// @brief Steps @p from to @p to copied out, and into @p at (as much as fits; its own notes there go).
     std::vector<std::pair<int, Note>> copy(int from, int to) const;   ///< (step from @p from, note)
-    void paste(const std::vector<std::pair<int, Note>>& what, int steps, int at);
+    void paste(const std::vector<std::pair<int, Note>>& what, int steps, int at);   ///< @p steps: how many are cleared for it
 
     // --- playing -----------------------------------------------------------------------------------------
     int position(std::int64_t n) const;            ///< @brief The pattern's step at the @p n th step of time.
+    /// @brief Play what falls due up to frame @p horizon (the audio clock at @p now), on @p line while it runs. Every frame.
     void pump(Out& out, std::int64_t now, std::int64_t horizon, const TransportLine::Snapshot& line);
-    void silence(Out& out);
+    void silence(Out& out);   ///< everything it has on let go of, now; it starts afresh at the next @ref pump
     /// @brief The step heard now with how far into it, -1 when it stands.
     double heard() const { return playing; }
-    double stepSeconds() const { return secondsPerStep; }
-    std::bitset<128> sounding() const;
+    double stepSeconds() const { return secondsPerStep; }   ///< a step's length when it was last played
+    std::bitset<128> sounding() const;   ///< the notes it has on, transposed, to light on the keys
 
 private:
     struct Sounding {
@@ -105,6 +110,7 @@ private:
 /// @brief The recorder's hand on it (NoteRecorder.hpp): chords of up to four, with their lengths.
 class PolySeqTarget final : public rec::Target {
 public:
+    /// @brief Writes into @p seq (not owned).
     explicit PolySeqTarget(PolySeq& seq) : seq(seq) {}
     int steps() const override { return seq.length; }
     int lanes() const override { return 2; }

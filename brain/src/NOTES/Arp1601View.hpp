@@ -4,6 +4,9 @@
 
 class Seq1601;
 
+/// @file Arp1601View.hpp
+/// @brief The panel of an ARP 1601.
+
 /// @brief A 1601's screen: the ARP sequencer as one panel.
 ///
 /// Laid out as the 1601's front panel has it, with what the sequence is and where it goes on
@@ -15,6 +18,7 @@ class Seq1601;
 /// buses are also MOD matrix sources ("seq1601.1.a"...), to drive any parameter of any engine.
 class Arp1601View : public View {
 public:
+    /// @brief The panel of @p sequencer (not owned), 1601 number @p number (from 1).
     Arp1601View(Seq1601& sequencer, int number) : seq(sequencer), number(number) {}
 
     const char* name() const override { return "1601"; }

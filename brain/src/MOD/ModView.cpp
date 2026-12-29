@@ -7,6 +7,9 @@
 #include <cmath>
 #include <cstdio>
 
+/// @file ModView.cpp
+/// @brief The routes drawn, a row each.
+
 ModView::ModView(ModMatrix& matrix) : matrix(matrix) {}
 
 void ModView::draw(ImVec2 pos, ImVec2 size)

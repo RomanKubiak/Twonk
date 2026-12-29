@@ -14,6 +14,9 @@
 #include <string>
 #include <vector>
 
+/// @file XyPadView.cpp
+/// @brief The X/Y pad drawn and played.
+
 namespace g = widgets::glitch;
 
 XyPadView::XyPadView(XyPad& pad, Parameters& params, int source)

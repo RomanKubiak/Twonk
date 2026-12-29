@@ -31,6 +31,9 @@
 #include <string>
 #include <vector>
 
+/// @file CtrlrView.cpp
+/// @brief The CTRLR page's instances and their panels (CtrlrView.hpp).
+
 namespace {
 
 widgets::KnobStyle styleOf(const std::string& s)

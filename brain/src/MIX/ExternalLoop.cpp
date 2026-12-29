@@ -4,6 +4,9 @@
 #include <cmath>
 #include <string>
 
+/// @file ExternalLoop.cpp
+/// @brief The EXTERNAL insert's audio, and MEASURE: see ExternalLoop.hpp.
+
 namespace external {
 
 namespace {

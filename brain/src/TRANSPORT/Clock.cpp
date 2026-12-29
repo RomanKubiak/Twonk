@@ -4,6 +4,9 @@
 #include <chrono>
 #include <cmath>
 
+/// @file Clock.cpp
+/// @brief The tempo clock: its line anchored, moved and followed.
+
 void Clock::setFrameSource(std::function<std::int64_t()> frames, std::function<double()> rateNow)
 {
     frameSource = std::move(frames);

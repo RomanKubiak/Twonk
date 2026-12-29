@@ -14,6 +14,9 @@
 #include <cstdio>
 #include <cstdlib>
 
+/// @file Network.cpp
+/// @brief The sync, the uploads, and CONFIG > NETWORK drawn.
+
 namespace {
 constexpr int barChoices[] = {1, 2, 4, 8, 16};
 constexpr int videoRates[] = {1000, 1500, 2500, 4000, 6000};

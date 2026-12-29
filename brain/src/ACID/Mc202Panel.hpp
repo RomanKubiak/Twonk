@@ -9,6 +9,9 @@ class Engine;
 class Parameter;
 class Parameters;
 
+/// @file Mc202Panel.hpp
+/// @brief The MC-202's face.
+
 /// @brief The MC-202's face, after its photographs (resources/mc202*.jpg): the grey panel, the
 ///        synth's sliders (orange capped, the source mixer's green) and slide switches along the
 ///        top, the knobs, the logo and the LCD across the middle, and the MicroComposer's blue keys
@@ -22,7 +25,9 @@ class Parameters;
 /// keys play the synth. START / CONT-STOP run it when it is not following the transport.
 class Mc202Panel {
 public:
+    /// @brief Over the engine that plays it and the parameters its knobs are (neither owned).
     Mc202Panel(Engine& engine, Parameters& params) : engine(engine), params(params) {}
+    /// @brief Draw it and take its touches, fitted into @p size at @p pos (screen pixels) and centred. Every frame it shows.
     void draw(ImVec2 pos, ImVec2 size);
 
     static constexpr float width = 2000.0f, height = 1000.0f;   ///< the layout's space

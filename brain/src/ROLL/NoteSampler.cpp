@@ -3,6 +3,9 @@
 #include <algorithm>
 #include <cmath>
 
+/// @file NoteSampler.cpp
+/// @brief The voices that play sounds linked to notes.
+
 void NoteSampler::start(const Start& s, std::shared_ptr<const void> keep)
 {
     if (!s.left || !s.right || s.frames < 4 || s.rack < 0 || s.rack >= racks) return;

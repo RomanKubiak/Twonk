@@ -14,6 +14,9 @@ class Parameter;
 class Parameters;
 class SamplePacks;
 
+/// @file ParamLocks.hpp
+/// @brief Parameter locks as they are listed, shown and played; the lanes themselves are in ParamLock.hpp.
+
 /// @brief What the lanes of parameter locks need besides themselves (ParamLock.hpp): the parameters a track's sound
 ///        has, their names and values as text, and the way to its engine.
 ///
@@ -22,10 +25,12 @@ class SamplePacks;
 /// (@ref at). Control thread.
 class ParamLocks {
 public:
+    /// @brief None of them is owned; all outlive it.
     ParamLocks(Parameters& params, const SamplePacks& packs, CellRack& rack, Engine& engine) : params(params), packs(packs), rack(rack), engine(engine) {}
 
     /// @brief What track @p track can have locked, its own sound's first.
     std::vector<plock::Choice> choices(int track) const;
+    /// @brief What a lane that locks @p id is called on @p track; "?" when the track has no such parameter now.
     std::string name(int track, const std::string& id) const;
     /// @brief @p value (0 to 1) of parameter @p id as text.
     std::string text(int track, const std::string& id, float value) const;

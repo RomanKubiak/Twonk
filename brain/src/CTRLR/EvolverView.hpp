@@ -6,6 +6,9 @@
 
 #include <array>
 
+/// @file EvolverView.hpp
+/// @brief The EVO page: the Evolver's front panel.
+
 class EvolverLink;
 class Parameters;
 class Parameter;
@@ -23,6 +26,7 @@ class Parameter;
 /// or edit buffer coming back from the unit moves the knob - see @ref EvolverLink.
 class EvolverView : public View {
 public:
+    /// @brief Over the registry with the units' parameters and the link they are sent by (not owned).
     EvolverView(Parameters& params, EvolverLink& link);
 
     const char* name() const override { return "EVO"; }

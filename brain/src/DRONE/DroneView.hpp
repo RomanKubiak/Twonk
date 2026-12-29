@@ -14,6 +14,9 @@ class Engine;
 class Parameter;
 class Parameters;
 
+/// @file DroneView.hpp
+/// @brief The DRONE page.
+
 /// @brief The DRONE page: the grain / wavetable drone, the SWARM (a Swarmatron, drawn as its
 ///        front panel by @ref SwarmatronPanel) and PARTIALS (the additive synth, @ref PartialsPanel).
 ///
@@ -24,6 +27,7 @@ class Parameters;
 /// (each one also a MOD page route's target). Everything is a "drone.N.*" parameter.
 class DroneView : public View {
 public:
+    /// @brief Over the engine and the parameters (neither owned).
     DroneView(Engine& engine, Parameters& params);
 
     const char* name() const override { return "DRONE"; }
@@ -31,6 +35,7 @@ public:
     TabColours tabColours() const override { return {{IM_COL32(80, 120, 110, 255), IM_COL32(140, 110, 80, 255)}, 2}; }
     void draw(ImVec2 pos, ImVec2 size) override;
     /// @brief The thermal camera, shown small at the top right while it is there (not owned).
+    /// @param q The devices the camera is among, or null.
     /// @param turned The picture was tapped: how it is turned now, to be kept.
     void setThermal(class QwiicDevices* q, std::function<void(int)> turned);
     LiveTarget liveTarget() const override;   ///< @brief The drone, the SWARM or PARTIALS, as shown.
