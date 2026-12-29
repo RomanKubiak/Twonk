@@ -14,8 +14,8 @@ import argparse, collections, glob, html, os, re, shutil, subprocess, sys, tempf
 import xml.etree.ElementTree as ET
 
 ROOT = os.path.realpath(os.path.join(os.path.dirname(__file__), '..', '..'))
-BLOB = 'https://github.com/RomanKubiak/Twonk/blob/main/'
-TREE = 'https://github.com/RomanKubiak/Twonk/tree/main/'
+BLOB = 'https://github.com/RomanKubiak/Twonk/blob/master/'
+TREE = 'https://github.com/RomanKubiak/Twonk/tree/master/'
 SKIP = ('/upstream/', '/third_party/', 'food/', 'eyes/c2/buildroot/', '/.pio/')
 LIMIT = 400_000   # GitHub stops rendering somewhat above this many bytes
 
