@@ -25,7 +25,7 @@ broken references.
     scripture/tools/shots.sh mix fx-riot      # these two
 
 They land in `scripture/manual/images/`. In a page: `![The mixer](images/mix.png)`. The third field is where else the wiki shows it: a picture
-with `brain/src/MIX` is on that folder's page of the source reference, one with `brain/src/MIXER/RIOT` also under RIOT's title.
+with `brain/src/MIXER` is on that folder's page of the source reference, one with `brain/src/MIXER/RIOT` also under RIOT's title.
 
 ## The wiki
 
@@ -39,8 +39,8 @@ The pages are made anew each time, so nothing is edited in the wiki itself.
 
 ### Onto GitHub
 
-The wiki is a repository of its own. GitHub makes it when the first page is saved by hand (the repository's Wiki tab, "Create the first
-page"). Then:
+The wiki is a repository of its own. GitHub makes it when the first page is saved by hand: Settings > General > Features > Wikis on, then
+the Wiki tab, "Create the first page". Then:
 
     git clone git@github.com:RomanKubiak/Twonk.wiki.git ../Twonk.wiki
     scripture/tools/wiki.py --check --out ../Twonk.wiki
