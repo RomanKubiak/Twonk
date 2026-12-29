@@ -45,9 +45,13 @@ synth gets an entry in `scores.py`; an effect is heard dry first, then with it. 
 whose ROM belongs to somebody. A machine whose ROM is missing keeps the example it had. Listen to what you changed: the script only
 finds silence.
 
-GitHub shows the pictures in a wiki but plays no sound there: it removes `<audio>`, and blocks media that come from a repository. So a
-picture leads to its file, which is downloaded. `sounds.py --page DIR` makes a web page with players for all of them; when that is on the web
-somewhere, put its address into `PLAYER` in [wiki.py](../tools/wiki.py) and the pictures lead there instead.
+GitHub shows the pictures in a wiki but plays no sound there: it removes `<audio>`, and blocks media that come from a repository. So in the
+wiki a picture leads to a page with players, https://romankubiak.github.io/Twonk/, which GitHub Pages serves from the branch `gh-pages`
+(`PLAYER` in [wiki.py](../tools/wiki.py); empty, the pictures lead to the files, as downloads). After a change to the sounds, put it there again:
+
+    git clone --branch gh-pages --single-branch git@github.com:RomanKubiak/Twonk.git ../Twonk.pages
+    brain/tools/sounds/sounds.py --page ../Twonk.pages
+    cd ../Twonk.pages && git add -A && git commit -m "from the repository" && git push
 
 ## The wiki
 

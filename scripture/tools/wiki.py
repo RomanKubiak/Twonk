@@ -19,7 +19,7 @@ TREE = 'https://github.com/RomanKubiak/Twonk/tree/master/'
 RAW = 'https://github.com/RomanKubiak/Twonk/raw/master/'
 # Where a sound example plays: a web page with the players, made by brain/tools/sounds/sounds.py --page, which takes the example's
 # name after a #. Empty while there is none: then the link is the sound's file, which GitHub hands out as a download.
-PLAYER = ''
+PLAYER = 'https://romankubiak.github.io/Twonk/'
 SKIP = ('/upstream/', '/third_party/', 'food/', 'eyes/c2/buildroot/', '/.pio/')
 LIMIT = 400_000   # GitHub stops rendering somewhat above this many bytes
 
