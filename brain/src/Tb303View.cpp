@@ -103,6 +103,10 @@ void Tb303View::draw(ImVec2 pos, ImVec2 size)
 
     // A wide screen: all four, two by two, each a whole 303 with its sequencer.
     if (inner >= Theme::px(1200.0f)) {
+        if (focus >= 0) {
+            drawFocused(at, ImVec2(inner, size.y - 2.0f * pad));
+            return;
+        }
         const float cellGap = Theme::px(10.0f);
         const ImVec2 cell((inner - cellGap) * 0.5f, (size.y - 2.0f * pad - cellGap) * 0.5f);
         for (int v = 0; v < voices; ++v) {
@@ -162,6 +166,33 @@ void Tb303View::draw(ImVec2 pos, ImVec2 size)
         drawControls(body, bodySize);
     else
         drawMods(body, bodySize);
+}
+
+void Tb303View::drawFocused(ImVec2 pos, ImVec2 size)
+{
+    const float barH = Theme::px(34.0f), gap = Theme::px(6.0f), w = Theme::px(150.0f);
+    const int shown = focus;
+    for (int v = 0; v <= voices; ++v) {
+        char label[12];
+        std::snprintf(label, sizeof label, v < voices ? "303-%d" : "ALL FOUR", v + 1);
+        ImGui::SetCursorScreenPos(ImVec2(pos.x + static_cast<float>(v) * (w + gap), pos.y));
+        ImGui::PushID(2000 + v);
+        if (widgets::button("focus", label, ImVec2(w, barH), v == shown)) focus = v < voices ? v : -1;
+        ImGui::PopID();
+    }
+    played = shown;
+    // laid out as one of the four is, at the scale that fills the page: everything on it grows alike
+    const ImVec2 room(size.x, size.y - barH - gap);
+    const float cellGap = Theme::px(10.0f);
+    const float zoom = std::max(1.0f, std::min(size.x / ((size.x - cellGap) * 0.5f), room.y / ((size.y - cellGap) * 0.5f)));
+    const float scale = Theme::scale();
+    Theme::setScale(scale * zoom);
+    ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * zoom);
+    ImGui::PushID(1000 + shown);
+    drawPanel(shown, ImVec2(pos.x, pos.y + barH + gap), room);
+    ImGui::PopID();
+    ImGui::PopFont();
+    Theme::setScale(scale);
 }
 
 void Tb303View::knob(int k, ImVec2 pos, ImVec2 size, const char* label, int style)
@@ -250,7 +281,18 @@ void Tb303View::drawPanel(int v, ImVec2 pos, ImVec2 size)
     // its MIDI out, LOOK, MUTE, POWER and the run light
     char title[16];
     std::snprintf(title, sizeof title, "303-%d", v + 1);
-    widgets::textLeft(at, ImVec2(at.x + Theme::px(50.0f), at.y + headH), title, Theme::px(16.0f), Theme::ink(Theme::textAlpha));
+    {   // its number is the FOCUS button: this one alone, or the four again
+        const ImVec2 f1(at.x + Theme::px(46.0f), at.y + headH);
+        ImGui::SetCursorScreenPos(at);
+        ImGui::InvisibleButton("focus", ImVec2(f1.x - at.x, f1.y - at.y));
+        const bool held = ImGui::IsItemActive(), lit = focus == v;
+        if (ImGui::IsItemDeactivated() && ImGui::IsItemHovered() && widgets::isTap()) focus = lit ? -1 : v;
+        draw->AddRectFilled(at, f1, Theme::ink(lit ? Theme::enabledAlpha : held ? Theme::touchedAlpha : Theme::idleAlpha), Theme::px(5.0f));
+        const float split = at.y + headH * 0.58f;
+        widgets::textCentered(at, ImVec2(f1.x, split), title, Theme::px(15.0f), lit ? Theme::onEnabled() : Theme::ink(Theme::textAlpha));
+        widgets::textCentered(ImVec2(at.x, split), ImVec2(f1.x, f1.y - Theme::px(4.0f)), lit ? "ALL 4" : "FOCUS", Theme::px(11.0f),
+                              lit ? Theme::onEnabled() : Theme::ink(Theme::labelAlpha));
+    }
     const float bw = Theme::px(72.0f);
     float bx = at.x + inner - Theme::px(70.0f) - 3.0f * (bw + gap);
     const float midiX = bx - Theme::px(266.0f);
@@ -670,7 +712,7 @@ void Tb303View::drawPatternBar(ImVec2 pos, float width, float height)
     // length and transpose, the 303's way: whole steps and semitones
     if (Parameter* len = param("length")) {
         int n = static_cast<int>(Tb303::toUnits(Tb303::length, len->value()));
-        if (widgets::choiceRange("len", "PATTERN LENGTH", n, 1, 16, "LEN %d", place(Theme::px(100.0f))))
+        if (widgets::choiceRange("len", "PATTERN LENGTH", n, 1, 16, "LEN %d", place(Theme::px(116.0f))))
             len->set(static_cast<float>(n - 1) / 15.0f);
     }
     if (Parameter* tr = param("transpose")) {

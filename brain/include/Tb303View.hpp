@@ -20,7 +20,8 @@ struct Tb303Pattern;
 /// On a wide screen all four are panels of their own in a 2 x 2 grid, each with its sequencer
 /// built in, as the hardware has it. Each voice is one of three 303s - PURE (Roland's), DEVILFISH
 /// or MODDEDOUT (Behringer's TD-3-MO) - with the same sequencer, that model's engine and its
-/// panel, in a light or a dark colour. A narrow screen shows one voice at a time, on SEQ, CONTROLS and MODS pages.
+/// panel, in a light or a dark colour. FOCUS, under the number of each, shows that one alone, enlarged to the
+/// whole page. A narrow screen shows one voice at a time, on SEQ, CONTROLS and MODS pages.
 ///
 /// The sequencer works the way the 303's pattern write does: pick a step, play its note on the
 /// keyboard - which writes it, opens its gate and moves on to the next step - and set its
@@ -45,6 +46,7 @@ public:
 private:
     static constexpr int voices = 4;
 
+    void drawFocused(ImVec2 pos, ImVec2 size);   ///< @brief @ref focus alone, as large as fits, under a row to go to the others.
     /// @brief One voice as a whole panel: header, knobs, switches and its sequencer.
     void drawPanel(int v, ImVec2 pos, ImVec2 size);
     void drawSequencer(ImVec2 pos, ImVec2 size);   ///< @brief Steps, keyboard and step buttons of @ref voice.
@@ -76,6 +78,7 @@ private:
     Transport& transport;
     int voice = 0;                        ///< the voice being drawn (or shown, on a narrow screen)
     int played = 0;                       ///< see liveVoice()
+    int focus = -1;                       ///< wide screen: the voice shown alone, -1: all four
     int page = 0;                         ///< narrow screen: 0 SEQ, 1 CONTROLS, 2 MODS
     std::array<int, voices> selected{};   ///< each voice's step being written
     std::array<widgets::Keyboard, voices> keys{};   ///< each voice's keyboard
