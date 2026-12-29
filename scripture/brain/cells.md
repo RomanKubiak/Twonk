@@ -24,6 +24,7 @@ GPL-3.0, like the geonkick drum cell),
 [tuner](cells/tuner.md), the TUNER (for guitar and bass, its panel in GLITCH's pixels),
 [resonator](cells/resonator.md), the RESONATOR (Mutable Instruments Rings as Little Fish Audio's Resonator plugin plays it; GPL-3.0),
 [comb](cells/comb.md), the COMB (NULL JSFX's comb filter),
+[delay](cells/delay.md), the DELAY (a digital delay of up to 40 s with four filtered taps, in time with the clock, every knob turned by a control change),
 [ps101](cells/ps101.md), the PS-101 (the Eventide Instant Phaser, from its manual and schematic, its rack face drawn in Lua),
 [metasonix](cells/metasonix.md), the METASONIX (the TX-1, TX-2, TM-1 and TM-7 tube units as circuits solved sample by sample, checked against ngspice, each front drawn after its photograph),
 [comp3630](cells/comp3630.md), the 3630, and [bbe362](cells/bbe362.md), the BBE 362 (the Alesis compressor and the Sonic Maximizer, lemus's circuits, their fronts in GLITCH's pixels; AGPL-3.0),
@@ -72,7 +73,7 @@ strips would be too many.
 are registered). When a slot's effect becomes a cell effect (CellRack's table: the insert type, its program and
 the key in its values' ids, `fx::ladder` -> filter, "ld" (the key the LADDER had, so its sessions' values still land); `fx::eq` -> eq, "eq"; `fx::comp` -> comp, "cp";
 `fx::drive` -> drive, "dr"; `fx::reverb` -> plate, "pl"; `fx::stardust` -> stardust_lpd, "sd"; `fx::alienator` -> alienator, "al"; `fx::vacmod` -> vacmod, "vm"; `fx::tube2k2m` -> tube2k2m, "tb";
-`fx::spring` -> spring, "sp"; `fx::bbd` -> bbd, "bb"; `fx::drop` -> drop, "dp"; `fx::grains` -> grains, "gr"; `fx::tresonator` -> tresonator, "tr"; `fx::glitch` -> glitch, "gl"; `fx::openrig` -> openrig, "or"; `fx::sher` -> sher, "sh"; `fx::tuner` -> tuner, "tn"; `fx::resonator` -> resonator, "rs"; `fx::comb` -> comb, "cb"; `fx::ps101` -> ps101, "ps"; `fx::metasonix` -> metasonix, "ms"; `fx::comp3630` -> comp3630, "a3"; `fx::bbe362` -> bbe362, "be"; `fx::quadraverb` -> quadraverb, "qv"; `fx::jd990` -> jd990, "jd"; `fx::lex224` -> lex224, "lx") it:
+`fx::spring` -> spring, "sp"; `fx::bbd` -> bbd, "bb"; `fx::drop` -> drop, "dp"; `fx::grains` -> grains, "gr"; `fx::tresonator` -> tresonator, "tr"; `fx::glitch` -> glitch, "gl"; `fx::openrig` -> openrig, "or"; `fx::sher` -> sher, "sh"; `fx::tuner` -> tuner, "tn"; `fx::resonator` -> resonator, "rs"; `fx::comb` -> comb, "cb"; `fx::ps101` -> ps101, "ps"; `fx::metasonix` -> metasonix, "ms"; `fx::comp3630` -> comp3630, "a3"; `fx::bbe362` -> bbe362, "be"; `fx::quadraverb` -> quadraverb, "qv"; `fx::jd990` -> jd990, "jd"; `fx::lex224` -> lex224, "lx"; `fx::delay` -> delay, "dd") it:
 
 1. reads the panel sections of the cell's program file (see Panels, below);
 2. starts the cell (a `CellHost`) and puts it where the audio thread finds it: an array of
@@ -321,6 +322,7 @@ Besides its parameters and meters, a cell's descriptor says (ABI 7, `cell::Descr
 | `category` | `cell::setCategory(d, "distortion")` | Where it is listed: any word ("distortion", "modulation", "reverb", "delay", "flanger", "fft", "vocoder", "mastering"...), lower case by custom |
 | `channelsIn`, `channelsOut`, `pairsIn`, `pairsOut` | `cell::setAudio(d, in, out, pairsIn, pairsOut)` | The audio it takes and makes, and how many of those channels are stereo pairs (channels 0+1, 2+3...) |
 | `midiIn`, `midiOut` | `cell::setMidi(d, in, out)` | The MIDI kinds it takes and sends through its rings, as bits: `cell::midiNote`, `midiPolyPressure`, `midiControl`, `midiProgram`, `midiChannelPressure`, `midiPitchBend`, `midiClock`, `midiSysex`, or `midiAll` |
+| `midiIn` with `cell::midiKnobs` | `cell::setMidi(d, cell::midiKnobs, 0)` | An insert whose values are turned by control changes on its own MIDI line (FX 1 to FX 16): controller 20 the first value, 21 the second, up to 95, each over its whole range. The core sets its own value, so the knob on the screen moves, the session keeps it, and the cell sees nothing but the new value. No event reaches its ring. |
 | `rawMidiIn`, `rawMidiOut` | `cell::requestRawMidi(d, in, out)` | Raw MIDI devices it wants as byte streams, up to 4 each way (see Raw MIDI devices, below) |
 | `controls` | `cell::describeInstrument<S>` | An instrument's controls in the panel block (ABI 10); the core refuses a program with another number than its own |
 | `wantsDevices` | `cell::wantDevices(d)` | It wants the list of MIDI devices, in and out |
@@ -528,7 +530,7 @@ feedback 0.97
 Each `preset NAME` is followed by its values, by the cell's own ids; one it does not name is its
 default. A cell's own preset named Default or Init is not listed: DEFAULT is it. Today COMB
 (11), RESONATOR (13), SHER (96, made with its Lua table by tools/sher_presets.py), SPRING (10), BBD (13)
-PS-101 (13) and METASONIX (17) carry some.
+PS-101 (13), METASONIX (17) and DELAY (21) carry some.
 
 SAVE THIS SLOT'S SETTINGS AS A PRESET (when the slot has the effect) names the slot's values
 that are not their defaults on the keys, and keeps them in `insert-presets.conf` beside the
@@ -594,7 +596,7 @@ and calls:
 |---|---|
 | `param.get(id)`, `param.set(id, v)`, `param.text(id)` | a value (real: in its range; option: its index), set it as a knob would, the cell's text |
 | `param.at(id)` | where a value stands: as set, or for one that follows the cell's program and is let go (its minimum), what the program has |
-| `param.list()`, `param.info(id)` | the ids; {label, group, kind, widget, min, max, default, follows, options} |
+| `param.list()`, `param.info(id)` | the ids; {label, group, kind, widget, min, max, default, follows, options, and controller: the control change that turns it, in a cell that says `midiKnobs`} |
 | `meter.get(id)` | the latest reading |
 | `trace.get(n, t)` | (ABI 18) waveform `n` (1 to 4) of the cell's, up to 512 numbers it writes with `io.traces[n - 1].write(points, count)`; nil before the first. `t`, optional, is the table it gave last time, filled again and returned |
 | `ui.show(id, on)`, `ui.dim(id, on)`, `ui.label(id, text)` | a control (by parameter id), panel (by title) or element (by id) hidden, greyed, renamed |

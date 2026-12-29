@@ -296,6 +296,7 @@ private:
     static constexpr int rackSlots = ChannelMixer::slotCount + 1 + cellCount;   ///< the POLY page's and the drum machines' the last (polySlot)
     std::array<std::atomic<CellHost*>, rackSlots> bySlot{};   ///< The audio thread's view.
     std::array<std::atomic<std::uint32_t>, rackSlots> midiKinds{};   ///< What each slot's cell takes (cell::MidiKind), for midiIn.
+    std::vector<std::array<std::atomic<Parameter*>, cell::lastKnob - cell::firstKnob + 1>> knobs{static_cast<std::size_t>(ChannelMixer::slotCount)};   ///< What controllers turn in each slot (cell::midiKnobs); a Parameter is never destroyed.
     std::array<std::atomic<int>, fxlines::count> lineSlot{};   ///< The slot on each MIDI line, -1 none.
     unsigned linesChanged = 0;
     void giveLines();   ///< Every cell that takes notes on a line of its own; the names (fxlines).

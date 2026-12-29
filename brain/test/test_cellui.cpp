@@ -71,9 +71,11 @@ struct FakeHost final : CellUi::Host {
         ++sets;
     }
     std::string text(int index) override { return texts.count(index) ? texts[index] : std::to_string(values[index]); }
+    float traceStart = 0.0f;   ///< the first trace's first point
     int trace(int index, float* out, int capacity) override   // the first has a wave, the second a flat line, the third nothing yet, the fourth is being written
     {
         for (int i = 0; i < capacity && index < 2; ++i) out[i] = index == 0 ? 4.0f * std::sin(0.1f * static_cast<float>(i / 2)) : 1.0f;
+        if (index == 0 && capacity > 0) out[0] += traceStart;
         return index < 2 ? capacity : index == 2 ? 0 : -1;
     }
     float meter(int index) override { return meters.count(index) ? meters[index] : 1.0f; }
@@ -739,7 +741,7 @@ int main(int, char** argv)
     // somewhere in the full view (the FILTER's with the model it goes with)
     {
         std::vector<const char*> racks = {"bbd", "filter", "spring", "stardust_rack", "tube2k2m", "drive", "openrig", "vacmod", "ps101", "drop", "grains", "eq", "comp", "plate",
-                                          "alienator", "tresonator", "glitch", "sher", "tuner", "resonator", "comb", "metasonix", "comp3630", "bbe362"};
+                                          "alienator", "tresonator", "glitch", "sher", "tuner", "resonator", "comb", "delay", "metasonix", "comp3630", "bbe362"};
         if (std::ifstream("./quadraverb_test")) racks.push_back("quadraverb");
         if (std::ifstream("./lex224_test")) racks.push_back("lex224");
         for (const char* rack : racks)
@@ -752,6 +754,7 @@ int main(int, char** argv)
                 FakeHost host;
                 for (unsigned i = 0; i < d->paramCount; ++i) host.values[static_cast<int>(i)] = d->params[i].def;
                 for (unsigned i = 0; i < d->meterCount; ++i) host.meters[static_cast<int>(i)] = 0.3f;
+                host.traceStart = 2.0f;   // DELAY's picture: the seconds it shows
                 CellUi ui(*d, s, host, d->name);
                 CHECK(ui.error().empty() && ui.luaPanel() && ui.hasRack());
                 ui.tick();

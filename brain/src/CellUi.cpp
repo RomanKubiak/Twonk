@@ -185,6 +185,8 @@ struct CellUiLua {
         lua_pushnumber(L, p.max), lua_setfield(L, -2, "max");
         lua_pushnumber(L, p.def), lua_setfield(L, -2, "default");
         lua_pushboolean(L, p.follows != 0), lua_setfield(L, -2, "follows");
+        if (const std::ptrdiff_t at = &p - self(L).desc.params; (self(L).desc.midiIn & cell::midiKnobs) && at <= cell::lastKnob - cell::firstKnob)
+            lua_pushinteger(L, cell::firstKnob + at), lua_setfield(L, -2, "controller");   // the control change that turns it
         lua_createtable(L, static_cast<int>(p.options), 0);
         for (std::uint32_t o = 0; o < p.options && o < static_cast<std::uint32_t>(cell::maxOptions); ++o) {
             lua_pushstring(L, p.optionNames[o]);

@@ -20,12 +20,12 @@ EXTERNAL). Taking the cable out leaves the detector with silence.
 | Column | Jacks |
 |---|---|
 | Sources | the MIDI inputs, each lane of the NOTES devices, the roll's voices, the MIDI tracks, the 303s, the 99€ rack's CV > MIDI |
-| EFFECTS | the inserts that take notes (VACMOD, RESONATOR, SHER, JD-990) |
+| EFFECTS | the inserts that take notes (VACMOD, RESONATOR, SHER, JD-990) or control changes (DELAY) |
 | Destinations | the instruments there are: outboard, CHIP slots in use, the synths of ACID and POLY, the 99€ rack, the enabled devices |
 
 A destination with several voices (ODDY, EVO, the 303s, CHIP, DRUMS, 99€) asks which one.
 
-Each effect that takes notes has a line of its own, FX 1 to FX 16 (`<slot>.<key>.midi.line`, given by
+Each effect that takes notes, or control changes for its knobs, has a line of its own, FX 1 to FX 16 (`<slot>.<key>.midi.line`, given by
 `CellRack::giveLines` when the effect is put in, kept by the session). The line is a MIDI destination and a
 target of the sequencers, named after the effect ("FX 3 RESONATOR"), so notes reach that one effect whatever
 channel they are on. The names are in [FxLines.hpp](../../brain/include/FxLines.hpp). The old VACMOD destination, now

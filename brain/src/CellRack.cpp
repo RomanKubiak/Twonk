@@ -39,7 +39,7 @@ constexpr Program programs[] = {{fx::ladder, "filter", "ld"},       {fx::eq, "eq
                                {fx::ps101, "ps101", "ps"},
                                {fx::metasonix, "metasonix", "ms"},
                                {fx::comp3630, "comp3630", "a3"}, {fx::bbe362, "bbe362", "be"}, {fx::quadraverb, "quadraverb", "qv"}, {fx::jd990, "jd990", "jd"},
-                               {fx::lex224, "lex224", "lx"}};
+                               {fx::lex224, "lex224", "lx"}, {fx::delay, "delay", "dd"}};
 
 /// @brief The drum machines, as types past every insert's.
 constexpr int machineTypes = CellRack::machineType(0);
@@ -326,6 +326,11 @@ void CellRack::midiLine(int line, const unsigned char* bytes, std::size_t count)
     cell::MidiEvent e;
     const std::uint32_t kind = slot >= 0 ? eventOf(bytes, count, e) : 0u;
     if (kind == 0) return;
+    if (const int knob = kind == cell::midiControl && slot < ChannelMixer::slotCount ? cell::knobOf(e.bytes[1]) : -1; knob >= 0)
+        if (Parameter* p = knobs[static_cast<std::size_t>(slot)][static_cast<std::size_t>(knob)].load(std::memory_order_acquire)) {
+            p->setNormalized(static_cast<float>(e.bytes[2] & 127) / 127.0f);
+            return;
+        }
     e.bytes[3] = 1;   // MidiEvent::addressed
     sendTo(static_cast<std::size_t>(slot), e, kind);
 }
@@ -421,6 +426,8 @@ void CellRack::detach(int slot)
     if (it == cells.end())
         return;
     midiKinds[static_cast<std::size_t>(slot)].store(0, std::memory_order_relaxed);
+    if (slot < ChannelMixer::slotCount)
+        for (auto& k : knobs[static_cast<std::size_t>(slot)]) k.store(nullptr, std::memory_order_release);
     sidechainTrack[static_cast<std::size_t>(slot)].store(-1, std::memory_order_relaxed);
     bySlot[static_cast<std::size_t>(slot)].store(nullptr, std::memory_order_release);
     Cell& c = it->second;
@@ -478,7 +485,7 @@ void CellRack::bind(int slot, Cell& c)
         c.sidechain = &params.add(c.prefix + "." + c.key + ".sc.track", "SC TRACK", ParamKind::option, 0,
                                   static_cast<float>(ChannelMixer::trackCount), 1, 0, ParamRole::none, slot, names);
     }
-    if ((d.midiIn & cell::midiNote) != 0 && slot < ChannelMixer::slotCount && !c.line)   // one that takes notes: its line
+    if ((d.midiIn & (cell::midiNote | cell::midiKnobs)) != 0 && slot < ChannelMixer::slotCount && !c.line)   // one that takes notes, or controllers for its knobs: its line
         c.line = &params.add(c.prefix + "." + c.key + ".midi.line", "MIDI LINE", ParamKind::integer, 0, fxlines::count, 1, 0, ParamRole::none, slot);
     c.meters.assign(d.meterCount, 0.0f);
     for (std::uint32_t m = 0; m < d.meterCount; ++m) c.meters[m] = d.meters[m].kind == cell::gain ? 1.0f : 0.0f;
@@ -491,6 +498,8 @@ void CellRack::bind(int slot, Cell& c)
         c.bound[i] = b;
         if (b >= 0)
             c.host->setParam(0, b, c.values[i]);
+        if ((d.midiIn & cell::midiKnobs) != 0 && slot < ChannelMixer::slotCount && b >= 0 && static_cast<std::size_t>(b) < knobs[0].size())
+            knobs[static_cast<std::size_t>(slot)][static_cast<std::size_t>(b)].store(params.find(c.paramId(static_cast<int>(i))), std::memory_order_release);
     }
     // the panel: made the first time, and again when the cell is not the one it was made for
     if (!c.ui || changedShape)

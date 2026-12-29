@@ -359,7 +359,7 @@ void setAudio(Descriptor& d, unsigned in, unsigned out, unsigned pairsIn, unsign
 
 void setMidi(Descriptor& d, std::uint32_t in, std::uint32_t out)
 {
-    d.midiIn = in & midiAll;
+    d.midiIn = in & (midiAll | midiKnobs);
     d.midiOut = out & midiAll;
 }
 

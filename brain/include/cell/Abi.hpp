@@ -123,7 +123,13 @@ enum MidiKind : std::uint32_t {
     midiClock = 1u << 6,          ///< clock, start, stop, continue, song position
     midiSysex = 1u << 7,          ///< only through a raw port: the rings carry short messages
     midiAll = 0xFFu,
+    midiKnobs = 1u << 8,          ///< not a kind the rings carry: control changes on an insert's MIDI line turn its values (@ref knobOf), the core doing it
 };
+
+/// @brief The value (its index) a controller turns in an insert that says midiKnobs: 20 the first, 21 the second...
+///        95 the last. -1: none. It goes over the value's whole range, and the knob on the screen with it.
+constexpr int firstKnob = 20, lastKnob = 95;
+constexpr int knobOf(int controller) { return controller >= firstKnob && controller <= lastKnob ? controller - firstKnob : -1; }
 
 /// @brief The time a block is heard at: the core's transport moved on by the block the cell is
 ///        late (its output comes out one block after its input went in), so what a cell syncs

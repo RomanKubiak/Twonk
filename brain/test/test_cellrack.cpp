@@ -73,7 +73,7 @@ int main()
     {
         CellCatalog catalog;
         catalog.scan("cells");
-        CHECK(catalog.entries().size() == 22u + (std::ifstream("./cells/jd990") ? 1u : 0u) + (std::ifstream("./cells/korgm1") ? 1u : 0u) + (std::ifstream("./cells/virusc") ? 1u : 0u));
+        CHECK(catalog.entries().size() == 23u + (std::ifstream("./cells/jd990") ? 1u : 0u) + (std::ifstream("./cells/korgm1") ? 1u : 0u) + (std::ifstream("./cells/virusc") ? 1u : 0u));
         CHECK(catalog.find("spring") && catalog.find("spring")->category == "reverb");
         CHECK(catalog.find("plate") && catalog.find("plate")->category == "reverb" && catalog.find("plate")->params == 6);
         CHECK(catalog.find("filter") && catalog.find("filter")->category == "filter");
@@ -329,6 +329,31 @@ int main()
         c2.set(fx::none);
         rack.poll(48000);
         CHECK(!fxlines::used(1) && rack.ports().empty());
+    }
+    // DELAY: control changes on its line turn its knobs, and nothing else does (cell::midiKnobs)
+    {
+        Parameter& c = params.add("track.1.fx1.type", "FX", ParamKind::option, 0, fx::typeCount - 1, 1, 0, ParamRole::fxType, 9, names);
+        CellRack rack(params);
+        rack.addSlot(9, "track.1.fx1", &c);
+        c.set(fx::delay);
+        CHECK(pollUntil(rack, [&] { return params.find("track.1.fx1.dd.mix") != nullptr && fxlines::used(0); }));
+        const auto value = [&](const char* id) { const Parameter* q = params.find(std::string("track.1.fx1.dd.") + id); return q ? q->value() : -9.0f; };
+        const auto turn = [&](int controller, int to) { const unsigned char b[] = {0xB5, static_cast<unsigned char>(controller), static_cast<unsigned char>(to)}; rack.midiLine(0, b, 3); };
+        CHECK(std::string(fxlines::name(0)) == "FX 1 DELAY");
+        turn(21, 0);     // the second value: tap 1's TIME
+        turn(23, 127);   // PAN, from -1 to 1
+        turn(25, 32);    // the filter's kind: the second of five
+        turn(64, 127), turn(61, 127), turn(77, 127);
+        CHECK(value("t1_time") == 0.0f && value("t1_pan") == 1.0f && value("t1_type") == 1.0f && value("freeze") == 1.0f && value("feedback") == 1.2f && value("mix") == 1.0f);
+        turn(23, 0), turn(64, 0), turn(25, 127);
+        CHECK(value("t1_pan") == -1.0f && value("freeze") == 0.0f && value("t1_type") == 4.0f);
+        const unsigned char other[] = {0xB0, 77, 0}, note[] = {0x90, 60, 100};
+        rack.midiIn(other, 3), rack.midiLine(1, other, 3), rack.midiLine(0, note, 3), turn(78, 0), turn(19, 0);
+        CHECK(value("mix") == 1.0f);
+        c.set(fx::none);
+        rack.poll(48000);
+        turn(77, 0);   // no one there
+        CHECK(!fxlines::used(0));
     }
     // the POLY page's synth, when its ROM was here to build it: in a slot of its own past the inserts', its sound taken
     // in two halves, its notes from polyMidi and not from the inserts' destination

@@ -128,9 +128,9 @@ bool CellCatalog::parse(const std::string& text, Entry& e, std::string& error)
 
 std::string CellCatalog::midiKinds(std::uint32_t bits)
 {
-    static const char* const names[] = {"NOTE", "POLY AT", "CC", "PROGRAM", "AT", "BEND", "CLOCK", "SYSEX"};
+    static const char* const names[] = {"NOTE", "POLY AT", "CC", "PROGRAM", "AT", "BEND", "CLOCK", "SYSEX", "KNOBS"};
     std::string s;
-    for (int i = 0; i < 8; ++i)
+    for (int i = 0; i < 9; ++i)
         if (bits & (1u << i)) s += (s.empty() ? "" : " ") + std::string(names[i]);
     return s.empty() ? "-" : s;
 }

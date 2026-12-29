@@ -217,7 +217,7 @@ struct CellHost::Impl {
         d.category[cell::nameSize - 1] = 0;
         d.pairsIn = std::min(d.pairsIn, d.channelsIn / 2);
         d.pairsOut = std::min(d.pairsOut, d.channelsOut / 2);
-        d.midiIn &= cell::midiAll;
+        d.midiIn &= cell::midiAll | cell::midiKnobs;
         d.midiOut &= cell::midiAll;
         d.rawMidiIn = std::min(d.rawMidiIn, static_cast<std::uint32_t>(cell::maxRawMidi));
         d.rawMidiOut = std::min(d.rawMidiOut, static_cast<std::uint32_t>(cell::maxRawMidi));

@@ -35,6 +35,14 @@ constexpr std::size_t scratchFrames = 8192;
 
 struct ChannelMixer::Impl {
     std::array<fx::Slot, slotCount> slots;
+    /// @brief How long a bus or a group whose inserts begin at slot @p first has to be silent, in and out, before it is
+    ///        skipped: 2 s, but 45 with a DELAY, which may say nothing for 40 and then repeat.
+    unsigned int restAfter(int first) const
+    {
+        for (int i = 0; i < insertCount; ++i)
+            if (slots[static_cast<std::size_t>(first + i)].currentType() == fx::delay) return 45u * 96000u;
+        return 96000u;
+    }
 
     /// @brief Input frames on their way from the capture thread to the playback thread.
     struct InputRing {
@@ -691,8 +699,9 @@ void ChannelMixer::endBlock(float* output, unsigned int frames, unsigned int cha
         const std::size_t gi = static_cast<std::size_t>(g);
         // nothing summed into it for two seconds and only silence out of its inserts for as long:
         // skipped, as a bus is (an insert in another process, a cell, would be waited on each block)
+        const unsigned int rest = impl->restAfter(trackSlot(groupTrack(g), 0));
         impl->groupQuiet[gi] = impl->groupFed[gi] ? 0u : std::min(impl->groupQuiet[gi] + n, 1u << 30);
-        if (!impl->groupFed[gi] && (restsWhenSilent(groupTrack(g)) || (impl->groupQuiet[gi] > 96000u && impl->groupSilent[gi] > 96000u))) continue;
+        if (!impl->groupFed[gi] && (restsWhenSilent(groupTrack(g)) || (impl->groupQuiet[gi] > rest && impl->groupSilent[gi] > rest))) continue;
         ran |= 1u << (8 + g);
         addTrack(groupTrack(g), impl->groupLeft[gi].data(), impl->groupRight[gi].data(), n, output, channels);
         {
@@ -711,7 +720,7 @@ void ChannelMixer::endBlock(float* output, unsigned int frames, unsigned int cha
         const std::size_t bi = static_cast<std::size_t>(b);
         impl->busQuiet[bi] = impl->busFed[bi] ? 0u : std::min(impl->busQuiet[bi] + n, 1u << 30);
         impl->busFed[bi] = false;
-        if (impl->busQuiet[bi] > 96000u && impl->busSilent[bi] > 96000u) continue;
+        if (const unsigned int rest = impl->restAfter(busSlot(b, 0)); impl->busQuiet[bi] > rest && impl->busSilent[bi] > rest) continue;
         ran |= 1u << b;
         float* left = impl->busLeft[static_cast<std::size_t>(b)].data();
         float* right = impl->busRight[static_cast<std::size_t>(b)].data();

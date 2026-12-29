@@ -142,7 +142,11 @@ local function lcd(x, y, w, h, look, lines, dot) draw.keep("lcd" .. x .. ":" .. 
   for i, t in ipairs(lines) do write(t, x + 10, y + each * (i - 0.5), w - 20, dot or 3, k[2], -1) end
   for yy = y, y + h - 2, 5 do rect(x, yy, w, 1, { colour = "#00000022", fill = true }) end
 end) end
-local function touchedLine(idle) if touched then return infoOf(touched).label .. " " .. param.text(touched) end return idle end
+local function touchedLine(idle)
+  if not touched then return idle end
+  local info = infoOf(touched)
+  return info.label .. " " .. param.text(touched) .. (info.controller and "  CC " .. info.controller or "")
+end
 local SEG = { ["0"] = 63, ["1"] = 6, ["2"] = 91, ["3"] = 79, ["4"] = 102, ["5"] = 109, ["6"] = 125, ["7"] = 7, ["8"] = 127, ["9"] = 111, ["-"] = 64, [" "] = 0 }
 local function segments(text, x, y, h, c) draw.keep("seg" .. x .. ":" .. y .. text, function()
   local w, t = h * 0.52, h * 0.11
@@ -225,7 +229,7 @@ local function picks(id, x, y, w, h, c, name)
     param.set(id, (at(id) + (over(x, y, w / 2, h) and -1 or 1)) % n)
     touched = id
   end
-  tag(name or infoOf(id).label, x + 2, y - 21, w, 13, white)
+  if name ~= "" then tag(name or infoOf(id).label, x + 2, y - 21, w, 13, white) end
   rect(x, y, w, h, { colour = "#1d1a24", fill = true, round = 3 * s })
   rect(x, y, w, h, { colour = tint(c, 0.8), thick = 1.5, round = 3 * s })
   local text = param.text(id)
