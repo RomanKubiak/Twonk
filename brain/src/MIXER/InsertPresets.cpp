@@ -55,6 +55,7 @@ int InsertPresets::categoryOf(int type)
     case fx::openrig:
     case fx::metasonix: return 2;
     case fx::vacmod:
+    case fx::choruz:
     case fx::ps101: return 3;
     case fx::reverb:
     case fx::spring:

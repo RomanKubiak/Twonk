@@ -210,7 +210,7 @@ Patching also switches the effect to its external input. If you pull the cable, 
 nothing: set it back to INTERNAL. It hears the other track before its fader, so you can turn the kick down and it
 still works.
 
-These can do it: COMP, 2K2M, 3630, RIOT, SHER, PS-101 and METASONIX.
+These can do it: COMP, 2K2M, 3630, RIOT, SHER, PS-101, CHORUZ and METASONIX.
 
 ### MIDI
 

@@ -1,0 +1,201 @@
+# CHORUZ's own presets, for the effect list. "preset NAME", then "id value"; a value not named is its default.
+# The first twelve after Choruz's programs (GreasyCratez, MIT).
+preset Loud Is Dry
+by_depth -0.7
+threshold 0.3
+preset Ducking Ensemble
+algorithm 1
+depth 0.76
+rate 0.34
+by_depth -0.87
+threshold 0.32
+release 0.16
+mix 0.55
+preset Rising Rate
+dynmode 1
+to_depth 0
+to_rate 1
+rate 0.28
+by_rate 0.64
+depth 0.66
+threshold 0.2
+release 0.1
+mix 0.58
+preset Talking Flanger
+algorithm 2
+dynmode 2
+to_depth 0
+to_rate 1
+rate 0.24
+by_rate 0.5
+depth 0.79
+feedback 0.69
+threshold 0.36
+release -0.19
+mix 0.63
+output -1.5
+preset Ring Follow
+to_depth 0
+to_rate 2
+pitchmode 2
+aim 0.12
+rate 0.82
+by_rate 0.32
+depth 0.27
+mix 0.44
+preset Animated Vibrato
+blend 1
+mix 1
+feedback 0
+depth 0.35
+rate 0.41
+by_depth 0.73
+to_rate 1
+by_rate 0.3
+threshold 0.16
+dynmode 1
+release 0.22
+preset Only This Note
+algorithm 1
+to_depth 2
+depth 0.06
+by_depth 0.89
+aim -0.375
+rate 0.49
+ramp 0.24
+mix 0.63
+preset Static Comb
+algorithm 2
+rate 0
+depth 0.57
+feedback 0.55
+to_depth 0
+output -1.5
+preset Jet
+algorithm 2
+rate 0.17
+depth 0.94
+feedback 0.77
+to_depth 0
+output -1.5
+preset Wide Ensemble
+algorithm 1
+width 1
+depth 0.57
+rate 0.27
+to_depth 0
+mix 0.63
+preset Gate Chop
+dynmode 2
+to_depth 0
+to_mix 1
+by_mix 0.95
+mix 0.05
+depth 0.71
+rate 0.44
+threshold 0.39
+release -0.31
+preset Tape Wobble
+shape 0
+depth 0.28
+rate 0.22
+to_depth 0
+mix 0.79
+feedback 0
+preset Bar Sweep
+algorithm 2
+sync 1
+rate 0.25
+depth 0.9
+feedback 0.6
+to_depth 0
+output -1
+preset Hits Speed It Up
+algorithm 1
+sync 1
+rate 0.375
+to_depth 0
+to_rate 1
+by_rate 0.5
+dynmode 2
+threshold 0.45
+release 0.2
+width 0.7
+mix 0.6
+preset Hats Flange
+algorithm 2
+to_depth 0
+to_mix 2
+pitchmode 1
+aim 0.6
+bright 0.45
+mix 0
+by_mix 0.6
+feedback 0.7
+rate 0.3
+depth 0.8
+preset Swell In
+to_mix 1
+dynmode 1
+to_depth 0
+mix 0.05
+by_mix 0.7
+algorithm 1
+threshold 0.15
+release 0.3
+width 0.8
+preset Ext Duck
+cvmode 1
+to_depth 1
+by_depth -0.8
+depth 0.32
+rate 0.41
+extrate 0.41
+threshold 0.31
+release 0.1
+mix 0.6
+preset Slow Eighties
+algorithm 0
+rate 0.35
+depth 0.45
+width 1
+to_depth 0
+mix 0.55
+preset Sidechained Shimmer
+algorithm 1
+sidechain 1
+to_depth 1
+by_depth 0.8
+depth 0.1
+rate 0.5
+width 0.9
+mix 0.6
+preset Bent Crystal
+wander 0.8
+depth 0.47
+rate 0.31
+mix 0.63
+preset Bent Bits
+algorithm 1
+rot 0.7
+starve 0.6
+depth 0.55
+mix 0.63
+preset Bent Battery
+algorithm 2
+starve 0.8
+feedback 0.7
+rate 0.2
+depth 0.71
+to_depth 0
+mix 0.55
+preset Bent Jacks
+short 0.85
+hum 0.3
+to_rate 1
+by_rate 0.42
+to_feedback 1
+by_feedback 0.42
+depth 0.55
+mix 0.47
+output -2

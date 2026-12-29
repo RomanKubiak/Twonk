@@ -10,7 +10,7 @@ of them. How they sit in a strip is in [MIX](mix.md#the-effects-of-a-strip).
 | FILTER | [FILTER](#filter), [EQ](#eq), [SHER](#sher) |
 | DYNAMICS | [COMP](#comp), [STARDUST](#stardust), [2K2M](#2k2m), [3630](#3630), [BBE 362](#bbe-362), [RIOT](#riot), [ENDLESS](#endless) |
 | DRIVE | [DRIVE](#drive), [OPENRIG](#openrig), [METASONIX](#metasonix) |
-| MODULATION | [VACMOD](#vacmod), [PS-101](#ps-101) |
+| MODULATION | [VACMOD](#vacmod), [PS-101](#ps-101), [CHORUZ](#choruz) |
 | SPACE | [REVERB](#reverb), [BBD](#bbd), [SPRING](#spring), [QUADRAVERB](#quadraverb), [LEX 224](#lex-224), [DELAY](#delay), and [JD-990](poly.md) |
 | RESONATORS | [T-RESONATOR](#t-resonator), [RESONATOR](#resonator), [COMB](#comb) |
 | LO-FI | [ALIENATOR](#alienator), [DROP](#drop) |
@@ -56,7 +56,7 @@ These are in most effects and mean the same everywhere, so the tables leave them
 
 ### Listening to another track
 
-COMP, 2K2M, 3630, RIOT, SHER, PS-101 and METASONIX can follow another track. Patch it on
+COMP, 2K2M, 3630, RIOT, SHER, PS-101, CHORUZ and METASONIX can follow another track. Patch it on
 [ROUTING](mix.md#sidechains).
 
 ### If it gets too much
@@ -396,6 +396,39 @@ After the Eventide Instant Phaser of 1971, the first phaser in a rack. It sounds
 Start from *Tape Flange Sweep* on a whole mix or hats, *Drum Bus Follower*, *Vibrato*, *Pseudo Stereo*.
 
 More: [ps101](../brain/cells/ps101.md).
+
+## CHORUZ
+
+![CHORUZ](images/fx-choruz.png)
+
+A chorus, ensemble and flanger that listens: play louder or higher, and it moves differently. For guitars, basses, leads and
+pads.
+
+In the middle of the panel is the patch bay. **Pull a cable** from DYN (how loud you play) or PITCH (how high) to MIX, RATE, DEPTH or
+FEEDBACK. A tap on a jack goes through DYN, PITCH and no cable. The bar beside it says how far the cable moves the knob: right is up,
+left is down.
+
+| Control | What it does |
+|---|---|
+| **CHOR**, **ENS**, **FLAN** | one voice, three voices, or the jet sound |
+| **SHAPE** | how it swings: SAW, SINE, RAMP |
+| **RATE**, **SYNC** | how fast. With SYNC in lengths of notes, always the same way in the bar |
+| **DEPTH**, **FEEDBACK**, **WIDTH** | how far it swings, how much it whistles, how wide it is |
+| **THRESHOLD** | how loud you play before DYN does something: the yellow line. **SET LEVEL**: play your loudest, then tap it |
+| **FAST**, **RISE**, **GATE** | DYN follows you, climbs while you stay loud, or is all or nothing |
+| **RELEASE** | right: DYN stays up for a while. Left: it falls sooner |
+| **SIDECHAIN** | EXT: DYN and PITCH listen to another track |
+| **NOTE**, **AIM**, **CENTRE** | PITCH answers to one note, or turned further to those around, above or below it. **SET NOTE**: play the note, then tap it |
+| **TONE** | PITCH answers to bright sounds instead |
+| **V/OCT** | PITCH follows the note like a keyboard on a modular |
+| **RAMP** | PITCH glides |
+| **SUM**, **EXT**, **ALT** | what the cables do: add, start or stop a second wobble, or go between two settings |
+| **INTO**, **WET**, **MIX** | how the effect is mixed in. INTO lets it ring on |
+| **WANDER**, **BIT ROT**, **STARVE**, **HUM**, **SHORT** | faults, for when it sounds too good |
+
+Start from *Slow Eighties* or *Wide Ensemble* on a pad, *Loud Is Dry* on a lead, *Bar Sweep* on hats, *Only This Note* on a bassline.
+
+More: [choruz](../brain/cells/choruz.md).
 
 ## REVERB
 

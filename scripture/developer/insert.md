@@ -151,7 +151,7 @@ function onDraw(w, h) full(w, h, view) end
 Every insert has two views: `onRack`, a strip as a rack unit's front, and `onDraw`, the whole. Both are drawn with the kits
 [rack.lua](../../brain/src/CELLS/runtime/rack.lua) and [neon.lua](../../brain/src/CELLS/runtime/neon.lua): `row`, `kn`, `keys`, `lcd`,
 `logo`, `camo`. In the full view you name the groups and the kit lays them out. Lua draws and moves values; it never makes
-sound. `luac -p panel.lua` finds a typing mistake at once. Other mistakes show when it draws: the app falls back to plain knobs and writes the error in red under them,
+sound. `luac5.4 -p panel.lua` finds a typing mistake at once. Other mistakes show when it draws: the app falls back to plain knobs and writes the error in red under them,
 with its line. The kit's head shows the meters `in` and `out`, so the cell must have them.
 
 What costs time and stands still goes into `draw.keep(key, function)`: it is run again only when the key changes.
@@ -218,7 +218,7 @@ It goes into `TESTS` of the [Makefile](../../brain/test/Makefile), with two rule
 against numbers you know beforehand: a level, a frequency, a time.
 
     cd brain/test && make run-test_trem
-    TWONK_FULL=track.0.fx1 brain/build.sh screenshot --view MIX --effects 0 --set track.0.fx1.type=32 --frames 200
+    TWONK_FULL=track.0.fx1 brain/build.sh screenshot --view MIX --effects 0 --set track.0.fx1.type=33 --frames 200
 
 Then a page in `scripture/brain/cells/`, a line in the manual's [inserts.md](../manual/inserts.md), a line in
 [shots.txt](../tools/shots.txt).

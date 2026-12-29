@@ -741,7 +741,7 @@ int main(int, char** argv)
     // somewhere in the full view (the FILTER's with the model it goes with)
     {
         std::vector<const char*> racks = {"bbd", "filter", "spring", "stardust_rack", "tube2k2m", "drive", "openrig", "vacmod", "ps101", "drop", "grains", "eq", "comp", "plate",
-                                          "alienator", "tresonator", "glitch", "sher", "tuner", "resonator", "comb", "delay", "riot", "endless", "metasonix", "comp3630", "bbe362"};
+                                          "alienator", "tresonator", "glitch", "sher", "tuner", "resonator", "comb", "delay", "riot", "endless", "choruz", "metasonix", "comp3630", "bbe362"};
         if (std::ifstream("./quadraverb_test")) racks.push_back("quadraverb");
         if (std::ifstream("./lex224_test")) racks.push_back("lex224");
         for (const char* rack : racks)
@@ -796,6 +796,39 @@ int main(int, char** argv)
                 if (!ui.error().empty()) std::printf("  %s: %s\n", d->name, ui.error().c_str());
                 CHECK(ui.error().empty());
             });
+    }
+
+    // CHORUZ's patch bay: a cable pulled from PITCH to RATE's jack is in there, one let go beside them is nowhere, a tap on a
+    // jack goes on to the next; SET NOTE takes the note it hears
+    {
+        cellui::Sections s;
+        CHECK(cellui::readSections("./choruz_test", s, error));
+        const std::unique_ptr<cell::Descriptor> d = described("./choruz_test");
+        FakeHost host;
+        for (unsigned i = 0; i < d->paramCount; ++i) host.values[static_cast<int>(i)] = d->params[i].def;
+        for (unsigned i = 0; i < d->meterCount; ++i) host.meters[static_cast<int>(i)] = std::string(d->meters[i].id) == "note" ? 63.9f : 0.3f;
+        CellUi ui(*d, s, host, d->name);
+        ui.tick();
+        const float k = 1692.0f / 1734.0f, top = (762.0f - 762.0f * k) / 2.0f;   // the view's own units on the canvas
+        const auto at = [&](float x, float y, bool down, bool pressed) { CellUi::Pointer p; p.inside = true, p.down = down, p.pressed = pressed, p.x = x * k, p.y = top + y * k; ui.draw("", 1692, 762, p); };
+        const auto pull = [&](float x1, float y1, float x2, float y2) { at(x1, y1, true, true), at((x1 + x2) / 2, (y1 + y2) / 2, true, false), at(x2, y2, true, false), at(x2, y2, false, false); };
+        const auto value = [&](const char* id) { return host.values[ui.find(id)]; };
+        const float x = 24 + 1686 * 0.20f + 22, w = 1686 * 0.36f, y = 136, h = 762 - 34 - 2 * 172 - 154;   // the bay, as the panel lays it out
+        const float out = x + 60, in = x + w * 0.44f, dyn = y + h * 0.27f, pitch = y + h * 0.73f;
+        const auto row = [&](int i) { return y + h / 4 * (static_cast<float>(i) + 0.5f); };
+        pull(out, pitch, in, row(1));
+        CHECK(value("to_rate") == 2.0f);
+        pull(out, dyn, in, row(3));
+        CHECK(value("to_feedback") == 1.0f && value("to_rate") == 2.0f);
+        pull(out, dyn, in - 100, row(0));
+        CHECK(value("to_mix") == 0.0f);
+        for (const float next : {2.0f, 0.0f, 1.0f}) {
+            at(in, row(2), true, true), at(in, row(2), false, false);
+            CHECK(value("to_depth") == next);
+        }
+        at(x + w + 60, y + h - 15, true, true), at(x + w + 60, y + h - 15, false, false);
+        CHECK(value("centre") == 64.0f);
+        CHECK(ui.error().empty());
     }
 
     // RESONATOR, COMB, PS-101, 3630, BBE 362 and METASONIX (its tabs tapped through, so every model): drawn at every size, tapped and dragged all over, every value staying in its range

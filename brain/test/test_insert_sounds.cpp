@@ -136,7 +136,7 @@ int main(int argc, char** argv)
     // the inserts with presets of their own whose tests do not play them (QUADRAVERB, JD-990 and LEX 224 have their ROMs')
     std::vector<std::pair<std::string, std::string>> cells;
     for (const char* name : {"filter", "eq", "comp", "drive", "plate", "stardust_lpd", "alienator", "vacmod", "tube2k2m", "drop", "grains", "tresonator", "glitch", "openrig", "tuner",
-                             "spring", "bbd", "delay", "riot", "endless", "ps101", "comb", "resonator", "metasonix", "comp3630", "bbe362"})
+                             "spring", "bbd", "delay", "riot", "endless", "choruz", "ps101", "comb", "resonator", "metasonix", "comp3630", "bbe362"})
         cells.emplace_back(name, "./" + std::string(name) + "_test");
     std::set<std::string> only;
     for (int i = 1; i < argc; ++i)

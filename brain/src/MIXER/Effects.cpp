@@ -66,6 +66,7 @@ const std::array<TypeInfo, typeCount>& types()
         t[delay].name = "DELAY";
         t[riot].name = "RIOT";
         t[endless].name = "ENDLESS";
+        t[choruz].name = "CHORUZ";
         return t;
     }();
     return list;

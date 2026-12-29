@@ -562,6 +562,8 @@ twonk_cell(delay SOURCES src/MIXER/DELAY/main.cpp RACK LUA src/MIXER/DELAY/panel
 # RIOT: a compressor for drums, with its own dirt; ENDLESS: a sustainer that holds a note's partials
 twonk_cell(riot SOURCES src/MIXER/RIOT/main.cpp RACK LUA src/MIXER/RIOT/panel.lua PRESETS src/MIXER/RIOT/presets.txt)
 twonk_cell(endless SOURCES src/MIXER/ENDLESS/main.cpp RACK LUA src/MIXER/ENDLESS/panel.lua PRESETS src/MIXER/ENDLESS/presets.txt)
+# CHORUZ: a chorus, ensemble and flanger steered by the playing, after GreasyCratez' Choruz (MIT)
+twonk_cell(choruz SOURCES src/MIXER/CHORUZ/main.cpp RACK LUA src/MIXER/CHORUZ/panel.lua PRESETS src/MIXER/CHORUZ/presets.txt)
 # PS-101: the Eventide Instant Phaser, from its manual and schematic; its rack face in Lua
 twonk_cell(ps101 SOURCES src/MIXER/PS101/main.cpp RACK LUA src/MIXER/PS101/panel.lua PRESETS src/MIXER/PS101/presets.txt)
 # METASONIX: the TX-1, TX-2, TM-1 and TM-7 tube units as netlists solved sample by sample; -O3, which
