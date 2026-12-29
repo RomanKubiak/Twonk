@@ -48,3 +48,8 @@ the Wiki tab, "Create the first page". Then:
 
 `--out` empties the folder first, except for its `.git`, and refuses one that holds something other than a wiki. For that, the
 page made by hand has to go before the first run.
+
+The first page of the wiki lists every page. Its tables of cells are made from the manual: an insert's **Kind** is the row it has in
+the table at the top of [inserts.md](../manual/inserts.md), and **What it is** is the first sentence under its heading there, in
+[acid.md](../manual/acid.md) or in [poly.md](../manual/poly.md). A cell with no heading in these gets the first sentence of its own
+page in `scripture/brain/cells/`. So begin both with a sentence that says what the thing is.

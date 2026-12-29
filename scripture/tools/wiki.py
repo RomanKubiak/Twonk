@@ -51,7 +51,7 @@ def slug(text):
 
 def title_of(text, path):
     m = re.search(r'^#\s+(.+?)\s*#*$', text, re.M)
-    return re.sub(r'[`*]|\[([^\]]+)\]\([^)]*\)', lambda x: x.group(1) or '', m.group(1)) if m else os.path.basename(path)
+    return re.sub(r'[`*]|\[([^\]]+)\]\([^)]*\)', lambda x: x.group(1) or '', m.group(1)) if m else os.path.basename(os.path.dirname(path)) or os.path.basename(path)
 
 
 class Page:
@@ -363,22 +363,99 @@ def order(pages):
     return sorted(pages, key=lambda p: (0 if p is start else rank.get(p.name, 999), p.title.lower()))
 
 
-def sidebar(groups):
+UNITS = [('MIXER', 'Insert effects'), ('ACID', 'ACID synths'), ('POLY', 'POLY synths'), ('DRUMS', 'Drum machines'), ('LOOP', 'Loops'), ('99E', 'The 99€ rack')]
+
+
+def first_words(text):
+    """The first sentence of the first paragraph of plain words in it, without links and marks; two if the first is short."""
+    for part in re.split(r'\n\s*\n', text):
+        if re.match(r'\s*([!|\[>#-]|\d+\.|$)', part):
+            continue
+        words = re.sub(r'!?\[([^\]]*)\]\([^)]*\)', r'\1', ' '.join(part.split()))
+        words = re.sub(r'\s*\((?:see|from) [^()]*\)', '', words).replace('**', '').replace('|', '/')
+        parts = re.split(r'(?<=[a-zà-ÿ0-9)][.])\s+(?=[A-Z`])', words)
+        return (parts[0] if len(parts[0]) > 45 or len(parts) < 2 else ' '.join(parts[:2])).rstrip(':')
+    return ''
+
+
+class Cells:
+    """The cells' pages by the page of the instrument they belong to, each with its name on the screen and what it is."""
+    def __init__(self, pages):
+        self.groups, self.names = [], {}
+        said, kind = {}, {}
+        for chapter in ('inserts', 'poly', 'acid'):
+            text = read(f'scripture/manual/{chapter}.md')
+            for head, body in re.findall(r'^#{2,3} (.+)\n((?:(?!#{1,3} ).*\n)*)', text, re.M):
+                said[self.key(head)] = first_words(body)
+            for row, links in re.findall(r'^\| ([A-Z -]+) \| (\[.*) \|$', text, re.M) if chapter == 'inserts' else []:
+                kind.update({self.key(n): row.capitalize() for n in re.findall(r'\[([^\]]+)\]\(#', links)})
+        units = collections.defaultdict(list)
+        for p in pages:
+            stem = os.path.basename(p.source)[:-3]
+            folder = next(iter(glob.glob(os.path.join(ROOT, 'brain/src/*', stem.upper()))), '')
+            unit = folder.split('/')[-2] if folder else '99E'
+            name = re.sub(r'^[\w-]+: ', '', p.title)
+            if folder and unit != '99E':
+                name = re.sub(r"^(?:the LOOP page's|the|an?) ", '', re.split(r',| insert$', name)[0])
+                name = {'valve': 'VALVE', 'pro600': 'PRO-600', 'dexed': 'DEXED', 'virusc': 'VIRUS C'}.get(stem, name)
+            name = name[0].upper() + name[1:]
+            what = said.get(self.key(name)) or first_words(p.text)
+            self.names[p.name] = name
+            units[unit].append((kind.get(self.key(name), ''), name, p, what, f'Code-{unit}-{slug(stem.upper())}' if folder else ''))
+        for unit, title in UNITS:
+            if units[unit]:
+                self.groups.append((title, sorted(units.pop(unit), key=lambda c: c[1].lower())))
+        problems.extend(f'cells of {u} have no heading: add it to UNITS' for u, c in units.items() if c)
+
+    @staticmethod
+    def key(name):
+        return re.sub(r'[^a-z0-9]', '', name.lower())
+
+
+def sidebar(groups, cells):
     out = ['**[Home](Home)**', '']
     for section, pages in groups:
         opened = ' open' if section in ('User manual', 'Developer guide') else ''
         out += [f'<details{opened}><summary><b>{section}</b></summary>', '']
-        out += [f'- [{p.title}]({p.name})' for p in pages] + ['', '</details>', '']
+        if section == 'Cells':
+            for title, rows in cells.groups:
+                out += [f'**{title}**', ''] + [f'- [{name}]({p.name})' for _, name, p, _, _ in rows] + ['']
+        else:
+            out += [f'- [{p.title.removeprefix("brain/src/")}]({p.name})' for p in pages] + ['']
+        out += ['</details>', '']
     return '\n'.join(out)
 
 
-def home(groups, by_source):
-    first = read('README.md').split('\n| Folder')[0].strip()
-    out = [first, '']
+def home(groups, cells):
+    """The first page: every page of the wiki on a line of its own, with a word on what it is where there is one."""
+    out = [read('README.md').split('\n| Folder')[0].strip(), '']
+    known = {p.name for _, pages in groups for p in pages}
     for section, pages in groups:
         out += [f'## {section}', '']
-        if len(pages) > 24:
-            out += [', '.join(f'[{p.title}]({p.name})' for p in pages), '']
+        if section == 'Cells':
+            out += ['The effects, synths and machines, each a program of its own.', '']
+            for title, rows in cells.groups:
+                kinds, code = any(r[0] for r in rows), any(r[4] in known for r in rows)
+                out += [f'### {title}', '', '| Name |' + (' Kind |' if kinds else '') + ' What it is |' + (' Code |' if code else ''), '|---|' + '---|' * (1 + kinds + code)]
+                for kind, name, p, what, source in rows:
+                    out.append(f'| [{name}]({p.name}) |' + (f' {kind} |' if kinds else '') + f' {what} |' + ((f' [source]({source}) |' if source in known else ' |') if code else ''))
+                out.append('')
+        elif section == 'Notes beside the code':
+            out += ['| Folder | Note |', '|---|---|']
+            out += [f'| `{os.path.dirname(p.source)}` | [{p.title}]({p.name}) |' for p in sorted(pages, key=lambda p: p.source.lower())] + ['']
+        elif section == 'Source':   # a unit's folders under the unit
+            what = dict(re.findall(r'^\| \[([^\]]+)\]\([^)]*\) \| (.*) \|$', read('brain/src/README.md'), re.M))
+            listed = {r[4] for _, rows in cells.groups for r in rows}
+            out += ['The folders of the code. The cells\' own are in the tables above, under Code.', '']
+            for p in pages:
+                if p.name in listed:
+                    continue
+                parts = p.title.removeprefix('brain/src/').split('/')
+                inner = p.title.startswith('brain/src/') and len(parts) > 1
+                words = '' if inner or not p.title.startswith('brain/src/') else re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', what.get(parts[0], ''))
+                words = re.sub(rf'^{re.escape(parts[0])}: ', '', words)
+                out.append(('  ' if inner else '') + f'- [{parts[-1] if p.title.startswith("brain/src/") else p.title}]({p.name})' + (f': {words}' if words else ''))
+            out.append('')
         else:
             out += [f'- [{p.title}]({p.name})' for p in pages] + ['']
     return '\n'.join(out)
@@ -399,6 +476,7 @@ def main():
                 shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
     os.makedirs(o.out, exist_ok=True)
     pages, by_source = collect(git_files())
+    cells = Cells([p for p in pages if p.section == 'Cells'])   # before the links in them are the wiki's
     pictures, where = Pictures(o.out), shots()
     for p in pages:
         p.text = relink(p, by_source, pictures)
@@ -423,7 +501,7 @@ def main():
                 problems.append(f'{p.name}: no page {link}')
         with open(os.path.join(o.out, p.name + '.md'), 'w', encoding='utf-8') as f:
             f.write(p.text)
-    for name, text in (('Home', home(groups, by_source)), ('_Sidebar', sidebar(groups)), ('_Footer', 'Made by `scripture/tools/wiki.py` from the repository: change the files there, not these pages.')):
+    for name, text in (('Home', home(groups, cells)), ('_Sidebar', sidebar(groups, cells)), ('_Footer', 'Made by `scripture/tools/wiki.py` from the repository: change the files there, not these pages.')):
         with open(os.path.join(o.out, name + '.md'), 'w', encoding='utf-8') as f:
             f.write(text + '\n')
     size = sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(o.out) for f in fs if '.git' not in d)
