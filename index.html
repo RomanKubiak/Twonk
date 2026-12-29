@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Twonk: listen</title>
+<style>
+:root{color-scheme:dark}
+body{margin:0 auto;max-width:912px;padding:24px 16px 80px;background:#0b0818;color:#f0eeff;font:16px/1.5 system-ui,sans-serif}
+h1{margin:0;font-size:28px}h2{margin:40px 0 12px;color:#3ce6ff;font-size:19px}a{color:#ff6cbf}p{color:#b3acd6}
+button{display:block;position:relative;width:100%;padding:0;margin:0 0 10px;border:0;background:none;cursor:pointer;scroll-margin:40vh;border-radius:4px}
+button img{display:block;width:100%;height:auto}
+button:focus-visible,button:target{outline:2px solid #3ce6ff;outline-offset:2px}
+i{position:absolute;top:7%;bottom:7%;left:26.82%;width:2px;background:#fff;display:none}
+.on i{display:block}
+</style></head><body>
+<h1>Twonk: listen</h1>
+<p>The instruments and effects, played by the instrument's own code. Press a picture to hear it, again to stop; press in its wave to go there.
+An effect is heard without it first, then with it. <a href="https://github.com/RomanKubiak/Twonk/wiki">The manual is in the wiki.</a></p>
+<h2>Effects</h2>
+<button id="fx-filter"><img src="fx-filter.avif" width="880" height="112" alt="FILTER, the ladder, its cutoff turned up and down" loading="lazy"><i></i></button>
+<button id="fx-eq"><img src="fx-eq.avif" width="880" height="112" alt="EQ, Small Speaker" loading="lazy"><i></i></button>
+<button id="fx-sher"><img src="fx-sher.avif" width="880" height="112" alt="SHER, Break Pump" loading="lazy"><i></i></button>
+<button id="fx-comp"><img src="fx-comp.avif" width="880" height="112" alt="COMP, Pumping" loading="lazy"><i></i></button>
+<button id="fx-stardust_lpd"><img src="fx-stardust_lpd.avif" width="880" height="112" alt="STARDUST, Crushed Bands" loading="lazy"><i></i></button>
+<button id="fx-tube2k2m"><img src="fx-tube2k2m.avif" width="880" height="112" alt="2K2M, Drum Bus Grit" loading="lazy"><i></i></button>
+<button id="fx-comp3630"><img src="fx-comp3630.avif" width="880" height="112" alt="3630, Drum Smash" loading="lazy"><i></i></button>
+<button id="fx-bbe362"><img src="fx-bbe362.avif" width="880" height="112" alt="BBE 362, Loudness Smile" loading="lazy"><i></i></button>
+<button id="fx-riot"><img src="fx-riot.avif" width="880" height="112" alt="RIOT, Break Smasher" loading="lazy"><i></i></button>
+<button id="fx-endless"><img src="fx-endless.avif" width="880" height="112" alt="ENDLESS, Long Lead on a guitar" loading="lazy"><i></i></button>
+<button id="fx-drive"><img src="fx-drive.avif" width="880" height="112" alt="DRIVE, Muff Wall on a guitar" loading="lazy"><i></i></button>
+<button id="fx-openrig"><img src="fx-openrig.avif" width="880" height="112" alt="OPENRIG, Tight Metal on a guitar" loading="lazy"><i></i></button>
+<button id="fx-metasonix"><img src="fx-metasonix.avif" width="880" height="112" alt="METASONIX, TX-2 Ream Scream" loading="lazy"><i></i></button>
+<button id="fx-vacmod"><img src="fx-vacmod.avif" width="880" height="112" alt="VACMOD, Bell Ring on electric piano" loading="lazy"><i></i></button>
+<button id="fx-ps101"><img src="fx-ps101.avif" width="880" height="112" alt="PS-101, Tape Flange Sweep" loading="lazy"><i></i></button>
+<button id="fx-choruz"><img src="fx-choruz.avif" width="880" height="112" alt="CHORUZ, Talking Flanger" loading="lazy"><i></i></button>
+<button id="fx-plate"><img src="fx-plate.avif" width="880" height="112" alt="REVERB, Cathedral" loading="lazy"><i></i></button>
+<button id="fx-bbd"><img src="fx-bbd.avif" width="880" height="112" alt="BBD, Juno-106 Chorus I+II" loading="lazy"><i></i></button>
+<button id="fx-spring"><img src="fx-spring.avif" width="880" height="112" alt="SPRING, Surf Drip on a guitar" loading="lazy"><i></i></button>
+<button id="fx-quadraverb"><img src="fx-quadraverb.avif" width="880" height="112" alt="QUADRAVERB, its first program: EQ, chorus, delay and reverb" loading="lazy"><i></i></button>
+<button id="fx-lex224"><img src="fx-lex224.avif" width="880" height="112" alt="LEX 224, 07 Concert Hall" loading="lazy"><i></i></button>
+<button id="fx-delay"><img src="fx-delay.avif" width="880" height="112" alt="DELAY, Dub Echo" loading="lazy"><i></i></button>
+<button id="fx-tresonator"><img src="fx-tresonator.avif" width="880" height="112" alt="T-RESONATOR, Filters Talking" loading="lazy"><i></i></button>
+<button id="fx-resonator"><img src="fx-resonator.avif" width="880" height="112" alt="RESONATOR, Glass Marimba, struck by drums" loading="lazy"><i></i></button>
+<button id="fx-comb"><img src="fx-comb.avif" width="880" height="112" alt="COMB, Tuned E3 Drone" loading="lazy"><i></i></button>
+<button id="fx-alienator"><img src="fx-alienator.avif" width="880" height="112" alt="ALIENATOR, Stepped Rate" loading="lazy"><i></i></button>
+<button id="fx-drop"><img src="fx-drop.avif" width="880" height="112" alt="DROP, Octave Down on a guitar" loading="lazy"><i></i></button>
+<button id="fx-grains"><img src="fx-grains.avif" width="880" height="112" alt="GRAINS, Octave Shimmer" loading="lazy"><i></i></button>
+<button id="fx-glitch"><img src="fx-glitch.avif" width="880" height="112" alt="GLITCH, Slice Salad" loading="lazy"><i></i></button>
+<h2>ACID</h2>
+<button id="acid-303"><img src="acid-303.avif" width="880" height="112" alt="TB-303, a pattern while CUTOFF and ENV MOD turn" loading="lazy"><i></i></button>
+<button id="acid-mc202"><img src="acid-mc202.avif" width="880" height="112" alt="MC-202, square and sub, gliding" loading="lazy"><i></i></button>
+<button id="acid-proone"><img src="acid-proone.avif" width="880" height="112" alt="PRO-ONE, a bass, then a lead with the oscillators in sync" loading="lazy"><i></i></button>
+<button id="acid-wasp"><img src="acid-wasp.avif" width="880" height="112" alt="WASP, its dirty filter at work" loading="lazy"><i></i></button>
+<button id="acid-pif"><img src="acid-pif.avif" width="880" height="112" alt="PIF, a tune with VIBRATO" loading="lazy"><i></i></button>
+<button id="acid-laika"><img src="acid-laika.avif" width="880" height="112" alt="LAIKA, a sequence, then sample and hold in the filter" loading="lazy"><i></i></button>
+<button id="acid-lama"><img src="acid-lama.avif" width="880" height="112" alt="ACID LAMA, the monk" loading="lazy"><i></i></button>
+<button id="acid-lama-singers"><img src="acid-lama-singers.avif" width="880" height="112" alt="THE SINGERS, soprano, tenor, growler, screamer" loading="lazy"><i></i></button>
+<h2>POLY</h2>
+<button id="poly-korgm1"><img src="poly-korgm1.avif" width="880" height="112" alt="M1, Piano, Organ 2, Universe" loading="lazy"><i></i></button>
+<button id="poly-virusc"><img src="poly-virusc.avif" width="880" height="112" alt="VIRUS C, a bass, a pad and a lead" loading="lazy"><i></i></button>
+<button id="poly-valve"><img src="poly-valve.avif" width="880" height="112" alt="VALVE, Triode Acid, Glass Lead, Old Tubes" loading="lazy"><i></i></button>
+<button id="poly-pro600"><img src="poly-pro600.avif" width="880" height="112" alt="PRO-600, Six Hundred, String Machine, Sync Lead" loading="lazy"><i></i></button>
+<button id="poly-dexed"><img src="poly-dexed.avif" width="880" height="112" alt="DEXED, electric piano, brass, steel drum" loading="lazy"><i></i></button>
+<button id="poly-jd990"><img src="poly-jd990.avif" width="880" height="112" alt="JD-990, Fantasia 990, Slow Sync Lead, Killer Pad" loading="lazy"><i></i></button>
+<h2>Drums</h2>
+<button id="drums-tr707"><img src="drums-tr707.avif" width="880" height="112" alt="TR-707, a house beat with its cowbell and toms" loading="lazy"><i></i></button>
+<button id="drums-hr16b"><img src="drums-hr16b.avif" width="880" height="112" alt="HR-16:B, an electro beat" loading="lazy"><i></i></button>
+<button id="drums-r100"><img src="drums-r100.avif" width="880" height="112" alt="R-100, a latin groove" loading="lazy"><i></i></button>
+<button id="drums-ry30"><img src="drums-ry30.avif" width="880" height="112" alt="RY30, a slow break with congas" loading="lazy"><i></i></button>
+<button id="drums-machina"><img src="drums-machina.avif" width="880" height="112" alt="MACHINA, the kit TRX ROOM; the sample rate falls at the end" loading="lazy"><i></i></button>
+<button id="drums-attack"><img src="drums-attack.avif" width="880" height="112" alt="ATTACK, electronic drums out of oscillators" loading="lazy"><i></i></button>
+<button id="drums-blast"><img src="drums-blast.avif" width="880" height="112" alt="BLAST, two operators of FM" loading="lazy"><i></i></button>
+<button id="drums-geonkick"><img src="drums-geonkick.avif" width="880" height="112" alt="GEONKICK, kicks and bells" loading="lazy"><i></i></button>
+<button id="drums-weird"><img src="drums-weird.avif" width="880" height="112" alt="WEIRD, a beat of one oscillator and noise" loading="lazy"><i></i></button>
+<button id="drums-bell"><img src="drums-bell.avif" width="880" height="112" alt="BELL, the cowbell and what became of it" loading="lazy"><i></i></button>
+<button id="drums-mesh"><img src="drums-mesh.avif" width="880" height="112" alt="MESH, marimba, tom, steel tongue, a singing bowl" loading="lazy"><i></i></button>
+<button id="drums-acoustic"><img src="drums-acoustic.avif" width="880" height="112" alt="ACOUSTIC, a real kit, rebuilt" loading="lazy"><i></i></button>
+<h2>DRONE</h2>
+<button id="drone-drone"><img src="drone-drone.avif" width="880" height="112" alt="DRONE, grains of a table, then as a wavetable" loading="lazy"><i></i></button>
+<button id="drone-swarm"><img src="drone-swarm.avif" width="880" height="112" alt="SWARM, eight oscillators drift apart and come back" loading="lazy"><i></i></button>
+<button id="drone-partials"><img src="drone-partials.avif" width="880" height="112" alt="PARTIALS, a chord out of sines, STRETCH turning it to bells" loading="lazy"><i></i></button>
+<h2>99€</h2>
+<button id="rack99-acid"><img src="rack99-acid.avif" width="880" height="112" alt="ACID BOX, a saw, a filter, an envelope and their cables" loading="lazy"><i></i></button>
+<button id="rack99-string"><img src="rack99-string.avif" width="880" height="112" alt="STRING IN A HALL, noise in a bucket brigade, and a reverb" loading="lazy"><i></i></button>
+<button id="rack99-bug"><img src="rack99-bug.avif" width="880" height="112" alt="A BUG IN THE ROOM, a woggle bug wanders about, nobody plays" loading="lazy"><i></i></button>
+<h2>Sound chips</h2>
+<button id="chip-opl3"><img src="chip-opl3.avif" width="880" height="112" alt="OPL3, Brass, Bell" loading="lazy"><i></i></button>
+<button id="chip-opm"><img src="chip-opm.avif" width="880" height="112" alt="OPM, E.Piano, Bass" loading="lazy"><i></i></button>
+<button id="chip-opn2"><img src="chip-opn2.avif" width="880" height="112" alt="OPN2, Bass, Brass" loading="lazy"><i></i></button>
+<button id="chip-opz"><img src="chip-opz.avif" width="880" height="112" alt="OPZ, Bell, Organ" loading="lazy"><i></i></button>
+<button id="chip-sid6581"><img src="chip-sid6581.avif" width="880" height="112" alt="SID 6581, Pwm Lead, Arp Chord, Acid Bass" loading="lazy"><i></i></button>
+<button id="chip-ay"><img src="chip-ay.avif" width="880" height="112" alt="AY-3-8910, Buzz Bass, Arp Lead" loading="lazy"><i></i></button>
+<button id="chip-sn76489"><img src="chip-sn76489.avif" width="880" height="112" alt="SN76489, Pluck" loading="lazy"><i></i></button>
+<button id="chip-nes"><img src="chip-nes.avif" width="880" height="112" alt="NES 2A03, Thin Lead, Tri Bass" loading="lazy"><i></i></button>
+<button id="chip-gameboy"><img src="chip-gameboy.avif" width="880" height="112" alt="GAME BOY, Pulse+Wave, Wave Bass" loading="lazy"><i></i></button>
+<button id="chip-pokey"><img src="chip-pokey.avif" width="880" height="112" alt="POKEY, Pure 16 Bit, Grit 8 Bit" loading="lazy"><i></i></button>
+<button id="chip-scc"><img src="chip-scc.avif" width="880" height="112" alt="SCC, Organ, Brass" loading="lazy"><i></i></button>
+<button id="chip-cz"><img src="chip-cz.avif" width="880" height="112" alt="CZ, Strings 1+1&#x27;, Reso Bass, Ring Bell" loading="lazy"><i></i></button>
+<button id="chip-mt65"><img src="chip-mt65.avif" width="880" height="112" alt="MT-65, Elec Organ, Mandolin, Vibraphone" loading="lazy"><i></i></button>
+<button id="chip-esq1"><img src="chip-esq1.avif" width="880" height="112" alt="ESQ-1, a program of its own" loading="lazy"><i></i></button>
+<button id="chip-sp0256"><img src="chip-sp0256.avif" width="880" height="112" alt="SP0256-AL2, Word Per Key" loading="lazy"><i></i></button>
+<script>
+const LEFT = 0.2682, WIDE = 0.7159, sound = new Audio()
+let now = null
+function stop() { sound.pause(); if (now) now.classList.remove('on'); now = null }
+function play(b, share) {
+  if (now !== b) { stop(); now = b; b.classList.add('on'); sound.src = b.id + '.webm' }
+  const go = () => { if (share > 0) sound.currentTime = share * sound.duration }
+  sound.readyState ? go() : sound.addEventListener('loadedmetadata', go, { once: true })
+  sound.play().catch(stop)
+}
+for (const b of document.querySelectorAll('button')) b.onclick = e => {
+  const r = b.getBoundingClientRect(), share = e.detail ? ((e.clientX - r.left) / r.width - LEFT) / WIDE : 0
+  now === b && share <= 0 ? stop() : play(b, Math.min(share, 0.99))
+}
+sound.onended = stop
+;(function draw() {
+  if (now && sound.duration) now.lastElementChild.style.left = 100 * (LEFT + WIDE * sound.currentTime / sound.duration) + '%'
+  requestAnimationFrame(draw)
+})()
+const asked = document.getElementById(location.hash.slice(1))
+if (asked) { asked.scrollIntoView({ block: 'center' }); asked.focus() }
+</script></body></html>
