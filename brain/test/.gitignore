@@ -175,3 +175,10 @@ rom_vc.o
 sections_vc.o
 test_modular
 modular_test
+# whatever else is built here: the tests, the cells for them (some with a ROM inside), objects, recordings
+test_*
+!test_*.*
+*_test
+*.o
+*_capture
+*_voices.bin
