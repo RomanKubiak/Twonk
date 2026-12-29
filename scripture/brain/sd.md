@@ -34,7 +34,7 @@ The build also works without those files. atom has passwordless sudo.
 On the build server (`atom@192.168.41.1`):
 
 ```
-cd ~/Documents/DipTrace/Projects/Twonk/core/sd
+cd brain/sd
 ./sd.sh                 # first run: a few hours
 ```
 

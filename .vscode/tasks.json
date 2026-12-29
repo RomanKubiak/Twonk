@@ -3,7 +3,7 @@
     // visualizer and its shaders, the ODROID-C2. A C2 that is off only warns on run and debug.
     "version": "2.0.0",
     "options": {
-        "cwd": "/home/atom/Documents/DipTrace/Projects/Twonk/core"
+        "cwd": "${workspaceFolder}/brain"
     },
     "tasks": [
         {

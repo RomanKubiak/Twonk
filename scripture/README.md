@@ -8,6 +8,7 @@ reference to [api/](api/) (not kept in git).
 
 - [STYLE_STATE.md](STYLE_STATE.md)
 - [codebases.md](codebases.md)
+- [clone.md](clone.md)
 
 ## brain/ — the core
 

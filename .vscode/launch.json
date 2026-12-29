@@ -26,34 +26,34 @@
             ],
             "preLaunchTask": "debug",
             "postDebugTask": "debug: restart app",
-            "sourceFileMap": { "/src": "/home/atom/Documents/DipTrace/Projects/Twonk/core" }
+            "sourceFileMap": { "/src": "${workspaceFolder}/brain" }
         },
         {
             "name": "Debug core (host)",
             "type": "cppdbg",
             "request": "launch",
-            "program": "/home/atom/Documents/DipTrace/Projects/Twonk/core/build/host/twonk",
+            "program": "${workspaceFolder}/brain/build/host/twonk",
             "args": ["--size", "800x480"],
-            "cwd": "/home/atom/Documents/DipTrace/Projects/Twonk/core/build/host",
+            "cwd": "${workspaceFolder}/brain/build/host",
             "MIMode": "gdb",
             "miDebuggerPath": "/usr/bin/gdb",
             "preLaunchTask": "core: build (host)",
-            "sourceFileMap": { "/src": "/home/atom/Documents/DipTrace/Projects/Twonk/core" }
+            "sourceFileMap": { "/src": "${workspaceFolder}/brain" }
         },
         {
             "name": "Debug core on Pi (gdbserver - needs gdb-multiarch)",
             "type": "cppdbg",
             "request": "launch",
-            "program": "/home/atom/Documents/DipTrace/Projects/Twonk/core/build/aarch64/twonk",
+            "program": "${workspaceFolder}/brain/build/aarch64/twonk",
             "miDebuggerServerAddress": "twonk:2345",
-            "cwd": "/home/atom/Documents/DipTrace/Projects/Twonk/core",
+            "cwd": "${workspaceFolder}/brain",
             "MIMode": "gdb",
             "miDebuggerPath": "/usr/bin/gdb-multiarch",
             "preLaunchTask": "core: gdbserver on Pi",
             "setupCommands": [
                 { "text": "set sysroot target:", "ignoreFailures": true }
             ],
-            "sourceFileMap": { "/src": "/home/atom/Documents/DipTrace/Projects/Twonk/core" }
+            "sourceFileMap": { "/src": "${workspaceFolder}/brain" }
         }
     ]
 }

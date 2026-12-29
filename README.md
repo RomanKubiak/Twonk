@@ -13,5 +13,5 @@ and the boards and panels it is built from.
 | [food/](food/) | Inputs the code is generated from or loads: the machines' ROMs, SysEx banks, kit archives |
 | [scripture/](scripture/) | All documentation: [scripture/README.md](scripture/README.md) is the index |
 
-After cloning: `git submodule update --init --recursive`. How each part builds:
+How to clone it, and what is not in git: [scripture/clone.md](scripture/clone.md). How each part builds:
 [scripture/codebases.md](scripture/codebases.md).
