@@ -227,6 +227,55 @@ int main()
         s.set(Lama::glitchHold, 0);
         ck("...and ends with it", rms(run(s, 1.0f).l, 24000) < 1e-3f);
     }
+    {   // the singers made from recordings: in tune, their vowels apart, the head and the breath theirs to turn
+        const char* names[] = {"SOPRANO", "ALTO", "TENOR", "BASS", "GROWLER", "SCREAMER"};
+        const auto bright = [](const V& x) {   // the middle of what is in the last half second, in Hz
+            double top = 0, all = 1e-12;
+            for (double f = 100; f < 6000; f *= 1.03) { const double a = partial(x, f); top += a * a * f, all += a * a; }
+            return top / all;
+        };
+        for (int w = Lama::soprano; w < Lama::people; ++w) {
+            const std::string who = names[w - 1];
+            const bool rough = lama::Voice::of(w - 1).rough();
+            const int key = w <= Lama::alto ? 67 : 50;
+            const auto one = [&](auto set, float seconds = 1.0f) {
+                Lama s;
+                s.prepare(48000);
+                plain(s);
+                s.set(Lama::singer, static_cast<float>(w)), s.set(Lama::vibDepth, 0);
+                set(s);
+                s.noteOn(key, 100);
+                return run(s, seconds).l;
+            };
+            const V ah = one([](Lama&) {}), ooh = one([](Lama& s) { s.set(Lama::vowel, 0); });
+            ck(who + " sings, and no louder than she should", sane(ah) && rms(ah, 12000) > 0.04f && rms(ah, 12000) < 0.25f);
+            if (!rough) ck("...in tune", std::fabs(note(ah) - static_cast<float>(key)) < 0.3f);
+            ck("...an AH is brighter than an OOH", bright(ah) > 1.15 * bright(ooh));
+            ck("...a large head is darker", bright(one([](Lama& s) { s.set(Lama::head, 0.1f); })) < 0.85 * bright(ah));
+            const V la = one([](Lama& s) { s.set(Lama::says, 1); });
+            const float closed = rms(V(la.begin() + 1200, la.begin() + 3000)), opened = rms(V(la.begin() + 9000, la.begin() + 24000));   // long: a growl is uneven
+            std::printf("  its L at %.0f %% of the vowel\n", static_cast<double>(100.0f * closed / opened));
+            ck("...a LA opens after its L", closed < 0.75f * opened);
+            Lama s;
+            s.prepare(48000);
+            plain(s);
+            s.set(Lama::singer, static_cast<float>(w));
+            s.noteOn(key, 100);
+            run(s, 0.3f);
+            s.noteOff(key);
+            run(s, 3.0f);
+            ck("...and rests when let go", !run(s, 0.1f).any);
+        }
+        // a change of singer under a held note
+        Lama s;
+        s.prepare(44100);
+        plain(s);
+        s.set(Lama::choir, 5);
+        s.noteOn(55, 100);
+        bool fine = true;
+        for (int w = 0; w < 3 * Lama::people; ++w) { s.set(Lama::singer, static_cast<float>(w % Lama::people)); fine = fine && sane(run(s, 0.05f).l); }
+        ck("they take over from each other in the middle of a note", fine);
+    }
     {   // every control at both ends, alone and all at once
         bool fine = true;
         for (int c = 0; c < Lama::sqKnobs; ++c)

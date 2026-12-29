@@ -26,6 +26,7 @@ acid-wasp|The Wasp|brain/src/ACID brain/src/ACID/WASP|TWONK_ACID_WASP=1 TWONK_WA
 acid-pif|The PIF|brain/src/ACID brain/src/ACID/PIF|TWONK_ACID_PIF=1 TWONK_PIF_SEQ=1|--view ACID --set pif.1.here=1 --frames 120
 acid-laika|The Laika|brain/src/ACID brain/src/ACID/LAIKA|TWONK_ACID_LAIKA=1|--view ACID --set laika.1.here=1 --frames 120
 acid-lama|The Lama, singing|brain/src/ACID brain/src/ACID/LAMA|TWONK_ACID_LAMA=1 TWONK_LAMA_DEMO=1|--view ACID --set lama.1.here=1 --frames 120
+acid-lama-growler|The growler|brain/src/ACID/LAMA|TWONK_ACID_LAMA=1 TWONK_LAMA_DEMO=502|--view ACID --set lama.1.here=1 --frames 120
 poly-m1|The M1|brain/src/POLY/KORGM1||--view POLY --set poly.1.synth=2 --frames 200
 poly-virus|The VIRUS C|brain/src/POLY/VIRUSC||--view POLY --set poly.1.synth=3 --frames 200
 poly-valve|The VALVE|brain/src/POLY/VALVE||--view POLY --set poly.1.synth=4 --frames 200

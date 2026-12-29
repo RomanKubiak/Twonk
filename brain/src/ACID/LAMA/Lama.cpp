@@ -18,6 +18,7 @@ constexpr float unevenness = 1.285f; // the right echo's time by the left's, as 
 const Lama::Spec panelSpecs[Lama::sqKnobs] = {
     {"vowel", "VOWEL", 0, 0.5f}, {"head", "HEAD SIZE", 0, 0.5f}, {"breath", "BREATH", 0, 0.25f}, {"throat", "THROAT", 0, 0.55f},
     {"glide", "GLIDE", 0, 0.35f}, {"vibdepth", "VIBRATO", 0, 0.15f}, {"vibrate", "VIB RATE", 0, 0.5f}, {"octave", "OCTAVE", 5, 2.0f},
+    {"singer", "SINGER", Lama::people, 0.0f}, {"says", "SAYS", static_cast<int>(lama::Say::count), 0.0f},
     {"chant", "CHANT", 0, 0.0f}, {"chantrate", "CHANT RATE", 0, 0.5f}, {"chantsync", "CHANT CLOCK", 2, 1.0f}, {"chantshape", "CHANT SHAPE", 4, 0.0f},
     {"choir", "CHOIR", 6, 0.0f}, {"detune", "DETUNE", 0, 0.3f}, {"spread", "SPREAD", 0, 0.7f},
     {"attack", "ATTACK", 0, 0.15f}, {"decay", "DECAY", 0, 0.6f}, {"sustain", "SUSTAIN", 0, 1.0f}, {"release", "RELEASE", 0, 0.45f},
@@ -119,9 +120,13 @@ const char* Lama::positionName(int c, int p)
     static constexpr const char* rates[4] = {"1/4", "1/8", "1/16", "1/32"};
     static constexpr const char* counts[6] = {"1", "2", "3", "4", "5", "6"};
     static constexpr const char* spans[3] = {"1 OCT", "2 OCT", "3 OCT"};
+    static constexpr const char* names[people] = {"MONK", "SOPRANO", "ALTO", "TENOR", "BASS", "GROWLER", "SCREAMER"};
+    static constexpr const char* syllables[static_cast<int>(lama::Say::count)] = {"VOWEL", "LA", "BA", "MA"};
     const int n = std::clamp(p, 0, std::max(0, spec(c).positions - 1));
     switch (c) {
     case octave: return octaves[n];
+    case singer: return names[n];
+    case says: return syllables[n];
     case chantShape: return shapes[n];
     case padScale: return scales[n];
     case glitchRate: return rates[n];
@@ -185,6 +190,18 @@ const std::vector<Lama::Preset>& Lama::presets()
         {"ACID ENLIGHTENMENT", {{chantDepth, 0.7f}, {chantRate, 0.85f}, {chantShape, 2}, {cutoff, 0.42f}, {reso, 0.75f}, {envAmt, 0.45f}, {drive, 0.55f}, {glitch, 0.35f}, {glitchRate, 2}, {echo, 0.45f}, {echoSync, 1}, {echoTime, 0.46f}, {choir, 2}, {detune, 0.25f}}},
         {"GIANT IN THE FOG", {{head, 0.0f}, {octave, 0}, {throat, 0.3f}, {breath, 0.6f}, {wave, 0.25f}, {attack, 0.6f}, {release, 0.8f}, {glide, 0.8f}, {echo, 0.7f}, {echoBack, 0.75f}, {chorus, 0.4f}}},
         {"HELIUM NOVICES", {{head, 1.0f}, {octave, 3}, {choir, 3}, {detune, 0.6f}, {vibDepth, 0.4f}, {vibRate, 0.8f}, {glide, 0.2f}, {echo, 0.35f}}},
+        // the recorded singers
+        {"DIVA IN CHROME", {{singer, soprano}, {octave, 3}, {glide, 0.2f}, {vibDepth, 0.5f}, {vibRate, 0.72f}, {attack, 0.35f}, {release, 0.6f}, {echo, 0.45f}}},
+        {"GLASS CHOIR", {{singer, soprano}, {octave, 3}, {vowel, 0.1f}, {choir, 5}, {detune, 0.4f}, {spread, 1.0f}, {chorus, 0.35f}, {attack, 0.6f}, {release, 0.78f}, {vibDepth, 0.3f}, {glide, 0.0f}, {echo, 0.45f}}},
+        {"LA LA LAND", {{singer, alto}, {says, 1}, {choir, 3}, {detune, 0.35f}, {spread, 0.9f}, {glide, 0.0f}, {release, 0.45f}, {vibDepth, 0.25f}, {echo, 0.35f}, {echoSync, 1}, {echoTime, 0.46f}}},
+        {"BLACK SHEEP", {{singer, tenor}, {says, 2}, {vowel, 0.6f}, {glide, 0.0f}, {vibDepth, 0.35f}, {vibRate, 0.85f}, {release, 0.35f}, {echo, 0.25f}}},
+        {"TENOR ON THE FLOOR", {{singer, tenor}, {glide, 0.15f}, {cutoff, 0.5f}, {reso, 0.65f}, {envAmt, 0.5f}, {drive, 0.35f}, {wave, 0.3f}, {echo, 0.4f}, {echoSync, 1}, {echoTime, 0.46f}, {throat, 0.75f}}},
+        {"CRYPT OF BASSES", {{singer, bass}, {octave, 1}, {vowel, 0.25f}, {choir, 5}, {detune, 0.35f}, {spread, 1.0f}, {attack, 0.55f}, {release, 0.75f}, {glide, 0.1f}, {echo, 0.55f}, {echoBack, 0.6f}}},
+        {"HUMMING CONVENT", {{singer, alto}, {says, 3}, {vowel, 0.35f}, {choir, 5}, {detune, 0.3f}, {spread, 1.0f}, {breath, 0.5f}, {throat, 0.35f}, {attack, 0.4f}, {release, 0.7f}, {chorus, 0.3f}}},
+        {"BASEMENT GROWL", {{singer, growler}, {glide, 0.0f}, {drive, 0.25f}, {release, 0.35f}, {echo, 0.15f}}},
+        {"LEGION", {{singer, growler}, {choir, 5}, {detune, 0.9f}, {spread, 1.0f}, {octave, 1}, {drive, 0.35f}, {attack, 0.3f}, {release, 0.6f}, {vowel, 0.35f}, {echo, 0.4f}, {echoBack, 0.6f}}},
+        {"BURNING SCREAM", {{singer, screamer}, {glide, 0.0f}, {release, 0.45f}, {drive, 0.2f}, {echo, 0.35f}, {echoSync, 1}, {echoTime, 0.46f}}},
+        {"SCREAM CHOPPER", {{singer, screamer}, {glitch, 0.7f}, {glitchRate, 2}, {chantDepth, 0.8f}, {chantRate, 0.85f}, {chantShape, 2}, {drive, 0.4f}, {echo, 0.3f}, {echoSync, 1}, {echoTime, 0.46f}}},
     };
     return list;
 }
@@ -213,6 +230,8 @@ void Lama::prepare(unsigned int sampleRate)
     echoR = echoL;
     tapeL.assign(static_cast<std::size_t>(rate * 4.0f), 0.0f);
     tapeR = tapeL;
+    throatOf.prepare(rate);
+    hopAt = lama::Throat::hop;
     chorAt = echoAt = tapeAt = ringAt = 0;
     tapL = tapR = 0.0f;
     ladderL = ladderR = {};
@@ -247,7 +266,8 @@ void Lama::grain(Singer& s, unsigned from, float late, float hz, float size, flo
         if (k < formants) {
             const std::size_t i = static_cast<std::size_t>(k);
             f = hzOf[i] * size;
-            amp = std::pow(10.0f, (at(vowelDb, vowelNow, k) + (k > 0 ? tilt * (0.5f + 0.17f * static_cast<float>(k)) : 0.0f)) * 0.05f);
+            const float closed = shut > 0.0f ? shut * shutDb(say, hzOf[i]) : 0.0f;
+            amp = std::pow(10.0f, (closed + at(vowelDb, vowelNow, k) + (k > 0 ? tilt * (0.5f + 0.17f * static_cast<float>(k)) : 0.0f)) * 0.05f);
             width = widthHz[k];
         } else {
             f = (2400.0f + 5200.0f * dice(s.seed)) * std::sqrt(size);
@@ -476,6 +496,22 @@ bool Lama::render(float* left, float* right, unsigned int frames)
         vowelNow += (vowelTo - vowelNow) * (1.0f - std::exp(-dt / 0.012f));
         for (int k = 0; k < formants; ++k) hzOf[static_cast<std::size_t>(k)] = at(vowelHz, vowelNow, k);
         headNow += (get(head) - headNow) * smooth;
+        // a consonant: at a note's start, and where a held note goes to another
+        since += dt;
+        if (gate && (!was || trig || (!pad && target != sungTarget))) {
+            since = 0.0f;
+            say = static_cast<lama::Say>(std::clamp(sw(says), 0, static_cast<int>(lama::Say::count) - 1));
+            if (who != monk) throatOf.begin(seed ^ static_cast<std::uint32_t>(dice(seed) * 16777216.0f));
+        }
+        sungTarget = target;
+        shut = shutAt(say, since);
+        if (shut > 0.0f && who == monk) {   // the monk's formants set out from the consonant's
+            static constexpr float from[3][formants] = {{360, 1250, 2700, 3300, 4000}, {200, 800, 2100, 3000, 3900}, {260, 1000, 2200, 3000, 3900}};
+            for (int k = 0; k < formants; ++k) {
+                float& f = hzOf[static_cast<std::size_t>(k)];
+                f += (from[std::clamp(static_cast<int>(say) - 1, 0, 2)][k] - f) * shut;
+            }
+        }
 
         // the envelopes
         const float level0 = env;
@@ -502,6 +538,23 @@ bool Lama::render(float* left, float* right, unsigned int frames)
         const float vib = get(vibDepth), vibSpeed = 1.5f * std::pow(6.0f, get(vibRate));
         const float size0 = std::exp2((headNow - 0.5f) * 1.3f);
         const float width = get(spread), cents = get(detune) * 40.0f, share = 1.0f / std::sqrt(static_cast<float>(voices));
+        if (const int now = std::clamp(sw(singer), 0, static_cast<int>(people) - 1); now != who) who = now, hopAt = lama::Throat::hop;
+        const bool recorded = who != monk;
+        const lama::Voice* const voice = recorded ? &lama::Voice::of(who - 1) : nullptr;
+        const bool rough = recorded && voice->rough();
+        if (recorded && sings && hopAt >= lama::Throat::hop) {
+            hopAt = 0;
+            lama::Throat::Mouth m;
+            m.vowel = vowelNow, m.note = pitch + shift + bendNow, m.hz = std::clamp(440.0f * std::exp2((m.note - 69.0f) / 12.0f), 16.0f, 4000.0f);
+            m.head = size0, m.breath = get(breath), m.throat = get(throat), m.say = say, m.since = since, m.voices = voices;
+            for (int v = 0; v < voices; ++v) {
+                const std::size_t i = static_cast<std::size_t>(v);
+                const float place = voices > 1 ? 2.0f * static_cast<float>(v) / static_cast<float>(voices - 1) - 1.0f : 0.0f, angle = (0.5f + 0.5f * place * width) * pi * 0.5f;
+                m.detune[i] = place * cents * 0.03f + vib * vib * 1.2f * std::sin(tau * (choirs[i].vib + 0.17f * static_cast<float>(v)));
+                m.left[i] = std::cos(angle) * 1.414f * share, m.right[i] = std::sin(angle) * 1.414f * share;
+            }
+            throatOf.next(*voice, m);
+        }
         for (int v = 0; v < singers; ++v) {
             Singer& s = choirs[static_cast<std::size_t>(v)];
             const float place = voices > 1 ? 2.0f * static_cast<float>(v) / static_cast<float>(voices - 1) - 1.0f : 0.0f;   // -1..1
@@ -511,14 +564,15 @@ bool Lama::render(float* left, float* right, unsigned int frames)
                 s.vib += vibSpeed * s.jitter * dt;
                 s.vib -= std::floor(s.vib);
                 const float semis = pitch + shift + bendNow + (vib * vib * 1.2f + 0.02f) * std::sin(tau * (s.vib + 0.17f * static_cast<float>(v))) +
-                                    0.05f * s.drift + place * cents * 0.01f;
+                                    0.05f * s.drift + place * cents * 0.01f + (recorded ? 0.01f * throatOf.cents(v) : 0.0f);
                 const float hz = std::clamp(440.0f * std::exp2((semis - 69.0f) / 12.0f), 16.0f, 4000.0f);
                 const double step = static_cast<double>(hz / rate);
-                for (unsigned int i = 0; i < n; ++i) {
+                for (unsigned int i = 0; i < n && !rough; ++i) {
                     s.phase += step;
                     if (s.phase >= 1.0) {
                         s.phase -= std::floor(s.phase);
-                        grain(s, ringAt + i, static_cast<float>(s.phase / step), hz, size0 * (1.0f + 0.05f * width * place), get(breath), get(throat));
+                        if (recorded) throatOf.burst(s.ring.data(), ringSize - 1, ringAt + i, static_cast<float>(s.phase / step), 1.0f + 0.05f * width * place);
+                        else grain(s, ringAt + i, static_cast<float>(s.phase / step), hz, size0 * (1.0f + 0.05f * width * place), get(breath), get(throat));
                     }
                 }
             }
@@ -532,6 +586,10 @@ bool Lama::render(float* left, float* right, unsigned int frames)
             }
         }
         ringAt = (ringAt + n) % ringSize;
+        if (recorded && sings) {
+            for (unsigned int i = 0; i < n; ++i) voiceL[i] += throatOf.bedL(hopAt + static_cast<int>(i)), voiceR[i] += throatOf.bedR(hopAt + static_cast<int>(i));
+            hopAt += static_cast<int>(n);
+        }
 
         // the wave under it, an octave down; the filter; the chorus
         const float waveTo = get(wave), waveHz = 440.0f * std::exp2((pitch + shift + bendNow - 12.0f - 69.0f) / 12.0f);

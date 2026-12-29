@@ -251,22 +251,38 @@ An invented instrument: the sections of an ARP Odyssey, built from the parts of 
 
 ![The ACID LAMA](images/acid-lama.png)
 
-A singing monk. The keys give the note, and a finger on his pad gives note and vowel together. He has 14 presets: `<` and `>`
-go through them, and a tap on the name puts a changed one back.
+A singing monk, and six other singers. The keys give the note, and a finger on the pad gives note and vowel together. There
+are 25 presets: `<` and `>` go through them, and a tap on the name puts a changed one back.
+
+At the foot of the picture you choose who sings. The monk is made by calculation, the others from recordings of real voices:
+
+| Singer | Sounds best |
+|---|---|
+| **MONK** | everywhere |
+| **SOPRANO**, **ALTO** | with OCTAVE at +1, or on the upper keys |
+| **TENOR**, **BASS** | in the middle and on the low keys |
+| **GROWLER** | a death growl. The key makes it deeper or higher, it has no clear note |
+| **SCREAMER** | a black metal shriek, likewise |
+
+![The growler](images/acid-lama-growler.png)
+
+Beside the name is what a note begins with: **VOWEL** (nothing), **LA**, **BA** or **MA**. With CHOIR at 6 and LA you have a choir's
+"la la la". All other controls work the same for every singer.
 
 | Part | What it does |
 |---|---|
+| the picture's foot | who sings, and VOWEL, LA, BA or MA |
 | the pad | across is the pitch, up is the vowel: OOH, OH, AH, EH, EE |
 | **SCALE**, **SPAN** | the notes of the pad, and one to three octaves. FREE slides without steps |
 | **OCTAVE**, **WHEEL** | the octave, and whether the pitch wheel moves the vowel or the pitch |
-| **THROAT** | HEAD (from a giant to a child), BREATH, THROAT (how hard he presses), GLIDE, VIBR, V RATE |
+| **THROAT** | HEAD (from a giant to a child), BREATH, THROAT (how hard they press), GLIDE, VIBR, V RATE |
 | **CHANT** | the vowel moves by itself: how far, how fast, in time with the CLOCK, in which SHAPE |
-| **BROTHERS** | CHOIR adds more monks, DETUNE and SPREAD keep them apart |
+| **BROTHERS** | CHOIR adds more of the same singer, DETUNE and SPREAD keep them apart |
 | **THE NOTE** | attack, decay, sustain, release |
 | **ACID** | WAVE adds an oscillator an octave down. Then a filter with its own envelope, and DRIVE |
 | **GLITCH** | cuts the voice into pieces and repeats, reverses or crushes some. FREEZE holds one |
 | **SPACE** | CHORUS, and ECHO with TIME, CLOCK and BACK (how often it comes back) |
-| **OUT** | VOLUME. The button says AWAKE or ASLEEP: that is his power switch |
+| **OUT** | VOLUME. The button says AWAKE or ASLEEP: that is the power switch |
 
 ## The keyboard and its arpeggiator
 

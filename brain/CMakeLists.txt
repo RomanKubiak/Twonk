@@ -95,6 +95,8 @@ add_executable(twonk
     src/ACID/AcidView.cpp
     src/ACID/LAIKA/Laika.cpp
     src/ACID/LAMA/Lama.cpp
+    src/ACID/LAMA/Voices.cpp
+    src/ACID/LAMA/Faces.cpp
     src/ACID/LAMA/LamaPanel.cpp
     src/ACID/MC202/Mc202.cpp
     src/ACID/MC202/Mc202Panel.cpp
@@ -476,7 +478,9 @@ set_source_files_properties(src/ACID/PROONE/ProOneBoard.cpp PROPERTIES COMPILE_O
 twonk_cell(wasp SOURCES src/ACID/WASP/main.cpp src/ACID/WASP/Wasp.cpp src/NOTES/StepSeq.cpp)
 twonk_cell(pif SOURCES src/ACID/PIF/main.cpp src/ACID/PIF/Pif.cpp src/NOTES/StepSeq.cpp)
 twonk_cell(laika SOURCES src/ACID/LAIKA/main.cpp src/ACID/LAIKA/Laika.cpp src/NOTES/StepSeq.cpp)
-twonk_cell(lama SOURCES src/ACID/LAMA/main.cpp src/ACID/LAMA/Lama.cpp src/NOTES/StepSeq.cpp)
+file(GLOB LAMA_VOICES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/ACID/LAMA/voices/*.voice)   # carried in Voices.cpp by .incbin
+set_property(SOURCE src/ACID/LAMA/Voices.cpp APPEND PROPERTY OBJECT_DEPENDS "${LAMA_VOICES}")
+twonk_cell(lama SOURCES src/ACID/LAMA/main.cpp src/ACID/LAMA/Lama.cpp src/ACID/LAMA/Voices.cpp src/NOTES/StepSeq.cpp)
 # the LOOP page's SLICER (after INTERSECT, GPL-3.0): its kit in the shared memory, cell/Slicer.hpp
 twonk_cell(slicer SOURCES src/LOOP/SLICER/main.cpp)
 # the NOTES page's sequencers, as cells (src/CELLS/runtime/SeqProcessor.hpp): one process for each on the page.

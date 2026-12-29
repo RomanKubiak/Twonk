@@ -1,5 +1,6 @@
 #include "LamaPanel.hpp"
 
+#include "ACID/LAMA/Faces.hpp"
 #include "AUDIO/Engine.hpp"
 #include "NOTES/KeyArp.hpp"
 #include "MIDI/LiveKeys.hpp"
@@ -185,7 +186,12 @@ void LamaPanel::scene(float x, float y, float w, float h)
             if (g > 0.0f) dl->AddCircle(ui.at(cx, y + h * 0.40f), ui.px(90.0f + 330.0f * g), N::tint(k % 2 ? N::pink : N::cyan, 0.5f * std::max(0.0f, 1.0f - g / 1.6f) / static_cast<float>(k + 1)), 64, std::max(1.0f, ui.px(4.0f)));
         }
     }
-    monk(cx, y + h * 0.065f, h / 750.0f);
+    const int first = dl->VtxBuffer.Size;
+    const int who = std::clamp(sw(Lama::singer), 0, static_cast<int>(Lama::people) - 1);
+    const float top = y + h * 0.065f, s = h / 750.0f;
+    if (who == Lama::monk) monk(cx, top, s);
+    else lama::someone(ui, {who, vowel, pitch, level, open, third, trick, blinked()}, cx, top, s);
+    shaken(first, cx, top, s);
     ui.scanlines(x, y, w, h, 0.16f);
     dl->PopClipRect();
     ui.frame(x, y, w, h, N::pink, 2.0f, 6.0f);
@@ -194,7 +200,6 @@ void LamaPanel::scene(float x, float y, float w, float h)
 void LamaPanel::monk(float cx, float top, float s)
 {
     ImDrawList* const dl = ui.dl;
-    const int first = dl->VtxBuffer.Size;
     const float t = static_cast<float>(ImGui::GetTime());
     const float up = std::clamp((pitch - 48.0f) / 24.0f, -1.0f, 1.0f);   // a high note lifts him
     const float sway = std::sin(t * 0.9f) * 5.0f + std::sin(t * 7.0f) * 3.0f * level;
@@ -286,9 +291,7 @@ void LamaPanel::monk(float cx, float top, float s)
     }
 
     // the eyes: heavy lids, up a little with the note; the brows go with them
-    const double now = ImGui::GetTime();
-    if (now > blink + 0.16) blink = now + 1.5 + 4.0 * static_cast<double>(N::share(static_cast<int>(now * 10.0)));
-    const bool shut = now > blink;
+    const bool shut = blinked();
     const float lids = shut ? 0.0f : std::clamp(0.30f + 0.25f * up + 0.35f * level + (trick ? 0.5f : 0.0f), 0.1f, 1.0f);
     for (const float d : {-1.0f, 1.0f}) {
         const float ex = d * 52.0f, ey = -12.0f, h = 19.0f * lids;
@@ -358,7 +361,19 @@ void LamaPanel::monk(float cx, float top, float s)
         dl->AddCircleFilled(at(x, y), ui.px(8.5f * s), k % 2 ? N::green : N::yellow, 12);
         dl->AddCircle(at(x, y), ui.px(8.5f * s), IM_COL32(20, 4, 30, 255), 12, 1.0f);
     }
+}
 
+bool LamaPanel::blinked()
+{
+    const double now = ImGui::GetTime();
+    if (now > blink + 0.16) blink = now + 1.5 + 4.0 * static_cast<double>(N::share(static_cast<int>(now * 10.0)));
+    return now > blink;
+}
+
+void LamaPanel::shaken(int first, float cx, float top, float s)
+{
+    ImDrawList* const dl = ui.dl;
+    const float t = static_cast<float>(ImGui::GetTime());
     // the glitch box shakes the picture as it does the sound: slices slip, a reversed one is seen from behind the mirror
     if (trick != Lama::none) {
         const int tick = static_cast<int>(t * 14.0f);
@@ -419,7 +434,7 @@ void LamaPanel::pad(float x, float y, float w, float h)
     ui.line(x, sungY, x + w, sungY, N::tint(N::yellow, 0.25f + 0.5f * level), 2.0f);
     dl->AddCircleFilled(ui.at(sungX, sungY), ui.px(12 + 16 * level), N::tint(N::yellow, 0.85f), 28);
     dl->AddCircle(ui.at(sungX, sungY), ui.px(22 + 22 * level), N::tint(N::orange, 0.9f), 28, std::max(1.0f, ui.px(3)));
-    if (!held && level < 0.02f) ui.write("TOUCH: HE SINGS", x + 60, y + h * 0.5f + 40, w - 80, 3.0f, N::tint(N::white, 0.55f));
+    if (!held && level < 0.02f) ui.write("TOUCH TO SING", x + 60, y + h * 0.5f + 40, w - 80, 3.0f, N::tint(N::white, 0.55f));
     dl->PopClipRect();
     ui.frame(x, y, w, h, held ? N::yellow : N::cyan, 3.0f, held ? 12.0f : 6.0f);
 }
@@ -434,7 +449,10 @@ void LamaPanel::face(float height, float wide, bool keysShown)
     bool gate = synth.gateShown();
     static const bool demo = std::getenv("TWONK_LAMA_DEMO") != nullptr;   // a picture for the documentation, with no sound running
     static const int shown = demo ? std::atoi(std::getenv("TWONK_LAMA_DEMO")) : 0;
-    if (demo) v = static_cast<float>(shown % 10) / 4.0f, note = 55.0f, loud = 0.85f, gate = true, trick = shown / 10;
+    if (demo) {
+        v = static_cast<float>(shown % 10) / 4.0f, note = 55.0f, loud = 0.85f, gate = true, trick = shown / 10 % 10;
+        if (Parameter* q = p(Lama::singer)) q->set(static_cast<float>(shown / 100 % Lama::people));
+    }
     if (loud <= 0.0f && !gate) v = p(Lama::vowel) ? p(Lama::vowel)->value() : 0.5f;
     vowel = ease(vowel, v, 0.04f);
     if (note > 0.0f) pitch = ease(pitch, note, 0.03f);
@@ -452,7 +470,7 @@ void LamaPanel::face(float height, float wide, bool keysShown)
     const float t = static_cast<float>(ImGui::GetTime());
     const float slip = trick ? 8.0f * N::share(static_cast<int>(t * 16)) : N::share(static_cast<int>(t * 5)) > 0.93f ? 6.0f : 2.0f;
     ui.torn("ACID LAMA", 876, 44, 430, 8.0f, N::white, slip);
-    ui.write("HE SINGS ONE NOTE AT A TIME, AND MEANS IT", 876, 82, 430, 2.0f, N::orange, -1);
+    ui.write("ONE NOTE AT A TIME, AND EACH ONE MEANT", 876, 82, 430, 2.0f, N::orange, -1);
     presetBar(1320, 16, 668, 76);
 
     pad(876, 104, 500, 340);
@@ -460,6 +478,22 @@ void LamaPanel::face(float height, float wide, bool keysShown)
     pick(Lama::padSpan, 1066, 468, 110, 34, N::cyan);
     pick(Lama::octave, 1186, 468, 90, 34, N::cyan);
     pick(Lama::bendTo, 1286, 468, 90, 34, N::cyan);
+    // who sings, over the picture's foot
+    if (Parameter* q = p(Lama::singer)) {
+        const int v = std::clamp(q->intValue(), 0, static_cast<int>(Lama::people) - 1);
+        ImGui::PushID("who");
+        if (const int by = ui.stepper("singer", Lama::positionName(Lama::singer, v), 28, faceHeight - 82, 400, 54, N::pink)) q->set(static_cast<float>((v + by + Lama::people) % Lama::people));
+        ImGui::PopID();
+    }
+    if (Parameter* q = p(Lama::says)) {
+        static constexpr int words = static_cast<int>(lama::Say::count);
+        const int v = std::clamp(q->intValue(), 0, words - 1);
+        for (int k = 0; k < words; ++k) {
+            ImGui::PushID(k);
+            if (ui.button("says", Lama::positionName(Lama::says, k), 446 + 100.0f * static_cast<float>(k), faceHeight - 82, 94, 54, N::cyan, k == v, 3.0f)) q->set(static_cast<float>(k));
+            ImGui::PopID();
+        }
+    }
 
     // rows of knobs: `n` cells across a group
     const auto row = [&](const char* title, float x, float y, float w, float h, ImU32 c, std::initializer_list<int> list) {

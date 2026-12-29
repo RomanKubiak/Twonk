@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ACID/LAMA/Voices.hpp"
 #include "ACID/SovietParts.hpp"
 #include "NOTES/StepSeq.hpp"
 
@@ -19,6 +20,9 @@
 /// - The voice is formant wave functions (X. Rodet, IRCAM): each cycle of the throat starts a grain, five decaying
 ///   sines at the vowel's formants with a soft beginning, begun where in the sample the cycle fell. OOH, OH, AH, EH,
 ///   EE lie on one line that VOWEL (the pad's height, the pitch wheel) moves along.
+/// - SINGER puts another in his place: four voices, a growler and a screamer, made from recordings of people. The
+///   burst of each cycle is then theirs; all that is below is the same for them.
+/// - SAYS begins each note with an L, a B or an M.
 /// - GLIDE slides at a constant rate, so an octave takes longer than a third; a note with none held before it starts
 ///   where it is. The keys: the last one struck sings, letting go of it returns to the one before.
 /// - The acid part: a saw or a square an octave below (WAVE), and a four-stage ladder with its own decaying envelope
@@ -30,6 +34,7 @@ public:
     /// Those before @c volume are what a preset sets.
     enum Control : int {
         vowel, head, breath, throat, glide, vibDepth, vibRate, octave,
+        singer, says,
         chantDepth, chantRate, chantSync, chantShape,
         choir, detune, spread,
         attack, decay, sustain, release,
@@ -109,6 +114,9 @@ public:
     ///        lower rate, slowing to a stop, gated in eighths of it.
     enum Trick : int { none, repeat, reverse, crush, brake, chop, tricks };
 
+    /// @brief Who sings: the monk of formants, or one of the voices taken from recordings (Voices.hpp).
+    enum Who : int { monk, soprano, alto, tenor, bass, growler, screamer, people };
+
     static constexpr int formants = 5;   ///< formants of a vowel
     /// @brief The vowel's formants in Hz at @p v (0 OOH .. 1 EE).
     static std::array<float, formants> formantsAt(float v);
@@ -171,6 +179,10 @@ private:
     bool gate = false;
     std::array<Singer, singers> choirs;
     unsigned ringAt = 0;
+    lama::Throat throatOf;                      ///< the recorded singers'
+    int hopAt = 0, who = monk;            ///< samples of its hop already used; who is singing now
+    float since = 1.0f, sungTarget = 0.0f, shut = 0.0f;   ///< seconds since the note began; the note it began for; the mouth
+    lama::Say say = lama::Say::open;
     float pitch = 48.0f, target = 48.0f, vowelNow = 0.5f, vowelTo = 0.5f, headNow = 0.5f, bendNow = 0.0f;
     std::array<float, formants> hzOf{};   ///< the vowel's now
     enum Stage { idle, rising, falling, letting } stage = idle;

@@ -35,6 +35,9 @@ private:
     void face(float height, float wide, bool keysShown);
     void scene(float x, float y, float w, float h);
     void monk(float cx, float top, float s);
+    bool blinked();   ///< whether the eyes are shut just now
+    /// @brief What was drawn since vertex @p first, cut up as the glitch box cuts the sound.
+    void shaken(int first, float cx, float top, float s);
     void pad(float x, float y, float w, float h);
     void presetBar(float x, float y, float w, float h);
     void knob(int control, float x, float y, float r, ImU32 colour, float room = 0.0f);

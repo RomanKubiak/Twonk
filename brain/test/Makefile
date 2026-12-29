@@ -250,11 +250,13 @@ test_inserts_cell: test_inserts_cell.cpp ../src/CELLS/CellHost.cpp ../src/CELLS/
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -I../src/MIXER/FILTER -I../src/MIXER/PLATE -o $@ test_inserts_cell.cpp $(INSERTS_UNITS) ../src/CELLS/CellHost.cpp -lpthread
 
 # the ACID page's synths as cells, and the core's stand-ins for them
-SYNTH_UNITS = ../src/ACID/PROONE/ProOne.cpp ../src/ACID/PROONE/ProOneBoard.cpp ../src/ACID/WASP/Wasp.cpp ../src/ACID/PIF/Pif.cpp ../src/ACID/LAIKA/Laika.cpp ../src/ACID/LAMA/Lama.cpp ../src/NOTES/StepSeq.cpp ../src/MIXER/DRIVE/ToneBender.cpp
+SYNTH_UNITS = ../src/ACID/PROONE/ProOne.cpp ../src/ACID/PROONE/ProOneBoard.cpp ../src/ACID/WASP/Wasp.cpp ../src/ACID/PIF/Pif.cpp ../src/ACID/LAIKA/Laika.cpp ../src/ACID/LAMA/Lama.cpp ../src/ACID/LAMA/Voices.cpp ../src/NOTES/StepSeq.cpp ../src/MIXER/DRIVE/ToneBender.cpp
 synthcells/%: $$(call cell,$$*)/main.cpp ../src/CELLS/runtime/Instrument.hpp ../src/CELLS/cell/Instrument.hpp $(SYNTH_UNITS) $(CELL_DEPS) sections_empty.o
 	mkdir -p synthcells
 	$(PROGRAM) $(CXXFLAGS) $(INC) -I../src/CELLS/runtime -o $@ $< $(SYNTH_UNITS) ../src/CELLS/runtime/Cell.cpp sections_empty.o -lpthread
-test_synth_cell: test_synth_cell.cpp ../src/CELLS/SynthCell.cpp ../src/CELLS/SynthCell.hpp ../src/CELLS/CellHost.cpp ../src/CELLS/CellHost.hpp $(SYNTH_UNITS) synthcells/proone synthcells/wasp synthcells/pif synthcells/laika synthcells/lama
+LAMA_VOICES = ../src/ACID/LAMA/Voices.hpp $(wildcard ../src/ACID/LAMA/voices/*.voice)
+synthcells/lama: $(LAMA_VOICES)
+test_synth_cell: $(LAMA_VOICES) test_synth_cell.cpp ../src/CELLS/SynthCell.cpp ../src/CELLS/SynthCell.hpp ../src/CELLS/CellHost.cpp ../src/CELLS/CellHost.hpp $(SYNTH_UNITS) synthcells/proone synthcells/wasp synthcells/pif synthcells/laika synthcells/lama
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_synth_cell.cpp ../src/CELLS/SynthCell.cpp ../src/CELLS/CellHost.cpp $(SYNTH_UNITS) -lpthread
 
 # the LOOP page's SLICER: its kit, and its cell playing it
@@ -639,8 +641,8 @@ test_wasp: test_wasp.cpp ../src/ACID/WASP/Wasp.cpp ../src/NOTES/StepSeq.cpp ../s
 test_pif: test_pif.cpp ../src/ACID/PIF/Pif.cpp ../src/ACID/LAIKA/Laika.cpp ../src/NOTES/StepSeq.cpp ../src/NOTES/StepSeq.hpp ../src/ACID/PIF/Pif.hpp ../src/ACID/LAIKA/Laika.hpp ../src/ACID/SovietParts.hpp
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_pif.cpp ../src/ACID/PIF/Pif.cpp ../src/ACID/LAIKA/Laika.cpp ../src/NOTES/StepSeq.cpp
 
-test_lama: test_lama.cpp ../src/ACID/LAMA/Lama.cpp ../src/NOTES/StepSeq.cpp ../src/NOTES/StepSeq.hpp ../src/ACID/LAMA/Lama.hpp ../src/ACID/SovietParts.hpp
-	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_lama.cpp ../src/ACID/LAMA/Lama.cpp ../src/NOTES/StepSeq.cpp
+test_lama: test_lama.cpp ../src/ACID/LAMA/Lama.cpp ../src/ACID/LAMA/Voices.cpp ../src/NOTES/StepSeq.cpp ../src/NOTES/StepSeq.hpp ../src/ACID/LAMA/Lama.hpp ../src/ACID/SovietParts.hpp ../src/ACID/LAMA/Voices.hpp $(wildcard ../src/ACID/LAMA/voices/*.voice)
+	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_lama.cpp ../src/ACID/LAMA/Lama.cpp ../src/ACID/LAMA/Voices.cpp ../src/NOTES/StepSeq.cpp
 
 test_mc202: test_mc202.cpp ../src/ACID/MC202/Mc202.cpp ../src/ACID/MC202/Mc202.hpp
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_mc202.cpp ../src/ACID/MC202/Mc202.cpp

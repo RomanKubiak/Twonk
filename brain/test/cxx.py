@@ -7,6 +7,7 @@ with the same flags, until the file or a header it includes changes. However man
 (make -j), no more than JOBS compilers do.
 """
 import fcntl
+import glob
 import hashlib
 import os
 import subprocess
@@ -17,13 +18,20 @@ from concurrent.futures import ThreadPoolExecutor
 SOURCES = ('.cpp', '.cc')
 
 
-def fresh(obj, deps):
+def carried(source):
+    """What @p source takes in by .incbin, which -MMD does not see: it says so in a line "// carries: PATTERN"."""
+    with open(source, encoding='utf-8', errors='replace') as f:
+        patterns = [line.split(':', 1)[1].strip() for line in f if line.startswith('// carries:')]
+    return [n for p in patterns for n in glob.glob(os.path.join(os.path.dirname(source), p))]
+
+
+def fresh(obj, deps, source):
     """Whether @p obj is newer than everything it was made from."""
     try:
         made = os.stat(obj).st_mtime_ns
         with open(deps, encoding='utf-8') as f:
             names = f.read().replace('\\\n', ' ').split(':', 1)[1].split()
-        return all(os.stat(n).st_mtime_ns < made for n in names)
+        return all(os.stat(n).st_mtime_ns < made for n in names + carried(source))
     except (OSError, IndexError):
         return False
 
@@ -48,7 +56,7 @@ def build(compiler, flags, source, jobs):
     obj, deps = stem + '.o', stem + '.d'
     with open(stem + '.lock', 'w') as lock:   # another test may want the same one now: it waits, then finds it made
         fcntl.flock(lock, fcntl.LOCK_EX)
-        if fresh(obj, deps):
+        if fresh(obj, deps, source):
             return obj, True, ''
         with slot(jobs):
             began = time.time_ns()
