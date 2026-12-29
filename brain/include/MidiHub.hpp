@@ -56,11 +56,13 @@ public:
     /// @brief The ACID and POLY pages' synths past the first of each kind (Synths.hpp).
     static constexpr int moreSynthsOut = fxOut + fxlines::count;
     static constexpr int rackOut = moreSynthsOut + synths::more;   ///< The 99€ page's modular rack: every message, channels 1-16.
-    static constexpr int allDestinations = rackOut + 1;
+    static constexpr int lamaOut = rackOut + 1;   ///< The ACID page's Acid Lamas, one each.
+    static constexpr int allDestinations = lamaOut + synths::each;
     /// @brief The destination of a synth that comes and goes, and which one @p destination is (kind -1: none).
     static constexpr int synthOut(int kind, int index)
     {
-        constexpr int first[synths::kinds] = {proOneOut, waspOut, pifOut, laikaOut, polyOut};
+        if (kind == synths::lama) return lamaOut + index;
+        constexpr int first[synths::kinds] = {proOneOut, waspOut, pifOut, laikaOut, lamaOut, polyOut};
         return index > 0 ? moreSynthsOut + synths::moreOf(kind, index) : first[kind];
     }
     static constexpr synths::Id synthOf(int destination)

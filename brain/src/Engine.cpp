@@ -136,6 +136,7 @@ struct Engine::Impl {
     std::array<std::unique_ptr<SynthCell<Wasp>>, synths::each> wasps = bank<Wasp>("wasp");
     std::array<std::unique_ptr<SynthCell<Pif>>, synths::each> pifs = bank<Pif>("pif");
     std::array<std::unique_ptr<SynthCell<Laika>>, synths::each> laikas = bank<Laika>("laika");
+    std::array<std::unique_ptr<SynthCell<Lama>>, synths::each> lamas = bank<Lama>("lama");
     std::array<InstrumentCell*, synths::poly * synths::each> comers{};   ///< all of those, by kind and index
     std::array<int, synths::poly * synths::each> comerTracks{};
     SlicerCell slicerCell;                                        ///< the LOOP page's SLICER
@@ -155,7 +156,7 @@ struct Engine::Impl {
             for (std::size_t i = 0; i < synths::each; ++i) {
                 const std::size_t at = static_cast<std::size_t>(k) * synths::each + i;
                 comers[at] = k == synths::proOne ? static_cast<InstrumentCell*>(proOnes[i].get()) : k == synths::wasp ? static_cast<InstrumentCell*>(wasps[i].get())
-                           : k == synths::pif ? static_cast<InstrumentCell*>(pifs[i].get()) : static_cast<InstrumentCell*>(laikas[i].get());
+                           : k == synths::pif ? static_cast<InstrumentCell*>(pifs[i].get()) : k == synths::laika ? static_cast<InstrumentCell*>(laikas[i].get()) : static_cast<InstrumentCell*>(lamas[i].get());
                 comerTracks[at] = ChannelMixer::synthTrack(k, static_cast<int>(i));
             }
     }
@@ -1269,6 +1270,7 @@ std::size_t synthIndex(int index) { return static_cast<std::size_t>(std::clamp(i
 SynthCell<Wasp>& Engine::wasp(int index) { return *impl->wasps[synthIndex(index)]; }
 SynthCell<Pif>& Engine::pif(int index) { return *impl->pifs[synthIndex(index)]; }
 SynthCell<Laika>& Engine::laika(int index) { return *impl->laikas[synthIndex(index)]; }
+SynthCell<Lama>& Engine::lama(int index) { return *impl->lamas[synthIndex(index)]; }
 static_assert(CellRack::polySlot(0) == ChannelMixer::slotCount + Engine::droneCount, "the mod routes' slots: the drones, then the POLY page's synths");
 void Engine::setCells(CellRack* rack) { impl->cells.store(rack, std::memory_order_release); }
 SlicerCell& Engine::slicerCell() { return impl->slicerCell; }

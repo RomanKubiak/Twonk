@@ -1,5 +1,6 @@
 #pragma once
 
+#include "LamaPanel.hpp"
 #include "Mc202Panel.hpp"
 #include "PifPanel.hpp"
 #include "ProOnePanel.hpp"
@@ -15,7 +16,7 @@
 #include <vector>
 
 /// @brief The ACID page: the four 303s on one page and the MC-202, which are always there, and as many
-///        Pro-Ones, Wasps, PIFs and Laikas as were added (Synths.hpp), a tab each.
+///        Pro-Ones, Wasps, PIFs, Laikas and Acid Lamas as were added (Synths.hpp), a tab each.
 class AcidView : public View {
 public:
     AcidView(Tb303View& tb303, Engine& engine, Parameters& params);
@@ -51,6 +52,7 @@ private:
     std::array<std::unique_ptr<ProOnePanel>, synths::each> proOnes;
     std::array<std::unique_ptr<WaspPanel>, synths::each> wasps;
     std::array<std::unique_ptr<PifPanel>, synths::each> pifs;   ///< the PIF's and the Laika's of each number
+    std::array<std::unique_ptr<LamaPanel>, synths::each> lamas;
     Which which;
     widgets::DeviceTabs tabs;
     std::string wanted;                 ///< a name to select at the first draw (screenshots)

@@ -90,7 +90,7 @@ int main()
                 own = own && id.kind == k && id.index == i && mixerTrackOwner(t) == synths::owner(k, i);
                 last = std::max(last, t);
             }
-        ck("each synth has a track, named after it", own && last == ChannelMixer::firstMachineTrack() - 1 && ChannelMixer::synthOf(ChannelMixer::gameTrack()).kind < 0 &&
+        ck("each synth has a track, named after it", own && last == ChannelMixer::trackCount - 1 && ChannelMixer::synthTrack(synths::poly, synths::each - 1) == ChannelMixer::firstMachineTrack() - 1 && ChannelMixer::synthOf(ChannelMixer::gameTrack()).kind < 0 &&
                                                          mixerTrackOwner(ChannelMixer::proOneTrack(1)) == "proone.2" && ChannelMixer::trackName(ChannelMixer::synthTrack(synths::laika, 3)) == "LAIKA 4");
     }
     {   // the drum machines' outputs: a strip each
@@ -107,7 +107,7 @@ int main()
         ck("...after every other", bass == ChannelMixer::firstMachineTrack() && ChannelMixer::machineOf(bass - 1) < 0 &&
                                        ChannelMixer::synthOf(bass).kind < 0 && ChannelMixer::machineOf(ChannelMixer::rackTrack(0) - 1) == drm::ry30);
         const int out = ChannelMixer::rackTrack(3);
-        ck("the 99€ page's outputs come after them, then the later machines'", out + 1 == ChannelMixer::machineTrack(drm::machina, 0) && ChannelMixer::machineTrack(drm::machina, 4) == ChannelMixer::trackCount - 1 && mixerTrackOwner(out) == "e99.out4" && ChannelMixer::trackName(out) == "99€ OUT 4" &&
+        ck("the 99€ page's outputs come after them, then the later machines', then the Acid Lamas'", out + 1 == ChannelMixer::machineTrack(drm::machina, 0) && ChannelMixer::machineTrack(drm::machina, 4) + 1 == ChannelMixer::synthTrack(synths::lama, 0) && ChannelMixer::synthTrack(synths::lama, 3) == ChannelMixer::trackCount - 1 && mixerTrackOwner(out) == "e99.out4" && ChannelMixer::trackName(out) == "99€ OUT 4" &&
                                                      ChannelMixer::rackOutOf(out) == 3 && ChannelMixer::rackOutOf(ChannelMixer::rackTrack(0) - 1) < 0 && ChannelMixer::machineOf(out) < 0);
     }
     ck("...their names \"MXR 3-4\"", ChannelMixer::inputStripName(18, true) == "MXR 3-4");

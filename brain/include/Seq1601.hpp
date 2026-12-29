@@ -54,12 +54,14 @@ public:
         fx1,                                                      ///< the insert effects that take MIDI, a line each (FxLines.hpp)
         moreSynths = fx1 + fxlines::count,                        ///< the ACID and POLY pages' synths past the first of each kind (Synths.hpp)
         rack1 = moreSynths + synths::more,                        ///< the 99€ page's modular rack, on its MIDI channel 1 (to 4)
-        targetCount = rack1 + e99::channels
+        lama1 = rack1 + e99::channels,                            ///< the ACID page's Acid Lamas
+        targetCount = lama1 + synths::each
     };
     /// @brief The target of a synth that comes and goes, and which one @p target is (kind -1: none).
     static constexpr int synthTarget(int kind, int index)
     {
-        constexpr int first[synths::kinds] = {proOne1, wasp, pif, laika, poly};
+        if (kind == synths::lama) return lama1 + index;
+        constexpr int first[synths::kinds] = {proOne1, wasp, pif, laika, lama1, poly};
         return index > 0 ? moreSynths + synths::moreOf(kind, index) : first[kind];
     }
     static constexpr synths::Id synthOf(int target)

@@ -2,6 +2,7 @@
 
 #include "CellHost.hpp"
 #include "Laika.hpp"
+#include "Lama.hpp"
 #include "Pif.hpp"
 #include "ProOne.hpp"
 #include "Wasp.hpp"
@@ -16,8 +17,8 @@
 #include <utility>
 
 /// @file SynthCell.hpp
-/// @brief The core's stand-ins for the synths that run as cells (the Pro-One, the Wasp, the PIF and
-///        the Laika): the synth's own calls, and behind them a process.
+/// @brief The core's stand-ins for the synths that run as cells (the Pro-One, the Wasp, the PIF,
+///        the Laika and the Lama): the synth's own calls, and behind them a process.
 
 /// @brief One instrument cell: started while it is on, stopped a few seconds after it is off and
 ///        silent.

@@ -368,6 +368,11 @@ struct CellUiLua {
         }
         return 1;
     }
+    static int coreUnder(lua_State* L)
+    {
+        lua_pushboolean(L, self(L).keysUnder);
+        return 1;
+    }
     static int coreSlot(lua_State* L)
     {
         lua_pushstring(L, self(L).host.slot().c_str());
@@ -829,7 +834,7 @@ void CellUi::loadLua(const std::string& code, const std::string& name)
     table("ui", {{"show", CellUiLua::uiShow}, {"dim", CellUiLua::uiDim}, {"label", CellUiLua::uiLabel}, {"get", CellUiLua::uiGet},
                  {"set", CellUiLua::uiSet}, {"page", CellUiLua::uiPage}});
     table("core", {{"get", CellUiLua::coreGet}, {"set", CellUiLua::coreSet}, {"tempo", CellUiLua::coreTempo}, {"beat", CellUiLua::coreBeat}, {"running", CellUiLua::coreRunning},
-                   {"choices", CellUiLua::coreChoices}, {"slot", CellUiLua::coreSlot}, {"play", CellUiLua::corePlay}, {"keys", CellUiLua::coreKeys}, {"log", CellUiLua::coreLog}});
+                   {"choices", CellUiLua::coreChoices}, {"slot", CellUiLua::coreSlot}, {"under", CellUiLua::coreUnder}, {"play", CellUiLua::corePlay}, {"keys", CellUiLua::coreKeys}, {"log", CellUiLua::coreLog}});
     table("mine", {{"version", CellUiLua::mineVersion}, {"list", CellUiLua::mineList}, {"save", CellUiLua::mineSave}, {"remove", CellUiLua::mineRemove}});
     table("draw", {{"keep", CellUiLua::drawKeep}, {"rect", CellUiLua::drawRect}, {"line", CellUiLua::drawLine}, {"path", CellUiLua::drawPath}, {"circle", CellUiLua::drawCircle},
                    {"text", CellUiLua::drawText}, {"pixels", CellUiLua::drawPixels}, {"widget", CellUiLua::drawWidget}, {"knob", CellUiLua::drawKnob}, {"meter", CellUiLua::drawMeter},

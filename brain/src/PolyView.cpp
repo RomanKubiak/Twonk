@@ -8,7 +8,26 @@
 #include "Widgets.hpp"
 
 #include <algorithm>
+#include <cstdlib>
 #include <string>
+
+PolyView::PolyView(Parameters& params, CellRack& rack) : params(params), rack(rack), hands(rack)
+{
+    // for the headless screenshots: what is under the synth, the sequencer with something in it
+    if (const char* wanted = std::getenv("TWONK_POLY_LOWER")) {
+        const std::string w = wanted;
+        lower = w == "none" ? none : w == "keys" ? keys : sequencer;
+        full = w == "full";
+        if (lower == sequencer) {
+            PolySeq& seq = PolySeq::of(0);
+            for (const int p : {48, 63, 67, 70}) seq.put(0, p, 6, 110);
+            for (const int p : {56, 60, 63}) seq.put(8, p, 4, 80);
+            seq.put(12, 72, 2, 100), seq.put(14, 70, 2, 90);
+            for (const int p : {46, 62, 65}) seq.put(16, p, 16, 100);
+            seq.length = 32;
+        }
+    }
+}
 
 int PolyView::current() const
 {
@@ -40,7 +59,18 @@ void PolyView::draw(ImVec2 pos, ImVec2 size)
         names.push_back({synths::name(synths::poly, i)});
     }
     const std::string name = now >= 0 ? synths::name(synths::poly, now) : "";
-    tabs.draw("poly", pos, size.x, names, at, now >= 0 ? name.c_str() : nullptr);
+    const float each = Theme::px(130.0f), between = Theme::px(4.0f);
+    tabs.draw("poly", pos, size.x, names, at, now >= 0 ? name.c_str() : nullptr, now >= 0 ? 2.0f * (each + between) : 0.0f);
+    if (now >= 0) {   // what is under it: the one lit touched again, nothing
+        static constexpr const char* under[2] = {"KEYS", "SEQUENCER"};
+        for (int k = 0; k < 2; ++k) {
+            const Lower mine = k ? sequencer : keys;
+            ImGui::SetCursorScreenPos(ImVec2(pos.x + size.x - static_cast<float>(2 - k) * (each + between), pos.y + Theme::px(3.0f)));
+            ImGui::PushID(9300 + k);
+            if (widgets::button("lower", under[k], ImVec2(each, widgets::DeviceTabs::height() - Theme::px(6.0f)), lower == mine)) lower = lower == mine ? none : mine, full = false;
+            ImGui::PopID();
+        }
+    }
     if (tabs.tapped >= 0) {
         now = which = list[static_cast<std::size_t>(tabs.tapped)];
         tabs.chosen();
@@ -53,6 +83,7 @@ void PolyView::draw(ImVec2 pos, ImVec2 size)
     }
     const float top = widgets::DeviceTabs::height(), pad = Theme::px(4.0f);
     const ImVec2 from(pos.x + pad, pos.y + top + pad), room(size.x - pad * 2.0f, size.y - top - pad * 2.0f);
+    if (tabs.adding || now < 0) hands.release();
     if (tabs.adding) {
         const std::vector<std::string> can = CellRack::polyNames();   // OFF, then the synths
         const bool space = static_cast<int>(list.size()) < synths::each;
@@ -79,6 +110,15 @@ void PolyView::draw(ImVec2 pos, ImVec2 size)
     const std::string prefix = synths::owner(synths::poly, now);
     CellRack::Panel panel = rack.panel(prefix);
     ImGui::PushID(prefix.c_str());
-    cellpanel::draw(panel, from, room);
+    // the keys or the sequencer from the page's foot, the panel over it
+    ImVec2 above = room;
+    const float gap = Theme::px(6.0f), tall = lower == none ? 0.0f : lower == keys ? std::clamp(room.y * 0.25f, Theme::px(150.0f), Theme::px(230.0f)) : full ? room.y : room.y * 0.46f;
+    if (tall > 0.0f) above.y -= tall + gap;
+    if (panel.ui) panel.ui->keysUnder = lower != none;
+    if (above.y > Theme::px(60.0f)) cellpanel::draw(panel, from, above);
+    const ImVec2 foot(from.x, from.y + room.y - tall), footSize(room.x, tall);
+    if (lower == keys) hands.drawKeys(now, foot, footSize);
+    else if (lower == sequencer) hands.drawSequencer(now, foot, footSize, full);
+    else hands.release();
     ImGui::PopID();
 }

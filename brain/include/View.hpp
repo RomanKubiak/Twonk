@@ -51,4 +51,6 @@ public:
     /// @brief Its tab tapped while it is already showing: back to where the view starts (the MIX
     ///        tab: the mixer, an effects page it had open closed).
     virtual void home() {}
+    /// @brief Another view is shown now: whatever a finger still held on this one is let go.
+    virtual void left() {}
 };

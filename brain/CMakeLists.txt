@@ -176,6 +176,7 @@ add_executable(twonk
     src/MixerView.cpp
     src/Widgets/Fader.cpp
     src/Widgets/Glitch.cpp
+    src/Widgets/Neon.cpp
     src/Widgets/Touch.cpp
     src/ModEngine.cpp
     src/CoreModView.cpp
@@ -217,6 +218,10 @@ add_executable(twonk
     src/WaspPanel.cpp
     src/Pif.cpp
     src/Laika.cpp
+    src/Lama.cpp
+    src/LamaPanel.cpp
+    src/PolySeq.cpp
+    src/PolySeqView.cpp
     src/PifPanel.cpp
     src/Additive.cpp
     src/PartialsPanel.cpp
@@ -429,6 +434,7 @@ set_source_files_properties(src/ProOneBoard.cpp PROPERTIES COMPILE_OPTIONS "-O3"
 twonk_cell(wasp SOURCES cells/wasp/main.cpp src/Wasp.cpp src/StepSeq.cpp)
 twonk_cell(pif SOURCES cells/pif/main.cpp src/Pif.cpp src/StepSeq.cpp)
 twonk_cell(laika SOURCES cells/laika/main.cpp src/Laika.cpp src/StepSeq.cpp)
+twonk_cell(lama SOURCES cells/lama/main.cpp src/Lama.cpp src/StepSeq.cpp)
 # the LOOP page's SLICER (after INTERSECT, GPL-3.0): its kit in the shared memory, cell/Slicer.hpp
 twonk_cell(slicer SOURCES cells/slicer/main.cpp)
 # the NOTES page's sequencers, as cells (cells/runtime/SeqProcessor.hpp): one process for each on the page.

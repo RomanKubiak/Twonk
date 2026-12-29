@@ -198,8 +198,8 @@ through once; `restartPipe` does the same and clears the cell's state (`laneRese
 
 ## Instruments (ABI 10)
 
-Four of the ACID page's synths are cells too: [proone](cells/proone.md), [wasp](cells/wasp.md),
-[pif](cells/pif.md) and [laika](cells/laika.md). They sit in no insert slot: each has its mixer track, its panel on
+Five of the ACID page's synths are cells too: [proone](cells/proone.md), [wasp](cells/wasp.md),
+[pif](cells/pif.md), [laika](cells/laika.md) and [lama](cells/lama.md), the singing monk. They sit in no insert slot: each has its mixer track, its panel on
 the ACID page and its MIDI OUT destination, as it had when it ran inside the core.
 
 **They come and go.** An empty project has none of them, and none of the POLY page's: no cell runs. `+ ADD` on the
@@ -251,6 +251,10 @@ panel block and a panel of their own, so each is an ordinary slot's cell in a sl
 (`CellRack::polySlot`), taken in two halves like these. Another one for the page: a cell as for a slot, and its
 type at the end of `polyTypes` in [CellRack.cpp](../../brain/src/CellRack.cpp); one that is no insert as well stands
 in `polySynths` there, with a type past the inserts' and the drum machines'.
+
+**Under each of them** the page has KEYS (the pitch and mod wheels, the arpeggiator's strip, a keyboard that takes every
+finger) or SEQUENCER, four notes at once over up to 64 steps: [sequencers.md](sequencers.md#the-poly-pages-sequencer).
+Neither is the synth's: they play its MIDI destination, so another synth for the page has both.
 
 A new one: a class with the calls `InstrumentProcessor` uses, a `cells/<name>/main.cpp` like the
 Wasp's, a `twonk_cell` line, a kind in `synths::Kind` (its numbers after the others'), a `bank` of `SynthCell`s in the
@@ -619,6 +623,7 @@ and calls:
 | `core.tempo()`, `core.slot()`, `core.log(text)` | the BPM, "track.2.fx1", a line in the journal |
 | `core.play(note, velocity)` | a drum machine's cell, or a POLY synth's, plays that note at once (a pad tapped); on any other cell nothing |
 | `core.keys({note, ...}, velocity)` | for a keyboard, every frame: the notes held now. New ones are played, those left out end, and all end when the panel is not drawn any more |
+| `core.under()` | whether the page shows a keyboard or a sequencer of its own under the panel (the POLY page): a panel with keys at its foot leaves them out, and is scaled to the rest |
 | `core.beat()`, `core.running()` | the transport's beat (quarter notes) and whether it plays, for animating in time |
 | `mine.list()`, `mine.version()` | the user's presets of this program, {name, values = {id = v}}, A to Z; a number that changes when they do |
 | `mine.save(name, {id = v})`, `mine.remove(name)` | keep one, over one of that name (false: it could not be); delete one. Kept in `insert-presets.conf` for any cell, insert or synth; the kit's `typing` (neon.lua) is the keys for the name |

@@ -166,6 +166,7 @@ public:
     void setVar(const std::string& name, int value);   ///< @brief Set one; its onVar runs at the next tick.
     int page() const { return current; }
     void setPage(int page);
+    bool keysUnder = false;   ///< The page has a keyboard of its own under the panel (core.under): a panel with keys at its foot leaves them out.
 
     /// @brief Parameter @p index changed (whoever changed it): its onParam runs at the next tick.
     void changed(int index);

@@ -250,7 +250,8 @@ end
 local tabs = { { "panel", "PANEL" }, { "programs", "PROGRAMS" }, { "more", "MORE" } }
 function onDraw(w, h, canvas)
   if canvas ~= "" then return end
-  begin(w, h, W, H)
+  local under = core.under()   -- the page's own keys are under the panel: not here too
+  begin(w, h, W, under and 604 or H)
   refresh()
   if not looked then recognise() end
   heat = max(min(1, meter.get("heat")), heat * 0.9)
@@ -297,10 +298,12 @@ function onDraw(w, h, canvas)
 
   -- the wheels and the keys
   y = 604
-  wheel("wheel.pitch", BX, y, 52, 128, cyan, true)
-  wheel("wheel.mod", BX + 60, y, 52, 128, yellow, false)
-  keyboard(BX + 124, y, 1190, 128)
-  readout(BX + 1328, y, 276, 128, orange, "TURN SOMETHING")
+  if not under then
+    wheel("wheel.pitch", BX, y, 52, 128, cyan, true)
+    wheel("wheel.mod", BX + 60, y, 52, 128, yellow, false)
+    keyboard(BX + 124, y, 1190, 128)
+    readout(BX + 1328, y, 276, 128, orange, "TURN SOMETHING")
+  end
   if shake > 0.1 then   -- a program changes: the picture slips
     for i = 1, floor(shake * 9) do
       local k = share(frame * 3 + i)

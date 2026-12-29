@@ -61,3 +61,53 @@ To make another sequencer a cell: a trivially copyable class with the members `p
 Schaltwerk 1's memory is also kept between sessions, as the hardware's is (`schaltwerk.json`).
 
 Tests: `make run-test_keytrigger run-test_seqcell` in `brain/test`.
+
+## The POLY page's sequencer
+
+Every synth of the POLY page has a sequencer of its own under its panel (`SEQUENCER`, at the right of the tabs; `KEYS` is
+the keyboard; the lit one touched again gives the panel the whole page). It is not one of the NOTES page's cells: it runs in
+the core ([PolySeq.hpp](../../brain/include/PolySeq.hpp), its panel
+[PolySeqView.cpp](../../brain/src/PolySeqView.cpp)). `FULL` gives it the page, with the row to
+[record](recording.md) a MIDI keyboard.
+
+It has four lanes, a note of a chord on each, and up to 64 steps. A note is a bar as long as it sounds: 1 step to all 64.
+
+**To write**
+
+1. Touch a step's number, or drag along the numbers over as many steps as the notes are to last.
+2. Touch the keys below: they are heard, and are on the step. A key touched again comes out. Up to four at once.
+3. With `NEXT` lit, letting go of the keys goes on to the steps after it: chord after chord, each as long as the first.
+
+| | |
+|---|---|
+| a bar's end (the two strokes) dragged | longer or shorter, over the next steps too: where the next note on its lane is in the way, it goes to a lane with room |
+| a bar's middle dragged | the note earlier or later |
+| LINK | both of these do it to all the notes that start together |
+| LASTS - + | the same without dragging: the chosen steps, and the notes on them |
+| ONE KEY, MAJOR, MINOR, SEVENTH ... | a key writes (and plays) the whole chord, INV turns it over; the same again takes it off |
+| VEL | how hard the step's notes are struck, and the next ones written |
+| -12 -1 +1 +12 | the chosen steps' notes, transposed |
+| DELETE, COPY, PASTE | the chosen steps. PASTE goes on behind what it put, to paste again |
+| X2 | the pattern once more behind itself |
+| CLEAR | everything, touched twice |
+| UNDO | the last 32 changes, one by one |
+| WRITE / LISTEN | LISTEN: the keys only play |
+
+**To play**
+
+| | |
+|---|---|
+| PLAY | lit, it plays |
+| TRANSPORT / ALWAYS | with the transport only; or also while that stands, at the tempo, from its first step |
+| 1/16 ... | what a step is: 4/1 to 1/64T, as the [arpeggiator's](arp.md) |
+| - 16 STEPS + | the length: a step at a time, or touched 16, 32, 48, 64 |
+| SEE 16, 1 OF 2, FOLLOW | how many steps are shown, which, and whether they go along with what plays |
+| FORWARD, BACK, PINGPONG, RANDOM | the way through. Backwards a note is met at its end, and still lasts its length |
+| GATE | how much of its last step a note sounds; FULL: up to the next one |
+
+The steps are counted on the transport from its start, so a pattern switched on in the middle falls in at its place in the
+bar. A note made shorter, moved or deleted while it sounds ends there and then; STOP, a jump and another step length let
+go of everything.
+
+In a session it is a line `polyseq N` with its settings and `notes=lane:step:pitch:length:velocity,...` (steps from 0);
+one at its defaults is not written. `make test_polyseq` tests it.

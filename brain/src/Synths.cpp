@@ -1,6 +1,7 @@
 #include "Synths.hpp"
 
 #include "KeyArp.hpp"
+#include "PolySeq.hpp"
 #include "NoteRecorder.hpp"
 #include "Parameters.hpp"
 #include "Seq1601.hpp"
@@ -52,6 +53,7 @@ void remove(Parameters& params, int kind, int index)
     const std::string p = owner(kind, index);
     rec::Recorder::get().arm(p, rec::off);
     KeyArp::of(Seq1601::synthTarget(kind, index)).reset();
+    if (kind == poly) PolySeq::of(index).reset();
     for (int i = 0; i < params.count(); ++i) {
         Parameter& q = params.at(i);
         if (q.id().rfind(p + ".", 0) == 0 && !q.retired() && q.value() != q.defaultValue()) q.set(q.defaultValue());

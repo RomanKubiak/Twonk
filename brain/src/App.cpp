@@ -1158,6 +1158,10 @@ void App::drawFrame()
     positionBar.draw(ImVec2(0.0f, y), displaySize.x);
     y += PositionBar::height();
     const float viewHeight = displaySize.y - y - MenuBar::height();
+    if (View* const shown = &menuBar.current(); shown != lastShown) {
+        if (lastShown) lastShown->left();
+        lastShown = shown;
+    }
     menuBar.current().draw(ImVec2(0.0f, y), ImVec2(displaySize.x, viewHeight));
     menuBar.draw(ImVec2(0.0f, displaySize.y - MenuBar::height()), displaySize.x);
     sessionDialog.draw(ImVec2(0.0f, 0.0f), displaySize);
@@ -2492,6 +2496,7 @@ void App::registerMixerParameters(int tracks)
         addSynth(synths::wasp, i, Wasp::controlCount, [](int c) -> const Wasp::Spec& { return Wasp::spec(c); });
         addSynth(synths::pif, i, Pif::controlCount, [](int c) -> const Pif::Spec& { return Pif::spec(c); });
         addSynth(synths::laika, i, Laika::controlCount, [](int c) -> const Laika::Spec& { return Laika::spec(c); });
+        addSynth(synths::lama, i, Lama::controlCount, [](int c) -> const Lama::Spec& { return Lama::spec(c); });
         // the Pro-One's memory: the sequencer's 40 notes (-1 a rest) and its two banks' lengths, as the factory left them
         const std::string p = synths::owner(synths::proOne, i);
         const auto role = ParamRole::synthParam;
@@ -3139,6 +3144,7 @@ void App::pushSynth(int kind, int index)
         break;
     case synths::wasp: push(engine.wasp(index)); break;
     case synths::pif: push(engine.pif(index)); break;
+    case synths::lama: push(engine.lama(index)); break;
     default: push(engine.laika(index)); break;
     }
 }
@@ -3760,8 +3766,8 @@ void App::attachSettings()
                 if (status == 0x90 && d2 > 0) synth.noteOn(d1, d2);
                 else if (status == 0x80 || status == 0x90) synth.noteOff(d1);
                 else if (status == 0xe0 && k != synths::pif) synth.control(cell::ctlBend, static_cast<float>((d2 << 7 | d1) - 8192) / 8192.0f);   // the PIF has no bend
-                else if (status == 0xb0 && d1 == 1 && k == synths::proOne) {
-                    if (Parameter* w = params.find(synths::owner(k, i) + ".wheel")) w->set(static_cast<float>(d2) / 127.0f);
+                else if (status == 0xb0 && d1 == 1 && (k == synths::proOne || k == synths::lama)) {   // the monk's is his vibrato
+                    if (Parameter* w = params.find(synths::owner(k, i) + (k == synths::lama ? ".vibdepth" : ".wheel"))) w->set(static_cast<float>(d2) / 127.0f);
                 } else if (status == 0xb0 && (d1 == 123 || d1 == 120)) synth.allNotesOff();
             });
     // MC-202: notes on any channel play its synth live
@@ -4254,7 +4260,7 @@ std::pair<int, int> hubTarget(int target)
     if (target == Seq1601::partials) return {MidiHub::droneOut, Engine::droneCount + 1};
     if (target == Seq1601::slicer) return {MidiHub::slicerOut, 0};
     if (target >= Seq1601::rack1 && target < Seq1601::rack1 + e99::channels) return {MidiHub::rackOut, target - Seq1601::rack1};
-    if (target >= Seq1601::fx1 && target < Seq1601::targetCount) return {MidiHub::fxOut + target - Seq1601::fx1, 0};
+    if (target >= Seq1601::fx1 && target < Seq1601::moreSynths) return {MidiHub::fxOut + target - Seq1601::fx1, 0};
     return {-1, 0};
 }
 }  // namespace
@@ -4304,11 +4310,13 @@ void App::pumpArps()
     if (!engine.isRunning()) {
         for (KeyArp* a : KeyArp::all())
             if (!a->takes()) a->silence(arpNotes);
+        for (int i = 0; i < synths::each; ++i) PolySeq::of(i).silence(polyNotes);
         return;
     }
     const std::int64_t now = static_cast<std::int64_t>(engine.framesRendered());
     const std::int64_t horizon = now + static_cast<std::int64_t>(0.06 * line.rate);
     for (KeyArp* a : KeyArp::all()) a->pump(arpNotes, now, horizon, line);
+    for (int i = 0; i < synths::each; ++i) PolySeq::of(i).pump(polyNotes, now, horizon, line);
 }
 
 void App::SeqNotes::noteOn(int target, int note, int velocity)

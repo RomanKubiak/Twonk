@@ -221,7 +221,7 @@ void KeyArp::restore(const std::string& record)
     if (!fields.empty()) fields.erase(0, 1);
     if (name.find_first_not_of("0123456789") == std::string::npos) {   // an engine's
         const int t = std::atoi(name.c_str());
-        if (name.size() <= 2 && t < 64) of(t).apply(fields);
+        if (name.size() <= 2 && t < Seq1601::targetCount) of(t).apply(fields);
         return;
     }
     for (KeyArp* a : registry())

@@ -547,7 +547,8 @@ end
 local tabs = { { "play", "PLAY", red }, { "operators", "OPERATOR", violet }, { "lfo", "LFO", yellow }, { "voices", "VOICES", green }, { "setup", "SETUP", cyan } }
 function onDraw(w, h, canvas)
   if canvas ~= "" then return end
-  begin(w, h, W, H)
+  local under = core.under()   -- the page's own keys are under the panel: not here too
+  begin(w, h, W, under and 604 or H)
   refresh()
   heat = max(min(1, meter.get("heat")), heat * 0.9)
   shake = shake * 0.88
@@ -582,10 +583,12 @@ function onDraw(w, h, canvas)
 
   -- the wheels and the keys
   local y = 604
-  wheel("wheel.pitch", BX, y, 52, 128, cyan, true)
-  wheel("wheel.mod", BX + 60, y, 52, 128, yellow, false)
-  keyboard(BX + 124, y, 1130, 128)
-  readout(BX + 1268, y, 336, 128, red, "TOUCH SOMETHING")
+  if not under then
+    wheel("wheel.pitch", BX, y, 52, 128, cyan, true)
+    wheel("wheel.mod", BX + 60, y, 52, 128, yellow, false)
+    keyboard(BX + 124, y, 1130, 128)
+    readout(BX + 1268, y, 336, 128, red, "TOUCH SOMETHING")
+  end
   if shake > 0.1 then   -- another voice: the picture slips
     for i = 1, floor(shake * 9) do
       rect(W * share(frame + i * 7), H * share(frame * 3 + i), 260 * share(i + frame * 5), 3 + 9 * share(i), { colour = tint(({ cyan, pink, white })[i % 3 + 1], 0.35 * shake), fill = true })

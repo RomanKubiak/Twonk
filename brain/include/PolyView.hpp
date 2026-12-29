@@ -1,5 +1,6 @@
 #pragma once
 
+#include "PolySeqView.hpp"
 #include "Synths.hpp"
 #include "View.hpp"
 #include "Widgets/DeviceTabs.hpp"
@@ -17,7 +18,7 @@ class Parameters;
 /// the one shown.
 class PolyView : public View {
 public:
-    PolyView(Parameters& params, CellRack& rack) : params(params), rack(rack) {}
+    PolyView(Parameters& params, CellRack& rack);
 
     const char* name() const override { return "POLY"; }
     const char* alias() const override { return "jd990"; }
@@ -28,6 +29,7 @@ public:
         return {{IM_COL32(255, 60, 200, 255), IM_COL32(40, 220, 255, 255), IM_COL32(250, 220, 60, 255), IM_COL32(70, 230, 110, 255)}, 4};
     }
     void draw(ImVec2 pos, ImVec2 size) override;
+    void left() override { hands.release(); }
 
 private:
     int current() const;   ///< the one shown, the first there is when that is gone; -1 none
@@ -35,5 +37,9 @@ private:
     Parameters& params;
     CellRack& rack;
     int which = 0;
+    PolySeqView hands;                    ///< what is under the synth: its keys, or its sequencer
+    enum Lower { none, keys, sequencer };
+    Lower lower = keys;
+    bool full = false;                    ///< the sequencer has the page
     widgets::DeviceTabs tabs;
 };

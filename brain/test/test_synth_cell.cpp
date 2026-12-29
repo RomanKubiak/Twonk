@@ -56,6 +56,7 @@ template <class S> void clockOf(S&) {}
 void bendOf(ProOne& s, float v) { s.bend.store(v); }
 void bendOf(Wasp& s, float v) { s.midiBend.store(v); }
 void bendOf(Laika& s, float v) { s.midiBend.store(v); }
+void bendOf(Lama& s, float v) { s.midiBend.store(v); }
 void bendOf(Pif&, float) {}
 
 template <class S, class C> void same(C& there, const char* who)
@@ -204,6 +205,7 @@ int main()
     { SynthCell<Wasp> s("wasp", "wasp"); same<Wasp>(s, "wasp"); }
     { SynthCell<Pif> s("pif", "pif"); same<Pif>(s, "pif"); }
     { SynthCell<Laika> s("laika", "laika"); same<Laika>(s, "laika"); }
+    { SynthCell<Lama> s("lama", "lama"); same<Lama>(s, "lama"); }
     memory();
     std::printf("%s\n", failures ? "FAILED" : "all ok");
     return failures ? 1 : 0;

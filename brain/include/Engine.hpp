@@ -184,6 +184,7 @@ public:
     InstrumentCell& synth(int kind, int index);   ///< Any of them by its synths::Kind (not the POLY page's: they are the CellRack's).
     SynthCell<Pif>& pif(int index);
     SynthCell<Laika>& laika(int index);
+    SynthCell<Lama>& lama(int index);
     SlicerCell& slicerCell();    ///< the LOOP page's SLICER, its cell (mixer track ChannelMixer::slicerTrack)
     Slicer& slicer();            ///< ... and its kit (the control thread's)
     void setCells(CellRack* rack);   ///< @brief What runs the POLY page's synth (mixer track ChannelMixer::polyTrack); null: none. Not owned.

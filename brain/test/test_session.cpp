@@ -10,6 +10,7 @@
 #include "Parameters.hpp"
 #include "SamplePacks.hpp"
 #include "Sequencer.hpp"
+#include "PolySeq.hpp"
 #include "Session.hpp"
 #include "Seq1601.hpp"
 #include "SynthPatches.hpp"
@@ -414,6 +415,30 @@ int main()
         ck("...the RY30's cell is still the RY30's", route.intValue() == ChannelMixer::slotCount + 1 + synths::each + drm::ry30);
         s.apply(beforeMachina + std::to_string(preMachinaSlots + 1 + synths::each + drm::machina) + "\n");
         ck("...and the rack's, which was next, the rack's", route.intValue() == ChannelMixer::slotCount + 1 + synths::each + drm::machines);
+
+        // a file from before the Acid Lamas', the very last now: MACHINA's stay, what counts past the tracks moves
+        const int preLama = ChannelMixer::synthTrack(synths::lama, 0);
+        const int preLamaSlots = (preLama + ChannelMixer::busCount + 2) * ic + (ChannelMixer::busCount + 1 + preLama) * 2;
+        const std::string beforeLama = "pool 96\nmixer " + std::to_string(preLama) + "\nparam mod.route.1.slot ";
+        s.apply(beforeLama + std::to_string((preLama - 1) * ic + 4) + "\n");
+        ck("before the Acid Lamas: MACHINA's last slot stays", route.intValue() == (preLama - 1) * ic + 4);
+        s.apply(beforeLama + std::to_string(preLama * ic + 2) + "\n");
+        ck("...the buses' move past them", route.intValue() == ChannelMixer::trackCount * ic + 2);
+        s.apply(beforeLama + std::to_string(preLamaSlots + 1 + synths::each + drm::machina) + "\n");
+        ck("...MACHINA's cell is still MACHINA's", route.intValue() == ChannelMixer::slotCount + 1 + synths::each + drm::machina);
+        s.apply(beforeLama + std::to_string(preLamaSlots + 1 + synths::each + drm::machines) + "\n");
+        ck("...and the rack's the rack's", route.intValue() == ChannelMixer::slotCount + 1 + synths::each + drm::machines);
+
+        // the POLY page's sequencer
+        PolySeq::of(1).put(3, 60, 20, 90), PolySeq::of(1).put(3, 67, 20, 91);
+        PolySeq::of(1).length = 48;
+        const PolySeq::Grid chord = PolySeq::of(1).notes();
+        const std::string withSeq = s.capture();
+        s.apply("pool 96\nmixer " + std::to_string(ChannelMixer::trackCount) + "\n");
+        ck("a POLY sequencer: gone with a file without one", PolySeq::of(1).empty() && PolySeq::of(1).length == 16);
+        s.apply(withSeq);
+        ck("...back with its own", PolySeq::of(1).notes() == chord && PolySeq::of(1).length == 48);
+        PolySeq::resetAll();
 
         // a drum machine: its tracks are its own, in a tab that says so, and it all comes back
         const int first = Sequencer::trackOf(Sequencer::Kind::machine, 0);
