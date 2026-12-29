@@ -29,7 +29,7 @@ a time; arming another one, or leaving its page, stops the first.
 
 The last three have no note lengths: TIE writes the note again on the next step.
 
-## The piano roll: POLY and the zoom
+## The piano roll: POLY
 
 POLY takes up to ten keys at once. STEP: a chord replaces what was on the step, and the next step
 comes when all its keys are up. REALTIME: notes are added to those already there, so each time round
@@ -38,8 +38,8 @@ adds to the last; each note has its own length. (ONE VOICE and TWO VOICES replac
 A voice whose output is ODDY sounds only the lowest and the highest note of a chord; the others are
 recorded and drawn hollow. On any other output every note is sent.
 
-The header has the zoom: 4, 8, 16, 32 or all steps across, and 1 to 3 octaves up. In TAP mode a drag
-moves the roll. While it records, the roll follows the step, and a key out of sight brings its row in.
+While it records, the roll follows the step, and a key out of sight brings its row in. The rest of the
+roll is in [roll.md](roll.md).
 
 While a sequencer records, a key held on the controller has the voice, and the sequencer takes it
 back when the key is let go.

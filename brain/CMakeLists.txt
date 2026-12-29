@@ -243,7 +243,11 @@ add_executable(twonk
     src/SynthPresets.cpp
     src/SynthPattern.cpp
     src/SynthPlayer.cpp
-    src/SynthView.cpp
+    src/RollTools.cpp
+    src/RollNotes.cpp
+    src/RollView.cpp
+    src/NoteLinks.cpp
+    src/NoteSampler.cpp
     src/Widgets/Common.cpp
     src/Widgets/Text.cpp
     src/Widgets/Button.cpp

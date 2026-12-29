@@ -1,6 +1,6 @@
 # The note sequencers (NOTES)
 
-The NOTES page has a tab for each source of notes: the piano roll, and any number of ARP 1601s,
+The NOTES page has a tab for each source of notes: the [piano roll](roll.md), and any number of ARP 1601s,
 Doepfer Schaltwerks, HIVEs and Doepfer Dark Times. `+ ADD` puts another on the page, `REMOVE`
 (tapped twice) takes the one shown off it. A new session has only
 the roll: the others are cells, and none runs until it is added. What is on the page, and what each holds, is saved with the session.

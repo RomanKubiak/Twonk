@@ -10,7 +10,9 @@
 #include "Schaltwerk.hpp"
 #include "SynthPatches.hpp"
 #include "SynthPlayer.hpp"
-#include "SynthView.hpp"
+#include "RollNotes.hpp"
+#include "RollView.hpp"
+#include "SynthPatches.hpp"
 #include "Tb303View.hpp"
 #include "AcidView.hpp"
 #include "Tascam.hpp"
@@ -113,7 +115,6 @@ public:
         int stepMenuTrack = -1;     ///< Track whose step menu opens at launch, or -1.
         int stepMenuStep = 0;       ///< Step of that menu.
         int synthPage = 0;          ///< Page of the drum synth's properties shown at launch.
-        int synthTab = 0;           ///< Tab of the SYNTH screen shown at launch (0 = ROLL).
         int settingsTab = 0;        ///< Tab of the SETTINGS screen shown at launch (0 = AUDIO).
         bool dark = false;          ///< Start in the dark theme, whatever the settings say.
         bool seqNotes = false;      ///< Start with the step sequencer playing the synth.
@@ -460,7 +461,8 @@ private:
     SessionDialog sessionDialog;  ///< Open/save file browser.
     DrumTabs drumTabs;            ///< The DRUMS screen's kit tabs (kept in the session).
     X0xView x0xView;              ///< The x0x screen: sampler, drum synth and MIDI tracks on one grid.
-    SynthView rollView;           ///< The ROLL screen: the odyssey voices' piano rolls.
+    RollNotes rollNotes{engine, params, midiHub, packs, [this](std::uint64_t frame) { return engine.isRunning() ? secondsUntilHeard(static_cast<double>(frame)) : 0.0; }};   ///< Where they go.
+    RollView rollView;            ///< The ROLL screen: the odyssey voices' piano rolls.
     std::string schaltwerkState;  ///< SCHALTWERK 1's memory's file (its 128 patterns, 16 songs), found at start-up.
     double schaltwerkSavedAt = 0.0;
     unsigned schaltwerkSaved = 0;   ///< its revision then

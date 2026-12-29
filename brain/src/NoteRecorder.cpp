@@ -468,7 +468,7 @@ void RollTarget::write(int lane, int st, int note, int velocity)
     if (mine.step == st && mine.pitch != note) roll.removeAt(st, mine.pitch);   // played again: in its place
     // two voices at most: what was there goes, but the other lane's; one held into the step ends here
     const Kept other = kept[static_cast<std::size_t>(1 - std::clamp(lane, 0, 1))];
-    clearStep(st, [&](const SynthPattern::Note& n) { return n.start == other.step && n.pitch == other.pitch && other.pitch != note; });
+    clearStep(st, [&](const SynthPattern::Note& n) { return n.start() == other.step && n.pitch == other.pitch && other.pitch != note; });
     roll.add(st, note, 1, velocity);
     mine = {st, note};
 }
@@ -482,7 +482,7 @@ void RollTarget::setLength(int lane, int st, int length)
     // up to the next note on its pitch, and to the roll's end
     int most = steps() - st;
     for (const SynthPattern::Note& n : roll.notes())
-        if (n.pitch == mine.pitch && n.start > st) most = std::min(most, n.start - st);
+        if (n.pitch == mine.pitch && n.start() > st) most = std::min(most, n.start() - st);
     roll.setNoteLength(at, std::clamp(length, 1, std::max(1, most)));
 }
 
@@ -490,9 +490,9 @@ void RollTarget::clearStep(int st, const std::function<bool(const SynthPattern::
 {
     for (int i = static_cast<int>(roll.notes().size()) - 1; i >= 0; --i) {
         const SynthPattern::Note& n = roll.notes()[static_cast<std::size_t>(i)];
-        if (st < n.start || st >= n.end() || keep(n)) continue;
-        if (n.start == st || n.glides()) roll.removeAt(i);
-        else roll.setNoteLength(i, st - n.start);
+        if (st < n.start() || st >= n.end() || keep(n)) continue;
+        if (n.start() == st || n.glides()) roll.removeAt(i);
+        else roll.setNoteLength(i, st - n.start());
     }
 }
 

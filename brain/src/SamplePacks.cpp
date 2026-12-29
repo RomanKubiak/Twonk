@@ -312,6 +312,42 @@ std::string slug(const std::string& title)
 
 }  // namespace
 
+std::string SamplePacks::sampleOf(int machine, int sound) const
+{
+    namespace fs = std::filesystem;
+    if (machine < 0 || machine >= static_cast<int>(machineList.size()) || sound < 0 || sound >= soundCount(machine)) return {};
+    const Machine& source = machineList[static_cast<std::size_t>(machine)];
+    const int note = source.sounds[static_cast<std::size_t>(sound)].note;
+    std::string defaultPath, best;
+    std::vector<std::pair<std::string, std::string>> group;
+    int loudest = -1;
+    for (const SfzSection& section : parseSfz(source.sfzPath)) {
+        if (section.header == "control")
+            for (const auto& [k, v] : section.opcodes)
+                if (k == "default_path") defaultPath = v;
+        if (section.header == "group") group = section.opcodes;
+        if (section.header != "region") continue;
+        int lokey = -1, hikey = -1, high = 127;
+        std::string sample;
+        const auto read = [&](const std::vector<std::pair<std::string, std::string>>& opcodes) {
+            for (const auto& [k, v] : opcodes) {
+                const int n = std::atoi(v.c_str());
+                if (k == "key") lokey = hikey = n;
+                else if (k == "lokey") lokey = n;
+                else if (k == "hikey") hikey = n;
+                else if (k == "hivel") high = n;
+                else if (k == "sample") sample = v;
+            }
+        };
+        read(group), read(section.opcodes);
+        if (sample.empty() || note < lokey || note > hikey || high <= loudest) continue;
+        std::replace(sample.begin(), sample.end(), '\\', '/');
+        loudest = high;
+        best = (fs::path(source.sfzPath).parent_path() / defaultPath / sample).string();
+    }
+    return best;
+}
+
 int SamplePacks::saveUserPack(const std::string& userDir, const std::string& title, const std::vector<SoundPick>& picks,
                               std::string& error)
 {

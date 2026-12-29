@@ -8,6 +8,7 @@
 #include "ProOneSession.hpp"
 
 #include "ModEngine.hpp"
+#include "NoteSampler.hpp"
 #include "Widgets/Glitch.hpp"
 #include "Widgets/Touch.hpp"
 
@@ -150,7 +151,7 @@ App::App(Options options)
     , session(sequencer, params, packs, video, synthPlayer, synthPatches)
     , sessionDialog(session, sessionStore)
     , x0xView(sequencer, params, packs, drumTabs)
-    , rollView(transport, odyssey, synthPlayer, synthPatches, SynthView::Section::roll)
+    , rollView(transport, synthPlayer, rollNotes, engine, params, packs)
     , tb303View(params, transport)
     , evolverLink(prefs)
     , evolverView(params, evolverLink)
@@ -284,7 +285,15 @@ bool App::init()
         chipView.demo();
     if (!second.window)   // (the strip's ROUTES are a page among others: they can stay behind another)
         settingsView.setModView(&modView);   // MOD: on the second screen, or a CONFIG tab without one
-    rollView.setParams(&params);         // each voice's MIDI OUT
+    rollView.play = [this](int voice, int note, int velocity, bool down) {   // its keys, on the screen
+        if (down) rollNotes.on(voice, note, velocity, 0);
+        else rollNotes.off(voice, note, 0);
+    };
+    rollView.offered = [this](const Parameter& p) {   // a track that is not there has nothing to turn
+        if (p.id().rfind("track.", 0) == 0) return sequencer.isActive(std::atoi(p.id().c_str() + 6));
+        return p.id().rfind("video.", 0) != 0 && p.id().rfind("synth.v", 0) != 0;
+    };
+    session.setStanding([this](const std::string& id) { return rollNotes.links.standing(id); });
     cellRack.others = [this](std::vector<CellRack::Status>& out) {   // the sequencers, in CONFIG's list of cells
         for (const auto& source : noteSources.all()) {
             const CellHost* host = source->host();
@@ -457,8 +466,6 @@ bool App::init()
     if (options.expandTrack >= 0)
         viewOfTrack(options.expandTrack).setExpanded(options.expandTrack, true, false);
     x0xView.setDrumPage(options.synthPage);
-    for (SynthView* v : {&rollView})   // the one holding that page takes it
-        v->setPage(options.synthTab);
     if (const char* steps = std::getenv("TWONK_DRUM_TABS"))   // kit tabs and asks, for screenshots
         x0xView.script(steps);
     pushCoreMods();   // the MOD page's settings as they start
@@ -593,7 +600,8 @@ void App::shutdown()
     // whatever it was last told to: a note left gated here sounds until someone
     // power-cycles it, and restarting this service would do exactly that.
     noteSources.silence();
-    synthPlayer.stopAll(odyssey);
+    synthPlayer.silence(rollNotes);
+    rollNotes.stopped();
     odyssey.allNotesOff();
 
     qwiic.stop();   // the small display goes dark
@@ -986,6 +994,16 @@ void App::drawFrame()
             const float t = std::clamp(static_cast<float>(frame % 12 - 2) / 6.0f, 0.0f, 1.0f);
             ImGui::GetIO().AddMousePosEvent(x0 + t * (x1 - x0), y0 + t * (y1 - y0));
             if (frame % 12 == 1) ImGui::GetIO().AddMouseButtonEvent(0, true);
+            // "x,y>x,y&x,y>x,y": a second finger with it
+            float u0 = 0.0f, v0 = 0.0f, u1 = 0.0f, v1 = 0.0f;
+            int more = 0;
+            if (std::sscanf(at + used, "&%f,%f>%f,%f%n", &u0, &v0, &u1, &v1, &more) == 4) {
+                const ImVec2 second(u0 + t * (u1 - u0), v0 + t * (v1 - v0));
+                if (frame % 12 == 2) widgets::touch::down(mainContext, 2, second);
+                else if (frame % 12 == 10) widgets::touch::up(mainContext, 2, second);
+                else widgets::touch::move(mainContext, 2, second);
+            }
+            used += more;
             if (frame % 12 == 10 && at[used] != '!') ImGui::GetIO().AddMouseButtonEvent(0, false);
         }
     }
@@ -1111,13 +1129,10 @@ void App::drawFrame()
     // starts from its own defaults, so it is sent everything they hold
     if (odyssey.isOpen() && !boardWasOpen) ctrlrView.sendAllTo(MidiHub::oddy);
     boardWasOpen = odyssey.isOpen();
-    // The sequencer may have the notes, in which case the roll keeps running but what
-    // it plays transposes the sequence instead of sounding.
     for (int v = 0; v < SynthPlayer::voiceCount; ++v) {   // the board has two notes a voice, what is on MIDI its own number
         const Parameter* dest = params.find("synth.v" + std::to_string(v + 1) + ".midi.dest");
         synthPlayer.setPoly(v, dest && dest->intValue() != MidiHub::oddy && dest->intValue() != MidiHub::off);
     }
-    synthPlayer.update(transport.tick(), transport.isPlaying(), odyssey);
     if (!noteSources.find(NoteSource::schaltwerk, 1)) schaltwerkSaved = 0;   // another one starts from its own
     if (const NoteSource* sw = noteSources.find(NoteSource::schaltwerk, 1); sw && !schaltwerkState.empty() && SDL_GetTicks() / 1000.0 - schaltwerkSavedAt > 2.0) {
         // SCHALTWERK 1's memory, as the hardware keeps it: written a moment after a change
@@ -1136,7 +1151,7 @@ void App::drawFrame()
     playSources();
     pumpArps();
     if (wasPlaying && !transport.isPlaying())
-        midiHub.allNotesOff();   // nothing hangs on the hardware after STOP
+        rollNotes.stopped(), midiHub.allNotesOff();   // nothing hangs on the hardware after STOP
     wasPlaying = transport.isPlaying();
     decayEnvelopes();
     modSources.update(transport, sequencer, hitEnv, trackEnv, engine.levels());
@@ -1989,7 +2004,10 @@ bool App::mixerStripShown(int track)
         return false;
     }
     // as MixerView lists them: the 303s always, a rack while it is there, a CHIP slot with a chip in it
-    if (ChannelMixer::isLoopTrack(track)) return engine.looper().rackActive(track - ChannelMixer::loopTrack(0));
+    if (ChannelMixer::isLoopTrack(track)) {
+        const int r = track - ChannelMixer::loopTrack(0);
+        return engine.looper().rackActive(r) || (engine.noteSampler().used >> r & 1u) != 0;   // or used by the roll's notes
+    }
     if (ChannelMixer::isChipTrack(track)) return engine.chips().type(track - ChannelMixer::chipTrack(0)) != chip::Type::none;
     if (const synths::Id synth = ChannelMixer::synthOf(track); synth.kind >= 0) return synths::here(synth.kind, synth.index);
     if (const int o = ChannelMixer::rackOutOf(track); o >= 0) return e99::now().here && e99::now().out[static_cast<std::size_t>(o)];   // the 99€ rack's outputs with a cable in
@@ -3999,7 +4017,7 @@ void App::screenshotRequest(int frame)
                 recorder.setLane(lane);
             }
         std::printf("request: recording %s\n", recorder.active() ? recorder.owner().c_str() : "nothing");
-        for (const SynthPattern::Note& n : synthPlayer.pattern(0).notes()) std::printf("request: roll 1: note %d on step %d, %d long\n", n.pitch, n.start + 1, n.length);
+        for (const SynthPattern::Note& n : synthPlayer.pattern(0).notes()) std::printf("request: roll 1: note %d on step %d, %d long\n", n.pitch, n.start() + 1, n.length());
         std::fflush(stdout);
         std::remove((dir + "screenshot.request").c_str());
         return;
@@ -4311,12 +4329,15 @@ void App::pumpArps()
         for (KeyArp* a : KeyArp::all())
             if (!a->takes()) a->silence(arpNotes);
         for (int i = 0; i < synths::each; ++i) PolySeq::of(i).silence(polyNotes);
+        synthPlayer.silence(rollNotes);
         return;
     }
     const std::int64_t now = static_cast<std::int64_t>(engine.framesRendered());
     const std::int64_t horizon = now + static_cast<std::int64_t>(0.06 * line.rate);
     for (KeyArp* a : KeyArp::all()) a->pump(arpNotes, now, horizon, line);
     for (int i = 0; i < synths::each; ++i) PolySeq::of(i).pump(polyNotes, now, horizon, line);
+    synthPlayer.pump(rollNotes, now, horizon, line);
+    rollNotes.frame(synthPlayer);
 }
 
 void App::SeqNotes::noteOn(int target, int note, int velocity)
@@ -4417,6 +4438,8 @@ void App::SeqNotes::noteOff(int target, int note)
 
 void App::applySession(const std::string& body)
 {
+    synthPlayer.silence(rollNotes);   // what its notes hold goes back before anything else is set
+    rollNotes.stopped();
     session.apply(body);
     if (const int n = convertProOnes(body, params)) std::printf("session: %d Pro-One panels moved to the board's knobs\n", n);
     // a session from before the RackAttack model: its ATTACK tracks' old sound parameters are gone,

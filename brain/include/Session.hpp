@@ -1,6 +1,8 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
+#include <optional>
 #include <string>
 
 class Parameters;
@@ -93,6 +95,8 @@ public:
     void setGroupNames(std::string* names) { groupNames = names; }
     /// @brief The X/Y pad's recorded take, kept as an "xyrec" record (not owned).
     void setXyPad(class XyPad* pad) { xyPad = pad; }
+    /// @brief Where a parameter stands that a note of the roll holds at a value just now (NoteLinks::standing).
+    void setStanding(std::function<std::optional<float>(const std::string&)> ask) { standing = std::move(ask); }
 
 private:
     std::string captureCore() const;  ///< @brief Everything except the visualizer routing.
@@ -121,6 +125,7 @@ private:
     class Mc202* mc202 = nullptr;       ///< The MC-202's sequence, if the app has it (not owned).
     class DrumTabs* drumTabs = nullptr; ///< The kit tabs, if the app has them (not owned).
     std::string* groupNames = nullptr;  ///< The mixer groups' names, if the app has them (not owned).
+    std::function<std::optional<float>(const std::string&)> standing;   ///< see setStanding
     class XyPad* xyPad = nullptr;       ///< The X/Y pad, if the app has it (not owned).
     std::string lastCore;  ///< @ref captureCore at the last mark, @ref settled.
     /// @brief @p core without what the X/Y pad moves by itself just now: the parameters its

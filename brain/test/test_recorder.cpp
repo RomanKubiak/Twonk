@@ -179,15 +179,15 @@ int main()
         at(1.02), play(target, false, 60);
         at(1.2);
         const int a = roll.findAt(4, 60), b = roll.findAt(5, 67);
-        ck("the roll: two notes, their lengths", roll.notes().size() == 2 && a >= 0 && b >= 0 && roll.notes()[static_cast<std::size_t>(a)].length == 4 &&
-                                                    roll.notes()[static_cast<std::size_t>(b)].length == 1);
+        ck("the roll: two notes, their lengths", roll.notes().size() == 2 && a >= 0 && b >= 0 && roll.notes()[static_cast<std::size_t>(a)].length() == 4 &&
+                                                    roll.notes()[static_cast<std::size_t>(b)].length() == 1);
         r.arm("x", rec::off);
         r.arm("x", rec::step);
         r.setDuo(false);
         play(target, true, 50), play(target, false, 50);
         r.tie(target);
         r.tie(target);
-        ck("step by step: TIE makes it longer", roll.findAt(2, 50) >= 0 && roll.notes()[static_cast<std::size_t>(roll.findAt(0, 50))].length == 3 && r.cursor("x") == 3);
+        ck("step by step: TIE makes it longer", roll.findAt(2, 50) >= 0 && roll.notes()[static_cast<std::size_t>(roll.findAt(0, 50))].length() == 3 && r.cursor("x") == 3);
     }
     {   // the roll, polyphonic
         SynthPattern roll;
@@ -196,7 +196,7 @@ int main()
         rec::RollTarget target(roll, [&] { return tick; }, 0.5 / 24.0);
         const auto has = [&](int step, int note, int length) {
             const int k = roll.findAt(step, note);
-            return k >= 0 && roll.notes()[static_cast<std::size_t>(k)].start == step && roll.notes()[static_cast<std::size_t>(k)].length == length;
+            return k >= 0 && roll.notes()[static_cast<std::size_t>(k)].start() == step && roll.notes()[static_cast<std::size_t>(k)].length() == length;
         };
         r.arm("x", rec::off);
         r.arm("x", rec::step);

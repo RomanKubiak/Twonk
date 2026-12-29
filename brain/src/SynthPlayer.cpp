@@ -4,161 +4,123 @@
 #include <cmath>
 
 namespace {
-/// Walking more steps than this after a stall is pointless - just resync.
-constexpr std::int64_t maxCatchUp = 64;
+std::size_t clampVoice(int voice) { return static_cast<std::size_t>(std::clamp(voice, 0, SynthPlayer::voiceCount - 1)); }
 }  // namespace
 
-SynthPlayer::SynthPlayer() = default;
+SynthPattern& SynthPlayer::pattern(int voice) { return patterns[clampVoice(voice)]; }
+const SynthPattern& SynthPlayer::pattern(int voice) const { return patterns[clampVoice(voice)]; }
+double SynthPlayer::heard(int voice) const { return voices[clampVoice(voice)].position; }
+int SynthPlayer::currentStep(int voice) const { return static_cast<int>(std::floor(heard(voice))); }
+bool SynthPlayer::muted(int voice) const { return voices[clampVoice(voice)].mute; }
+void SynthPlayer::setMuted(int voice, bool mute) { voices[clampVoice(voice)].mute = mute; }
+void SynthPlayer::setPoly(int voice, bool on) { voices[clampVoice(voice)].poly = on; }
+bool SynthPlayer::poly(int voice) const { return voices[clampVoice(voice)].poly; }
 
-SynthPattern& SynthPlayer::pattern(int voice)
+bool SynthPlayer::sounding(int voice, std::uint32_t id) const
 {
-    return patterns[static_cast<std::size_t>(std::clamp(voice, 0, voiceCount - 1))];
+    const auto& on = voices[clampVoice(voice)].on;
+    return std::any_of(on.begin(), on.end(), [&](const Sounding& s) { return s.id == id; });
 }
 
-const SynthPattern& SynthPlayer::pattern(int voice) const
+void SynthPlayer::letGo(int voice, const Sounding& s, std::int64_t frame, std::int64_t now, Out& out)
 {
-    return patterns[static_cast<std::size_t>(std::clamp(voice, 0, voiceCount - 1))];
+    // never before its own start, which may still be on its way
+    frame = std::max(frame, s.frame + 32);
+    const std::uint64_t at = frame <= now ? 0 : static_cast<std::uint64_t>(frame);
+    if (s.pitch >= 0) out.off(voice, s.pitch, at);
+    if (s.key != 0) out.end(voice, s.key, at);
 }
 
-int SynthPlayer::currentStep(int voice) const
+/// Ends and the steps of drawn lines up to @p tick.
+void SynthPlayer::advance(int voice, double tick, Out& out, std::int64_t now, const TransportLine::Snapshot& line)
 {
-    return voices[static_cast<std::size_t>(std::clamp(voice, 0, voiceCount - 1))].step;
-}
-
-bool SynthPlayer::muted(int voice) const
-{
-    return voices[static_cast<std::size_t>(std::clamp(voice, 0, voiceCount - 1))].mute;
-}
-
-void SynthPlayer::setMuted(int voice, bool mute)
-{
-    voices[static_cast<std::size_t>(std::clamp(voice, 0, voiceCount - 1))].mute = mute;
-}
-
-void SynthPlayer::setPoly(int voice, bool on) { voices[static_cast<std::size_t>(std::clamp(voice, 0, voiceCount - 1))].poly = on; }
-
-bool SynthPlayer::poly(int voice) const { return voices[static_cast<std::size_t>(std::clamp(voice, 0, voiceCount - 1))].poly; }
-
-void SynthPlayer::setDiverted(int voice, bool on)
-{
-    VoiceState& v = voices[static_cast<std::size_t>(std::clamp(voice, 0, voiceCount - 1))];
-    v.divert = on;
-}
-
-bool SynthPlayer::diverted(int voice) const
-{
-    return voices[static_cast<std::size_t>(std::clamp(voice, 0, voiceCount - 1))].divert;
-}
-
-int SynthPlayer::divertedNote(int voice) const
-{
-    return voices[static_cast<std::size_t>(std::clamp(voice, 0, voiceCount - 1))].lastNote;
-}
-
-void SynthPlayer::releaseDue(int voice, std::int64_t absStep, OdysseyLink& link)
-{
-    VoiceState& v = voices[static_cast<std::size_t>(voice)];
-    for (Sounding& s : v.sounding) {
-        if (s.pitch < 0 || s.endStep > absStep) continue;
-        if (!v.divert) link.noteOff(voice, s.pitch);
-        s.pitch = -1;
-    }
-}
-
-void SynthPlayer::startAt(int voice, std::int64_t absStep, OdysseyLink& link)
-{
-    VoiceState& v = voices[static_cast<std::size_t>(voice)];
     const SynthPattern& p = patterns[static_cast<std::size_t>(voice)];
-    const int step = static_cast<int>(absStep % p.length());
-    v.step = step;
-    if (v.mute) return;
-
-    p.soundingAt(step, scratch);
-    for (int index : scratch) {
-        const SynthPattern::Note& n = p.notes()[static_cast<std::size_t>(index)];
-
-        // A drawn note is one note whose pitch moves. The board has no way yet to bend a
-        // held note, so the pitch is followed by releasing and re-pressing when the line
-        // crosses into the next semitone - and only then, so a flat stretch of the line
-        // is one held note rather than a note per step.
-        if (n.glides() && step > n.start && step < n.end()) {
-            const int now = static_cast<int>(std::lround(n.pitchAt(step)));
-            const int before = static_cast<int>(std::lround(n.pitchAt(step - 1)));
-            if (now == before) continue;                // the line has not moved a semitone
-            for (Sounding& s : v.sounding) {
-                if (s.pitch != before) continue;
-                if (!v.divert) {
-                    link.noteOff(voice, s.pitch);
-                    link.noteOn(voice, now, n.velocity);
-                } else {
-                    v.lastNote = now;
-                }
-                s.pitch = now;
-                break;
+    std::vector<Sounding>& on = voices[static_cast<std::size_t>(voice)].on;
+    const double tps = p.ticksPerStep(), perFine = tps / SynthPattern::fine, hair = 0.001 * line.rate;
+    for (std::size_t i = 0; i < on.size();) {
+        Sounding& s = on[i];
+        const SynthPattern::Note* n = p.find(s.id);
+        const double end = n ? s.from + n->span * perFine : -1.0;   // deleted: it ends now
+        // A drawn note is one note whose pitch moves. The board has no way yet to bend a held note, so the pitch is
+        // followed by releasing and re-pressing when the line crosses into the next semitone - and only then, so a flat
+        // stretch of the line is one held note rather than a note per step.
+        if (n && n->glides() && s.pitch >= 0)
+            while (s.from + (s.glided + 1) * tps <= std::min(tick, end - 1e-6) + 1e-9) {
+                ++s.glided;
+                const int to = static_cast<int>(std::lround(n->pitchIn(s.glided)));
+                if (to == s.pitch) continue;
+                const auto frame = static_cast<std::int64_t>(std::llround(line.frameAt(s.from + s.glided * tps)));
+                const std::uint64_t at = frame <= now ? 0 : static_cast<std::uint64_t>(frame);
+                out.off(voice, s.pitch, at == 0 ? 0 : static_cast<std::uint64_t>(std::max<std::int64_t>(1, frame - static_cast<std::int64_t>(hair))));
+                out.on(voice, to, s.velocity, at);
+                s.pitch = to;
             }
+        if (end > tick + 1e-6) {
+            ++i;
             continue;
         }
-
-        if (n.start != step) continue;                  // only notes that begin here
-        if (!v.poly && !p.audibleAt(index, step)) continue;        // the board would not sound it anyway
-
-        Sounding* slot = nullptr;
-        for (Sounding& s : v.sounding)
-            if (s.pitch < 0) { slot = &s; break; }
-        if (slot == nullptr) continue;                  // more than the voice can hold
-
-        const int pitch = n.glides() ? static_cast<int>(std::lround(n.pitchAt(step))) : n.pitch;
-        if (v.divert)
-            v.lastNote = pitch;         // the sequencer reads this as a transposition
-        else
-            link.noteOn(voice, pitch, n.velocity);
-        slot->pitch = pitch;
-        slot->endStep = absStep + n.length;
+        letGo(voice, s, n ? static_cast<std::int64_t>(std::llround(line.frameAt(end) - hair)) : 0, now, out);
+        on.erase(on.begin() + static_cast<std::ptrdiff_t>(i));
     }
 }
 
-void SynthPlayer::update(std::int64_t tick, bool running, OdysseyLink& link)
+void SynthPlayer::pump(Out& out, std::int64_t now, std::int64_t horizon, const TransportLine::Snapshot& line)
 {
-    if (!running) {
-        if (wasRunning) stopAll(link);
-        wasRunning = false;
-        lastTick = -1;
-        for (VoiceState& v : voices) v.step = -1;
+    lastNow = now;
+    if (!line.running) {
+        if (going) silence(out);
+        for (VoiceState& v : voices) v.position = -1.0;
         return;
     }
-
-    if (!wasRunning) {          // starting: line up without firing the whole roll
-        wasRunning = true;
-        lastTick = tick - 1;
-    }
-
+    const double nowTick = line.tickAt(now), until = line.tickAt(horizon), slack = 0.1 * line.rate * line.ticksPerFrame();
+    if (going && (doneTo > until + slack || doneTo < nowTick - slack)) silence(out);   // a jump, a stall
+    if (!going) doneTo = nowTick - 1e-5;
+    going = true;
     for (int voice = 0; voice < voiceCount; ++voice) {
         const SynthPattern& p = patterns[static_cast<std::size_t>(voice)];
-        const int perStep = p.ticksPerStep();
-        const std::int64_t nowStep = tick / perStep;
-        const std::int64_t thenStep = lastTick < 0 ? nowStep - 1 : lastTick / perStep;
-        if (nowStep == thenStep) {
-            // no new step for this voice, but a note may still be due to end
-            releaseDue(voice, nowStep, link);
-            continue;
+        VoiceState& v = voices[static_cast<std::size_t>(voice)];
+        const double perFine = static_cast<double>(p.ticksPerStep()) / SynthPattern::fine, period = static_cast<double>(p.fineLength()) * perFine;
+        v.position = nowTick < 0.0 ? -1.0 : std::fmod(nowTick, period) / p.ticksPerStep();
+        hits.clear();
+        if (!v.mute && until > doneTo)
+            for (int i = 0; i < static_cast<int>(p.notes().size()); ++i) {
+                const SynthPattern::Note& n = p.notes()[static_cast<std::size_t>(i)];
+                if (n.at >= p.fineLength()) continue;   // past the roll's end
+                const double at = n.at * perFine;
+                for (double k = std::max(0.0, std::floor((doneTo - at) / period)); k * period + at <= until; k += 1.0)
+                    if (const double tick = k * period + at; tick > doneTo) hits.push_back({tick, i});
+            }
+        std::stable_sort(hits.begin(), hits.end(), [](const Hit& a, const Hit& b) { return a.tick < b.tick; });
+        for (const Hit& h : hits) {
+            advance(voice, h.tick, out, now, line);
+            const SynthPattern::Note& n = p.notes()[static_cast<std::size_t>(h.index)];
+            const bool plays = !(n.sound.on() && n.sound.alone);
+            if (plays && !v.poly && !p.audible(h.index) && !n.sound.on() && n.events.empty()) continue;   // the board would not sound it
+            const auto frame = std::max<std::int64_t>(1, std::llround(line.frameAt(h.tick)));
+            Sounding s;
+            s.id = n.id, s.velocity = n.velocity, s.from = h.tick, s.frame = frame;
+            s.pitch = plays && (v.poly || p.audible(h.index)) ? static_cast<int>(std::lround(n.pitchIn(0))) : -1;
+            if (v.on.size() >= static_cast<std::size_t>(maxSounding)) continue;   // more than the voice can hold
+            for (std::size_t i = 0; i < v.on.size();) {   // the same key, or the note's last time round
+                Sounding& o = v.on[i];
+                if (o.id != n.id && (s.pitch < 0 || o.pitch != s.pitch)) { ++i; continue; }
+                letGo(voice, o, frame - static_cast<std::int64_t>(0.001 * line.rate), now, out);
+                v.on.erase(v.on.begin() + static_cast<std::ptrdiff_t>(i));
+            }
+            if (n.sound.on() || !n.events.empty()) out.begin(voice, n, s.key = ++keys, static_cast<std::uint64_t>(frame));
+            if (s.pitch >= 0) out.on(voice, s.pitch, n.velocity, static_cast<std::uint64_t>(frame));
+            v.on.push_back(s);
         }
-        const std::int64_t from = std::max(thenStep + 1, nowStep - maxCatchUp);
-        for (std::int64_t s = from; s <= nowStep; ++s) {
-            releaseDue(voice, s, link);
-            startAt(voice, s, link);
-        }
+        advance(voice, until, out, now, line);
     }
-    lastTick = tick;
+    doneTo = std::max(doneTo, until);
 }
 
-void SynthPlayer::stopAll(OdysseyLink& link)
+void SynthPlayer::silence(Out& out)
 {
     for (int voice = 0; voice < voiceCount; ++voice) {
-        VoiceState& v = voices[static_cast<std::size_t>(voice)];
-        for (Sounding& s : v.sounding) {
-            if (s.pitch < 0) continue;
-            if (!v.divert) link.noteOff(voice, s.pitch);
-            s.pitch = -1;
-        }
+        for (const Sounding& s : voices[static_cast<std::size_t>(voice)].on) letGo(voice, s, 0, lastNow, out);
+        voices[static_cast<std::size_t>(voice)].on.clear();
     }
+    going = false;
 }

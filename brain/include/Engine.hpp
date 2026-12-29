@@ -185,6 +185,7 @@ public:
     SynthCell<Pif>& pif(int index);
     SynthCell<Laika>& laika(int index);
     SynthCell<Lama>& lama(int index);
+    class NoteSampler& noteSampler();   ///< the sounds linked to the piano roll's notes, on the racks' mixer tracks
     SlicerCell& slicerCell();    ///< the LOOP page's SLICER, its cell (mixer track ChannelMixer::slicerTrack)
     Slicer& slicer();            ///< ... and its kit (the control thread's)
     void setCells(CellRack* rack);   ///< @brief What runs the POLY page's synth (mixer track ChannelMixer::polyTrack); null: none. Not owned.

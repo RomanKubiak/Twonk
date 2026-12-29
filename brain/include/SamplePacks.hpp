@@ -106,6 +106,9 @@ public:
     /// @brief Whether any machine was found.
     bool empty() const { return machineList.empty(); }
 
+    /// @brief The WAV a sound is at its loudest, "" when there is none (its drive went).
+    std::string sampleOf(int machine, int sound) const;
+
     /// @brief Clamp a machine index to a valid range (or -1 when empty).
     int clampMachine(int machine) const;
 

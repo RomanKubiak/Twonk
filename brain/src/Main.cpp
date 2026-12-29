@@ -20,7 +20,6 @@ void printUsage(const char* program)
                 "  --play                  start the transport at launch\n"
                 "  --expand N              open the properties of track N (0-based)\n"
                 "  --view NAME             start on a view (sampler, drumsynth, synth, mixer, video, settings)\n"
-                "  --synthTab N            SYNTH tab: 0 roll, 1 seq, 2 route, 3 vco, 4 lfo, 5 vcf, 6 mix, 7 env, 8 fx\n"
                 "  --settings-tab N        SETTINGS tab: 0 audio, 1 midi, 2 control, 3 locations, 4 ui\n"
                 "  --dark                  start in the dark theme (for screenshots; the setting is in SETTINGS > UI)\n"
                 "  --seq-notes             start with the step sequencer playing the synth\n"
@@ -95,8 +94,6 @@ int main(int argc, char** argv)
             options.addTracks.emplace_back(argv[++i]);
         } else if (std::strcmp(arg, "--synth-page") == 0 && hasValue) {
             options.synthPage = std::atoi(argv[++i]);
-        } else if (std::strcmp(arg, "--synthTab") == 0 && hasValue) {
-            options.synthTab = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--dark") == 0) {
             options.dark = true;
         } else if (std::strcmp(arg, "--settings-tab") == 0 && hasValue) {

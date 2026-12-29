@@ -14,7 +14,7 @@ TESTS = test_locks test_xypad test_clockin test_keyarp test_recorder test_keytri
         test_drone test_swarmatron test_proone test_proone_board test_mc202 test_wasp test_pif test_lama test_polyseq test_additive test_schaltwerk \
         test_2k2m test_spring test_hive test_alienator test_mididecode test_videofx test_cell test_cellui \
         test_cellrack test_alienator_cell test_vacmod_cell test_2k2m_cell test_spring_cell test_bbd \
-        test_inserts_cell test_screens test_synth_cell test_drop test_grains test_tresonator test_glitch test_openrig test_sher test_tuner test_resonator test_comb test_delay test_insert_sounds test_slicer test_ps101 test_filter test_metasonix test_lemus test_arcade test_machina test_machina_cell
+        test_inserts_cell test_screens test_synth_cell test_roll test_drop test_grains test_tresonator test_glitch test_openrig test_sher test_tuner test_resonator test_comb test_delay test_insert_sounds test_slicer test_ps101 test_filter test_metasonix test_lemus test_arcade test_machina test_machina_cell
 
 # These need a ROM that is not in the repository (cells/ROMS.md): left out without it.
 LX_BANKS = $(and $(wildcard ../cells/lex224/upstream/native-hall/desktop/runtime.hpp),$(wildcard ../cells/lex224/rom/lex224.bank),$(wildcard ../cells/lex224/rom/lex224xl.bank))
@@ -114,7 +114,7 @@ test_synth: test_synth.cpp link_stub.cpp ../src/SynthPattern.cpp ../src/SynthPla
 
 # The session needs rather more of the app: the sequencer, parameters, packs
 # and the visualizer routing it also serialises.
-SESSION_SRC = ../src/ModMatrix.cpp ../src/Session.cpp ../src/KeyArp.cpp ../src/PolySeq.cpp ../src/NoteRecorder.cpp ../src/StepSeq.cpp ../src/Tb303Bank.cpp ../src/Mc202.cpp ../src/Seq1601.cpp ../src/Sequencer.cpp ../src/Groove.cpp ../src/Track.cpp ../src/Parameters.cpp \
+SESSION_SRC = ../src/ModMatrix.cpp ../src/Session.cpp ../src/KeyArp.cpp ../src/PolySeq.cpp ../src/NoteLinks.cpp ../src/NoteRecorder.cpp ../src/StepSeq.cpp ../src/Tb303Bank.cpp ../src/Mc202.cpp ../src/Seq1601.cpp ../src/Sequencer.cpp ../src/Groove.cpp ../src/Track.cpp ../src/Parameters.cpp \
               ../src/SamplePacks.cpp ../../eyes/video/src/VideoControl.cpp ../src/ModSources.cpp \
               ../../eyes/video/src/OscSender.cpp ../src/SynthPatches.cpp ../src/SynthPattern.cpp \
               ../src/SynthPlayer.cpp ../src/XyPad.cpp
@@ -127,6 +127,11 @@ test_videofx: test_videofx.cpp link_stub.cpp $(SESSION_SRC) $(wildcard ../includ
 
 test_groove: test_groove.cpp ../src/Groove.cpp ../src/Track.cpp ../include/Groove.hpp ../include/Track.hpp
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_groove.cpp ../src/Groove.cpp ../src/Track.cpp
+
+# the piano roll's tools, what its notes hold and the sounds they start
+ROLL_SRC = ../src/RollTools.cpp ../src/SynthPattern.cpp ../src/Groove.cpp ../src/NoteLinks.cpp ../src/NoteSampler.cpp ../src/Parameters.cpp
+test_roll: test_roll.cpp $(ROLL_SRC) ../include/RollTools.hpp ../include/SynthPattern.hpp ../include/NoteLinks.hpp ../include/NoteSampler.hpp
+	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_roll.cpp $(ROLL_SRC)
 
 test_seq: test_seq.cpp link_stub.cpp ../src/NoteRoutes.cpp ../src/Seq1601.cpp ../src/SynthPatches.cpp \
           ../src/SynthPattern.cpp ../src/SynthPlayer.cpp $(wildcard ../include/*.hpp)

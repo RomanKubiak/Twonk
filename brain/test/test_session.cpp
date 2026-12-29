@@ -140,7 +140,7 @@ int main()
     const auto& other = synth2.pattern(1).notes();
     const auto line = std::find_if(other.begin(), other.end(), [](const auto& n) { return n.glides(); });
     ck("a note on another voice came back", other.size() == 2 && std::any_of(other.begin(), other.end(), [](const auto& n) { return !n.glides(); }));
-    ck("a drawn line came back as one moving note", line != other.end() && line->length == 3);
+    ck("a drawn line came back as one moving note", line != other.end() && line->length() == 3);
     ck("and its pitches between the semitones survived the trip",
        line != other.end() && line->pitchAt(3) == 60.5f && line->pitchAt(4) == 62.25f);
     ck("the mute came back", synth2.muted(1) && !synth2.muted(0));
@@ -215,6 +215,28 @@ int main()
     }
 
     // --- junk must not be taken seriously -----------------------------------
+    {   // a note off the steps, with what it holds and the sound it starts
+        const std::string keep = session2.capture();
+        SynthPattern& p = synth2.pattern(0);
+        p.setLength(16);
+        SynthPattern::Note n;
+        n.at = 100, n.span = 50, n.pitch = 61, n.velocity = 77;
+        n.setEvent("midi:cc74", 0.25f), n.setEvent("transport.swing", 0.75f);
+        n.sound.source = SynthPattern::Sound::pack, n.sound.rack = 3, n.sound.bank = "tr808", n.sound.name = "long kick", n.sound.mode = SynthPattern::Sound::toggle;
+        n.sound.sync = false, n.sound.alone = true, n.sound.attack = 0.5f, n.sound.start = 0.25f, n.sound.tune = -5;
+        const std::uint32_t id = p.place(n);
+        n = *p.find(id);
+        const std::string rich = session2.capture();
+        p.clear();
+        session2.apply(rich);
+        const auto& back = synth2.pattern(0).notes();
+        const auto it = std::find_if(back.begin(), back.end(), [](const auto& x) { return x.at == 100; });
+        ck("a note between the steps comes back, its events and its sound", it != back.end() && it->span == 50 && it->pitch == 61 && it->velocity == 77 && it->events == n.events && it->sound == n.sound);
+        ck("and the file is the same again", session2.capture() == rich);
+        session2.setStanding([](const std::string&) { return std::optional<float>(); });
+        ck("a parameter no note holds is written as it is", session2.capture() == rich);
+        session2.apply(keep);
+    }
     session2.apply("note 99 0 60 1 100\npatch 9 19 100\npatch 0 60000 5\nroll 7 8 2 0\n");
     ck("records naming a voice that does not exist are ignored",
        synth2.pattern(0).notes().empty());

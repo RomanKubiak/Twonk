@@ -214,7 +214,8 @@ std::string Session::captureCore() const
                        packs.machines()[static_cast<std::size_t>(m)].sounds[static_cast<std::size_t>(s)].name + "\n";
             continue;
         }
-        std::snprintf(number, sizeof number, " %g\n", static_cast<double>(param.value()));
+        const float value = standing ? standing(param.id()).value_or(param.value()) : param.value();   // a note may hold it elsewhere just now
+        std::snprintf(number, sizeof number, " %g\n", static_cast<double>(value));
         out += "param " + param.id() + number;
     }
 
@@ -275,6 +276,35 @@ std::string Session::captureCore() const
     return out;
 }
 
+namespace {
+/// @brief A note of the roll as records: "note" or "glide" when it lies on whole steps, as before it could do otherwise; else
+///        "notex" with its place in fine parts. What it holds and the sound it starts follow, a line each.
+void appendNote(std::string& out, int voice, const SynthPattern::Note& n)
+{
+    const std::string v = std::to_string(voice) + " ";
+    const auto num = [](float x) { return formatValue(x); };
+    const bool whole = n.at % SynthPattern::fine == 0 && n.span % SynthPattern::fine == 0;
+    if (whole && !n.glides()) {
+        out += "note " + v + std::to_string(n.start()) + " " + std::to_string(n.pitch) + " " + std::to_string(n.length()) + " " + std::to_string(n.velocity) + "\n";
+    } else if (whole && n.length() == static_cast<int>(n.glide.size())) {
+        // A drawn note carries its line, one pitch per step, written as given so a
+        // line drawn between the semitones comes back between them.
+        out += "glide " + v + std::to_string(n.start()) + " " + std::to_string(n.velocity);
+        for (float semitone : n.glide) out += " " + num(semitone);
+        out += "\n";
+    } else {
+        out += "notex " + v + std::to_string(n.at) + " " + std::to_string(n.span) + " " + std::to_string(n.pitch) + " " + std::to_string(n.velocity);
+        for (float semitone : n.glide) out += " " + num(semitone);
+        out += "\n";
+    }
+    for (const SynthPattern::Event& e : n.events) out += "noteevent " + v + num(e.value) + " " + e.target + "\n";
+    if (const SynthPattern::Sound& s = n.sound; s.on())
+        out += "notesound " + v + std::to_string(s.source) + " " + std::to_string(s.rack) + " " + std::to_string(s.index) + " " + std::to_string(s.mode) + " " +
+               std::to_string((s.sync ? 1 : 0) + (s.around ? 2 : 0) + (s.keys ? 4 : 0) + (s.alone ? 8 : 0)) + " " + num(s.attack) + " " + num(s.decay) + " " + num(s.sustain) + " " +
+               num(s.release) + " " + num(s.level) + " " + num(s.start) + " " + std::to_string(s.tune) + " " + (s.bank.empty() ? "-" : s.bank) + " " + s.name + "\n";
+}
+}  // namespace
+
 /// @brief The synth voices: their rolls, and the patches the Core holds for the board.
 ///
 /// Only values that differ from the board's defaults are written, so a file stays small and
@@ -287,20 +317,7 @@ std::string Session::captureSynth() const
         const SynthPattern& roll = synth.pattern(v);
         out += "roll " + std::to_string(v) + " " + std::to_string(roll.length()) + " " +
                std::to_string(roll.division()) + " " + std::to_string(synth.muted(v) ? 1 : 0) + "\n";
-        for (const SynthPattern::Note& n : roll.notes()) {
-            if (!n.glides()) {
-                out += "note " + std::to_string(v) + " " + std::to_string(n.start) + " " +
-                       std::to_string(n.pitch) + " " + std::to_string(n.length) + " " +
-                       std::to_string(n.velocity) + "\n";
-                continue;
-            }
-            // A drawn note carries its line, one pitch per step, written as given so a
-            // line drawn between the semitones comes back between them.
-            out += "glide " + std::to_string(v) + " " + std::to_string(n.start) + " " +
-                   std::to_string(n.velocity);
-            for (float semitone : n.glide) out += " " + formatValue(semitone);
-            out += "\n";
-        }
+        for (const SynthPattern::Note& n : roll.notes()) appendNote(out, v, n);
     }
     // the board's patches are not written: they are the CTRLR page's ODDY instances' parameters now
     if (noteSources) out += noteSources->capture();
@@ -393,6 +410,7 @@ void Session::apply(const std::string& body)
     struct LegacyDiv { int voice; odyssey::Param id; std::uint16_t value; };
     struct NewDiv { int voice; odyssey::Param id; };
     std::vector<LegacyDiv> legacyDivs;
+    std::array<std::vector<SynthPattern::Note>, SynthPlayer::voiceCount> rolls;   // read whole, then put in
     std::vector<NewDiv> newDivs;
     std::vector<Track>& tracks = sequencer.tracks();
     for (Track& track : tracks) {
@@ -533,7 +551,37 @@ void Session::apply(const std::string& body)
             if (!(fields >> v >> step >> pitch >> length >> velocity) ||
                 v < 0 || v >= SynthPlayer::voiceCount)
                 continue;
-            synth.pattern(v).add(step, pitch, length, velocity);
+            if (step < 0 || pitch < SynthPattern::lowestPitch || pitch > SynthPattern::highestPitch) continue;
+            SynthPattern::Note n;
+            n.at = step * SynthPattern::fine, n.span = std::max(1, length) * SynthPattern::fine;
+            n.pitch = pitch, n.velocity = velocity;
+            rolls[static_cast<std::size_t>(v)].push_back(std::move(n));
+        } else if (kind == "notex") {
+            int v = -1;
+            SynthPattern::Note n;
+            if (!(fields >> v >> n.at >> n.span >> n.pitch >> n.velocity) || v < 0 || v >= SynthPlayer::voiceCount || n.at < 0)
+                continue;
+            float semitone = 0.0f;
+            while (fields >> semitone) n.glide.push_back(semitone);
+            rolls[static_cast<std::size_t>(v)].push_back(std::move(n));
+        } else if (kind == "noteevent") {   // of the note before it
+            int v = -1;
+            float value = 0.0f;
+            std::string target;
+            if (!(fields >> v >> value >> target) || v < 0 || v >= SynthPlayer::voiceCount || rolls[static_cast<std::size_t>(v)].empty())
+                continue;
+            rolls[static_cast<std::size_t>(v)].back().setEvent(target, value);
+        } else if (kind == "notesound") {
+            int v = -1, flags = 0;
+            SynthPattern::Sound s;
+            if (!(fields >> v >> s.source >> s.rack >> s.index >> s.mode >> flags >> s.attack >> s.decay >> s.sustain >> s.release >> s.level >> s.start >> s.tune >> s.bank) ||
+                v < 0 || v >= SynthPlayer::voiceCount || rolls[static_cast<std::size_t>(v)].empty())
+                continue;
+            s.source = std::clamp(s.source, 0, 2), s.rack = std::clamp(s.rack, 0, 7), s.mode = std::clamp(s.mode, 0, SynthPattern::Sound::modes - 1);
+            s.sync = (flags & 1) != 0, s.around = (flags & 2) != 0, s.keys = (flags & 4) != 0, s.alone = (flags & 8) != 0;
+            if (s.bank == "-") s.bank.clear();
+            std::getline(fields >> std::ws, s.name);
+            rolls[static_cast<std::size_t>(v)].back().sound = std::move(s);
         } else if (kind == "glide") {
             int v = -1, step = 0, velocity = 100;
             if (!(fields >> v >> step >> velocity) || v < 0 || v >= SynthPlayer::voiceCount)
@@ -541,7 +589,11 @@ void Session::apply(const std::string& body)
             std::vector<float> line;
             float semitone = 0.0f;
             while (fields >> semitone) line.push_back(semitone);
-            if (!line.empty()) synth.pattern(v).addGlide(step, line, velocity, false);
+            if (line.empty() || step < 0) continue;
+            SynthPattern::Note n;
+            n.at = step * SynthPattern::fine, n.span = static_cast<int>(line.size()) * SynthPattern::fine;
+            n.velocity = velocity, n.glide = std::move(line);
+            rolls[static_cast<std::size_t>(v)].push_back(std::move(n));
         } else if (kind == "patch") {
             std::string who;
             unsigned id = 0;
@@ -686,6 +738,8 @@ void Session::apply(const std::string& body)
         const int index = old.id == odyssey::Param::lfoDiv ? odyssey::legacyLfoDivision(six) : odyssey::legacyDivision(six);
         patches.set(old.voice, target, odyssey::paramFromValue(*to, static_cast<float>(index)));
     }
+    for (int v = 0; v < SynthPlayer::voiceCount; ++v)
+        if (!rolls[static_cast<std::size_t>(v)].empty()) synth.pattern(v).replace(std::move(rolls[static_cast<std::size_t>(v)]));
     if (pool == oldPool || !mixerCounted || mixerTracks == oldTrackCount(false, true))
         growMixer(pool == oldPool, oldTrackCount(pool == oldPool, mixerCounted), true, true);
     else if (mixerTracks == preGroupTrackCount || mixerTracks == preSlicerTrackCount)   // from before the groups or the SLICER

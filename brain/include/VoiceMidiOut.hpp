@@ -7,7 +7,7 @@ class Parameters;
 /// @file VoiceMidiOut.hpp
 /// @brief A board voice's MIDI OUT as two list controls, for the ROLL and 1601 headers.
 ///
-/// Apart from SynthView because that file uses the board's own ParamKind, which the core's
+/// In a file of its own because the board's pages use the board's own ParamKind, which the core's
 /// Parameters.hpp would collide with.
 
 /// @brief Draw voice @p voice's MIDI OUT (destination, channel) at @p pos.

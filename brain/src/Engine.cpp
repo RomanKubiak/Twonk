@@ -1,4 +1,6 @@
 #include "Engine.hpp"
+
+#include "NoteSampler.hpp"
 #include "CcLocks.hpp"
 #include "CellRack.hpp"
 #include "MasterTap.hpp"
@@ -114,6 +116,7 @@ struct Engine::Impl {
     DrumSynth drums;                        ///< The drum synth voices.
     std::array<Tb303, tb303Count> tb303;    ///< The 303s, each with its acid sequencer.
     std::vector<float> tb303Buffer = std::vector<float>(8192);    ///< one voice's block
+    NoteSampler noteSampler;                                      ///< the sounds linked to the roll's notes
     Looper looper;                                                ///< the LOOP page
     ModEngine mods;                                               ///< the MOD page's LFOs and envelopes
     std::array<Drone, Engine::droneCount> drones;                 ///< the DRONE page's grain synth
@@ -547,11 +550,12 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
     }
     clock.lap(4);  // acid (the 303s)
     // the looper's racks, each through its own mixer track
+    impl->noteSampler.begin(blockStart, static_cast<double>(device->sampleRate));
     for (int r = 0; r < Looper::maxRacks; ++r) {
-        if (!impl->looper.rackActive(r))
-            continue;
         const ma_uint32 n = std::min<ma_uint32>(frameCount, static_cast<ma_uint32>(impl->loopLeft.size()));
-        impl->looper.render(r, impl->loopLeft.data(), impl->loopRight.data(), n);
+        impl->looper.render(r, impl->loopLeft.data(), impl->loopRight.data(), n);   // silence when it has nothing
+        if (!impl->noteSampler.render(r, impl->loopLeft.data(), impl->loopRight.data(), n) && !impl->looper.rackActive(r))   // and what notes of the roll started
+            continue;
         impl->mixer.addTrack(ChannelMixer::loopTrack(r), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
     }
     clock.lap(5);  // loops
@@ -1285,6 +1289,7 @@ ModEngine& Engine::mods()
     return impl->mods;
 }
 
+NoteSampler& Engine::noteSampler() { return impl->noteSampler; }
 Looper& Engine::looper()
 {
     return impl->looper;
