@@ -1,5 +1,7 @@
 # delay: the DELAY, a digital delay with four taps
 
+[![Listen: DELAY, Dub Echo](../../manual/sounds/fx-delay.avif)](../../manual/sounds/fx-delay.webm)
+
 One line of 40 s, read at up to four places at once. Each tap has its own time, level, side, filter and way back into
 the line. The times are in time with the core's clock or free. The code is written here. The usual set of a plug-in
 delay (time, sync with dotted, triplet and quintuplet lengths, feedback, spread, modulation) was looked up in

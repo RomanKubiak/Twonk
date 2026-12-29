@@ -1,5 +1,7 @@
 # tresonator: the T-RESONATOR insert
 
+[![Listen: T-RESONATOR, Filters Talking](../../manual/sounds/fx-tresonator.avif)](../../manual/sounds/fx-tresonator.webm)
+
 Two ladder filters and two delay lines, each fed by the others, in an insert slot (see
 [cells.md](../cells.md)): filter, echo, flanger, resonating pipes, reverb, and an instrument of its own,
 since most settings of it sound without any input.

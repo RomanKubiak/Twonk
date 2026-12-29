@@ -1,5 +1,7 @@
 # comb: the COMB insert
 
+[![Listen: COMB, Tuned E3 Drone](../../manual/sounds/fx-comb.avif)](../../manual/sounds/fx-comb.webm)
+
 NULL JSFX's Comb Filter (Christos Koulaxizis, MIT) in any insert slot (see [cells.md](../cells.md)): a
 copy of the sound one period of FREQ late, added once or fed back, so it peaks at FREQ and its harmonics.
 

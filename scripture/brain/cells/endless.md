@@ -1,5 +1,7 @@
 # endless: the ENDLESS, a sustainer for notes that stay
 
+[![Listen: ENDLESS, Long Lead on a guitar](../../manual/sounds/fx-endless.avif)](../../manual/sounds/fx-endless.webm)
+
 A guitar pedal's sustainer is a compressor: it lifts what is still there, and the note ends when the string goes
 under the noise. ENDLESS has that, and behind it a second sustainer that does not need the string: it finds the
 note's partials (a transform of 85 ms, 47 times a second) and keeps a sine for each. While the string sounds, a sine

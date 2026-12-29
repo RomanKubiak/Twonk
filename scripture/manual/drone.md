@@ -15,6 +15,8 @@ You can turn all three on and leave them: they do not need the transport.
 
 ![The DRONE page](images/drone.png)
 
+[![Listen: DRONE, grains of a table, then as a wavetable](sounds/drone-drone.avif)](sounds/drone-drone.webm)
+
 Quick start: tap OFF so that it reads ON. It plays a built-in table at once. Then drag on the picture.
 
 ### GRAIN and WAVETABLE
@@ -79,6 +81,8 @@ SPREAD on CHORD TONES. A frozen voice: LIVE INPUT, FREEZE, SCATTER low.
 
 ![The SWARM](images/drone-swarm.png)
 
+[![Listen: SWARM, eight oscillators drift apart and come back](sounds/drone-swarm.avif)](sounds/drone-swarm.webm)
+
 After the Dewanatron Swarmatron. Eight oscillators play almost the same note. The upper ribbon moves them all; the
 lower ribbon pulls them apart into a chord.
 
@@ -130,6 +134,8 @@ one note opens into eight.
 ## PARTIALS
 
 ![PARTIALS](images/drone-partials.png)
+
+[![Listen: PARTIALS, a chord out of sines, STRETCH turning it to bells](sounds/drone-partials.avif)](sounds/drone-partials.webm)
 
 PARTIALS builds a sound from pure tones, one for each harmonic. You set how loud they are as a whole shape.
 

@@ -1,5 +1,9 @@
 # lama: the ACID LAMA
 
+[![Listen: ACID LAMA, the monk](../../manual/sounds/acid-lama.avif)](../../manual/sounds/acid-lama.webm)
+
+[![Listen: THE SINGERS, soprano, tenor, growler, screamer](../../manual/sounds/acid-lama-singers.avif)](../../manual/sounds/acid-lama-singers.webm)
+
 A singing monk on the ACID page, and six singers made from recordings: one voice that sings vowels, played on the keys or with a finger on his pad, and put
 through what the rest of the page is for. [Lama.hpp](../../../brain/src/ACID/LAMA/Lama.hpp),
 [Lama.cpp](../../../brain/src/ACID/LAMA/Lama.cpp), the recorded singers

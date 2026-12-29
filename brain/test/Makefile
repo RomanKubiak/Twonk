@@ -842,3 +842,11 @@ test_recorder: test_recorder.cpp ../src/NOTES/NoteRecorder.cpp ../src/NOTES/Step
 # the drums tuned by a Machinedrum
 test_machina: test_machina.cpp $(wildcard ../src/DRUMS/MACHINA/*.hpp)
 	$(PROGRAM) -O2 -g -std=c++20 -Wall -Wextra -Werror $(SAN) $(INC) -I../src/DRUMS/MACHINA -o $@ test_machina.cpp
+
+# What plays the manual's sound examples (../tools/sounds/sounds.py): the brain's instruments from a written score. The cells
+# are the desktop build's: TWONK_CELLS=../build/host/cells.
+RENDER_SRC = $(sort $(DRUMS_SRC) $(AD)/AcousticDrum.cpp $(CHIP_SRC) ../src/ACID/MC202/Mc202.cpp ../src/ACID/TB303/Tb303.cpp ../src/DRONE/Additive.cpp ../src/DRONE/Drone.cpp ../src/DRONE/Swarmatron.cpp)
+render_jacks.o: ../tools/sounds/jacks.cpp $(wildcard $(RK)/*.*)
+	$(CXX) $(RK_FLAGS) $(INC) -c -o $@ $<
+render_sounds: ../tools/sounds/render.cpp $(RENDER_SRC) $(LAMA_VOICES) render_jacks.o $(RK_FV1) chipemu.a open303.a
+	$(PROGRAM) -O2 -g -std=c++17 -Wall -Wextra $(INC) $(CHIP_INC) -isystem ../third_party/open303/Source/DSPCode -I$(NB)/upstream -I$(AD) -o $@ $< $(RENDER_SRC) $(NB)/upstream/dsp/CowbellEngine.cpp $(NB)/upstream/dsp/CowbellVoice.cpp render_jacks.o $(RK_FV1) chipemu.a open303.a -lpthread -ldl

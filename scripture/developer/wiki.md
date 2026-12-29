@@ -27,6 +27,28 @@ broken references.
 They land in `scripture/manual/images/`. In a page: `![The mixer](images/mix.png)`. The third field is where else the wiki shows it: a picture
 with `brain/src/MIXER` is on that folder's page of the source reference, one with `brain/src/MIXER/RIOT` also under RIOT's title.
 
+## Sounds
+
+The pictures with a triangle in the manual and on the cells' pages lead to sound examples. They are played, not recorded:
+[scores.py](../../brain/tools/sounds/scores.py) has a short score for each, [render.cpp](../../brain/tools/sounds/render.cpp) plays it through
+the instrument's own code faster than real time, and [sounds.py](../../brain/tools/sounds/sounds.py) evens the loudness, draws the picture and
+writes the links into the pages.
+
+    brain/build.sh host
+    (cd brain/test && make JOBS=8 render_sounds)
+    brain/tools/sounds/sounds.py                       # all of them, under a minute
+    brain/tools/sounds/sounds.py fx-riot acid-303      # these two
+    brain/test/render_sounds --values cell riot        # what a score can set (with TWONK_CELLS=brain/build/host/cells)
+
+They land in `scripture/manual/sounds/`: `NAME.webm`, Opus with the picture as its video track, and `NAME.avif`, the picture. A new effect or
+synth gets an entry in `scores.py`; an effect is heard dry first, then with it. Only phrases go in, never a single raw sound of a machine
+whose ROM belongs to somebody. A machine whose ROM is missing keeps the example it had. Listen to what you changed: the script only
+finds silence.
+
+GitHub shows the pictures in a wiki but plays no sound there: it removes `<audio>`, and blocks media that come from a repository. So a
+picture leads to its file, which is downloaded. `sounds.py --page DIR` makes a web page with players for all of them; when that is on the web
+somewhere, put its address into `PLAYER` in [wiki.py](../tools/wiki.py) and the pictures lead there instead.
+
 ## The wiki
 
     scripture/tools/wiki.py --check           # -> build/wiki

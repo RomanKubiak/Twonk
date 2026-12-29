@@ -1,5 +1,7 @@
 # pif: the PIF
 
+[![Listen: PIF, a tune with VIBRATO](../../manual/sounds/acid-pif.avif)](../../manual/sounds/acid-pif.webm)
+
 The ACID page's PIF ([Pif.hpp](../../../brain/src/ACID/PIF/Pif.hpp),
 [Pif.cpp](../../../brain/src/ACID/PIF/Pif.cpp)) in a process of its own:
 [main.cpp](../../../brain/src/ACID/PIF/main.cpp). It is one of the [instrument cells](../cells.md#instruments-abi-10): started while the synth is there and on,

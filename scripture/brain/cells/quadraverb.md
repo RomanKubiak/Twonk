@@ -1,5 +1,7 @@
 # quadraverb: the QUADRAVERB insert
 
+[![Listen: QUADRAVERB, its first program: EQ, chorus, delay and reverb](../../manual/sounds/fx-quadraverb.avif)](../../manual/sounds/fx-quadraverb.webm)
+
 The Alesis QuadraVerb Plus in any insert slot (see [cells.md](../cells.md)): the unit's own firmware
 (v2.03) run on lemus's model of its processor, effects chip and analog stages (AGPL-3.0). All of its eight
 configurations, ninety programs, eight taps, eight MIDI modulators and its sampler.

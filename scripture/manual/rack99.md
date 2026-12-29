@@ -39,6 +39,12 @@ a panel.
 
 ![The list of patches](images/rack99-patches.png)
 
+[![Listen: ACID BOX, a saw, a filter, an envelope and their cables](sounds/rack99-acid.avif)](sounds/rack99-acid.webm)
+
+[![Listen: STRING IN A HALL, noise in a bucket brigade, and a reverb](sounds/rack99-string.avif)](sounds/rack99-string.webm)
+
+[![Listen: A BUG IN THE ROOM, a woggle bug wanders about, nobody plays](sounds/rack99-bug.avif)](sounds/rack99-bug.webm)
+
 A patch replaces the whole rack. Two things stay, because they belong to the project: which mixer strips the rack
 listens to, and where CV > MIDI sends its notes.
 

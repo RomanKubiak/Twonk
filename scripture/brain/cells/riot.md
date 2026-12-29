@@ -1,5 +1,7 @@
 # riot: the RIOT, a drum compressor with teeth
 
+[![Listen: RIOT, Break Smasher](../../manual/sounds/fx-riot.avif)](../../manual/sounds/fx-riot.webm)
+
 After what Audio Damage's [Rough Rider](https://www.kvraudio.com/product/rough-rider-3-by-audio-damage) is liked for:
 one big needle, a squeeze that adds dirt and warmth, pumping. Remade for drums; none of its code or looks are used.
 

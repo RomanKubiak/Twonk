@@ -1,5 +1,7 @@
 # resonator: the RESONATOR insert
 
+[![Listen: RESONATOR, Glass Marimba, struck by drums](../../manual/sounds/fx-resonator.avif)](../../manual/sounds/fx-resonator.webm)
+
 Mutable Instruments Rings in any insert slot (see [cells.md](../cells.md)), as Little Fish Audio's
 Resonator plugin plays it: what comes in rings the strings or the modes, or its own exciter plays them.
 GPL-3.0-or-later, in its own process, like OPENRIG

@@ -1,5 +1,7 @@
 # valve: a synthesizer of vacuum tubes, on the POLY page
 
+[![Listen: VALVE, Triode Acid, Glass Lead, Old Tubes](../../manual/sounds/poly-valve.avif)](../../manual/sounds/poly-valve.webm)
+
 Twonk's own instrument (see [cells.md](../cells.md)): two tube oscillators and a sub, a ring modulator, noise, a mixer,
 a tube filter and a tube VCA; three envelopes and two LFOs that are not tubes. Two notes at once. It is drawn as a circuit
 that can be built, and every tube, op-amp, diode and transformer in it can be changed for another while it plays.

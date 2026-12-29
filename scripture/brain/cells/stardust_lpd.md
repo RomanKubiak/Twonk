@@ -1,5 +1,7 @@
 # stardust_lpd: the STARDUST insert
 
+[![Listen: STARDUST, Crushed Bands](../../manual/sounds/fx-stardust_lpd.avif)](../../manual/sounds/fx-stardust_lpd.webm)
+
 The STARDUST insert type runs through this cell (see [cells.md](../cells.md)). It replaces the
 old path through a Windows laptop running the Stardust VST over the core's USB gadget; that
 path, the gadget and `limbs/stardust/` were removed on 2026-12-13.

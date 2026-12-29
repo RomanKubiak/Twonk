@@ -32,6 +32,8 @@ A synth that is switched off costs no computing time. Switch off or remove what 
 
 ## The 303s
 
+[![Listen: TB-303, a pattern while CUTOFF and ENV MOD turn](sounds/acid-303.avif)](sounds/acid-303.webm)
+
 ### The head of a panel
 
 | Control | What it does |
@@ -131,6 +133,8 @@ When you like a pattern, switch APPLY off. Then go to STEPS and change what you 
 
 ![The MC-202](images/acid-mc202.png)
 
+[![Listen: MC-202, square and sub, gliding](sounds/acid-mc202.avif)](sounds/acid-mc202.webm)
+
 One voice with a warm filter, and a sequencer that knows the length of each note instead of a grid of steps. Good for long
 notes, slow lines and rhythms that the 303 cannot play. Switch it on with **POWER** at the left.
 
@@ -179,6 +183,8 @@ There are two channels. CH-1 plays the synth, CH-2 is sent out as MIDI. **SYNTH*
 
 ![The PRO-ONE](images/acid-proone.png)
 
+[![Listen: PRO-ONE, a bass, then a lead with the oscillators in sync](sounds/acid-proone.avif)](sounds/acid-proone.webm)
+
 The Sequential Pro-One, simulated circuit by circuit. Two oscillators, a singing filter, and modulation that can be as fast as
 sound. For big basses, sync leads and strange effects.
 
@@ -200,6 +206,8 @@ sound. For big basses, sync leads and strange effects.
 
 ![The WASP](images/acid-wasp.png)
 
+[![Listen: WASP, its dirty filter at work](sounds/acid-wasp.avif)](sounds/acid-wasp.webm)
+
 The EDP Wasp of 1978: thin, buzzing, with a dirty filter. For leads that cut through.
 
 | Section | What it does |
@@ -214,6 +222,8 @@ The EDP Wasp of 1978: thin, buzzing, with a dirty filter. For leads that cut thr
 ### PIF
 
 ![The PIF](images/acid-pif.png)
+
+[![Listen: PIF, a tune with VIBRATO](sounds/acid-pif.avif)](sounds/acid-pif.webm)
 
 A Soviet toy organ of the 1980s, as it was: 24 keys, one note, no envelope. Its lettering is Russian where the screen has the
 letters.
@@ -231,6 +241,8 @@ It wants an effect. Try it into a spring reverb or a distortion.
 ### LAIKA
 
 ![The LAIKA](images/acid-laika.png)
+
+[![Listen: LAIKA, a sequence, then sample and hold in the filter](sounds/acid-laika.avif)](sounds/acid-laika.webm)
 
 An invented instrument: the sections of an ARP Odyssey, built from the parts of the PIF. The deepest of the five.
 
@@ -265,6 +277,10 @@ At the foot of the picture you choose who sings. The monk is made by calculation
 | **SCREAMER** | a black metal shriek, likewise |
 
 ![The growler](images/acid-lama-growler.png)
+
+[![Listen: ACID LAMA, the monk](sounds/acid-lama.avif)](sounds/acid-lama.webm)
+
+[![Listen: THE SINGERS, soprano, tenor, growler, screamer](sounds/acid-lama-singers.avif)](sounds/acid-lama-singers.webm)
 
 Beside the name is what a note begins with: **VOWEL** (nothing), **LA**, **BA** or **MA**. With CHOIR at 6 and LA you have a choir's
 "la la la". All other controls work the same for every singer.

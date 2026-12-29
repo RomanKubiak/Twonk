@@ -195,6 +195,8 @@ open. CUSTOM means that the model was changed and no preset fits.
 
 ### ATTACK
 
+[![Listen: ATTACK, electronic drums out of oscillators](sounds/drums-attack.avif)](sounds/drums-attack.webm)
+
 | Box | Controls |
 |---|---|
 | **OSCILLATOR 1**, **2** | SHAPE: triangle, sine, square, saw, sample and hold, noise, or a sampled hat or crash. PITCH, DETUNE, and START, where the wave begins (PEAK gives a click). P MOD with P SRC: how much and by what the pitch moves. An envelope here makes the drop of a kick or tom |
@@ -208,6 +210,18 @@ open. CUSTOM means that the model was changed and no preset fits.
 | **PAN** | left and right |
 
 ### The others
+
+[![Listen: BLAST, two operators of FM](sounds/drums-blast.avif)](sounds/drums-blast.webm)
+
+[![Listen: GEONKICK, kicks and bells](sounds/drums-geonkick.avif)](sounds/drums-geonkick.webm)
+
+[![Listen: WEIRD, a beat of one oscillator and noise](sounds/drums-weird.avif)](sounds/drums-weird.webm)
+
+[![Listen: BELL, the cowbell and what became of it](sounds/drums-bell.avif)](sounds/drums-bell.webm)
+
+[![Listen: MESH, marimba, tom, steel tongue, a singing bowl](sounds/drums-mesh.avif)](sounds/drums-mesh.webm)
+
+[![Listen: ACOUSTIC, a real kit, rebuilt](sounds/drums-acoustic.avif)](sounds/drums-acoustic.webm)
 
 - **BLAST**: INSTRUMENT chooses BD, SD, TOM, HAT or CYM. OPERATOR is the sound, with WAVE, LEVEL, MULT, TUNE, FALL (the drop in
   pitch), ATTACK and DECAY. TREMOLO and VIBRATO move it. DRILL repeats it up to eight times. BEND, FREEZE and WIGGLE are for
@@ -261,6 +275,8 @@ control of the machine can be locked.
 
 ![The TR-707](images/tr707.png)
 
+[![Listen: TR-707, a house beat with its cowbell and toms](sounds/drums-tr707.avif)](sounds/drums-tr707.webm)
+
 The display lights what plays on each sixteenth. Each of the ten faders is an output with its own mixer strip: BASS, SNARE, LOW, MID, HIGH,
 RIM, CLAP, HAT, RIDE, CRASH. TRIM sets them all, from -24 to +12 dB.
 
@@ -270,6 +286,8 @@ tambourine, the hats.
 ### HR-16:B
 
 ![The HR-16:B](images/hr16b.png)
+
+[![Listen: HR-16:B, an electro beat](sounds/drums-hr16b.avif)](sounds/drums-hr16b.webm)
 
 | Control | What it does |
 |---|---|
@@ -286,6 +304,8 @@ The three hats cut each other.
 
 ![The R-100](images/r100.png)
 
+[![Listen: R-100, a latin groove](sounds/drums-r100.avif)](sounds/drums-r100.webm)
+
 The sounds stand in eight columns of three. A column shares one voice, so its three sounds cut each other.
 
 | Control | What it does |
@@ -300,6 +320,8 @@ The sounds stand in eight columns of three. A column shares one voice, so its th
 ### RY30
 
 ![The RY30](images/ry30.png)
+
+[![Listen: RY30, a slow break with congas](sounds/drums-ry30.avif)](sounds/drums-ry30.webm)
 
 | Control | What it does |
 |---|---|
@@ -316,6 +338,8 @@ The names of the tracks stay those of the first kit, whatever you load.
 ### MACHINA
 
 ![The MACHINA](images/machina.png)
+
+[![Listen: MACHINA, the kit TRX ROOM; the sample rate falls at the end](sounds/drums-machina.avif)](sounds/drums-machina.webm)
 
 Sixteen tracks, each with one of 24 synthesised drums in three families: TRX, analogue style (cyan); EFM, frequency modulation (pink); GND, the bare
 elements (yellow). It needs no files.

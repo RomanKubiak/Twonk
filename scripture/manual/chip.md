@@ -18,6 +18,36 @@ the slot's number as the channel.
 
 ## The chips
 
+[![Listen: OPL3, Brass, Bell](sounds/chip-opl3.avif)](sounds/chip-opl3.webm)
+
+[![Listen: OPM, E.Piano, Bass](sounds/chip-opm.avif)](sounds/chip-opm.webm)
+
+[![Listen: OPN2, Bass, Brass](sounds/chip-opn2.avif)](sounds/chip-opn2.webm)
+
+[![Listen: OPZ, Bell, Organ](sounds/chip-opz.avif)](sounds/chip-opz.webm)
+
+[![Listen: SID 6581, Pwm Lead, Arp Chord, Acid Bass](sounds/chip-sid6581.avif)](sounds/chip-sid6581.webm)
+
+[![Listen: AY-3-8910, Buzz Bass, Arp Lead](sounds/chip-ay.avif)](sounds/chip-ay.webm)
+
+[![Listen: SN76489, Pluck](sounds/chip-sn76489.avif)](sounds/chip-sn76489.webm)
+
+[![Listen: NES 2A03, Thin Lead, Tri Bass](sounds/chip-nes.avif)](sounds/chip-nes.webm)
+
+[![Listen: GAME BOY, Pulse+Wave, Wave Bass](sounds/chip-gameboy.avif)](sounds/chip-gameboy.webm)
+
+[![Listen: POKEY, Pure 16 Bit, Grit 8 Bit](sounds/chip-pokey.avif)](sounds/chip-pokey.webm)
+
+[![Listen: SCC, Organ, Brass](sounds/chip-scc.avif)](sounds/chip-scc.webm)
+
+[![Listen: CZ, Strings 1+1', Reso Bass, Ring Bell](sounds/chip-cz.avif)](sounds/chip-cz.webm)
+
+[![Listen: MT-65, Elec Organ, Mandolin, Vibraphone](sounds/chip-mt65.avif)](sounds/chip-mt65.webm)
+
+[![Listen: ESQ-1, a program of its own](sounds/chip-esq1.avif)](sounds/chip-esq1.webm)
+
+[![Listen: SP0256-AL2, Word Per Key](sounds/chip-sp0256.avif)](sounds/chip-sp0256.webm)
+
 **FM chips** make sound with sines that bend each other. They are good for bells, electric pianos, hard basses
 and brass.
 

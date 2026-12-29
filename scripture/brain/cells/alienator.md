@@ -1,5 +1,7 @@
 # alienator: the ALIENATOR insert
 
+[![Listen: ALIENATOR, Stepped Rate](../../manual/sounds/fx-alienator.avif)](../../manual/sounds/fx-alienator.webm)
+
 The ALIENATOR insert type runs through this cell (see [cells.md](../cells.md)): a decimator after
 the Frostwave Sonic Alienator pedal, with an LFO on the transport added. Until 2026-12-14 it ran
 inside the core (`fx::Slot`) with its face drawn by `MixerView::drawAlienator`; the DSP moved

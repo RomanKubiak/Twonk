@@ -1,5 +1,7 @@
 # eq: the EQ insert
 
+[![Listen: EQ, Small Speaker](../../manual/sounds/fx-eq.avif)](../../manual/sounds/fx-eq.webm)
+
 The EQ insert type runs through this cell (see [cells.md](../cells.md)): a console EQ of five
 biquad sections (RBJ cookbook) - low cut, low shelf, mid bell, high shelf, high cut - each off,
 and costing nothing, while it is flat or out of the way. Until 2026-12-14 it ran inside the core

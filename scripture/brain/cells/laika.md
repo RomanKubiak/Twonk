@@ -1,5 +1,7 @@
 # laika: the LAIKA
 
+[![Listen: LAIKA, a sequence, then sample and hold in the filter](../../manual/sounds/acid-laika.avif)](../../manual/sounds/acid-laika.webm)
+
 The ACID page's Laika ([Laika.hpp](../../../brain/src/ACID/LAIKA/Laika.hpp),
 [Laika.cpp](../../../brain/src/ACID/LAIKA/Laika.cpp)) in a process of its own:
 [main.cpp](../../../brain/src/ACID/LAIKA/main.cpp). It is one of the [instrument cells](../cells.md#instruments-abi-10): started while the synth is there and on,

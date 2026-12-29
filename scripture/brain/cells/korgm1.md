@@ -1,5 +1,7 @@
 # korgm1: the M1, on the POLY page
 
+[![Listen: M1, Piano, Organ 2, Universe](../../manual/sounds/poly-korgm1.avif)](../../manual/sounds/poly-korgm1.webm)
+
 The Korg M1 on the POLY page (see [cells.md](../cells.md)): the instrument's own OS (rev. 19) run on lemus's model
 of its processor, tone generator, filters and effects (AGPL-3.0). Its 100 factory programs, all 158 values of a
 program, its two effects. It is not an insert: the M1 has no input.

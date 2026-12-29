@@ -8,6 +8,8 @@ The **eyes** are a second computer that draws the video, and the **limbs** are t
 
 You can do everything in this manual with the brain alone, except where it says otherwise.
 
+A dark picture with a pink triangle is a sound example: tap it to get the sound. An effect is heard without it first, then with it.
+
 ## Chapters
 
 | Chapter | Page of the screen | What is in it |

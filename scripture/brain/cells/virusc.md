@@ -1,5 +1,7 @@
 # virusc: the Virus C, on the POLY page
 
+[![Listen: VIRUS C, a bass, a pad and a lead](../../manual/sounds/poly-virusc.avif)](../../manual/sounds/poly-virusc.webm)
+
 The Access Virus C on the POLY page (see [cells.md](../cells.md)): the instrument's own firmware (OS 6.6) run on
 lemus's model of its two processors (AGPL-3.0; the DSP by dsp56300's emulator, GPL-3.0). The 768 programs of its ROM,
 181 values of a program, its effects, its arpeggiator in Twonk's time. It is not an insert, and its inputs are not

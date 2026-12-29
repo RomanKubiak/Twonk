@@ -64,6 +64,8 @@ arpeggiator as on [ACID](acid.md#the-keyboard-and-its-arpeggiator).
 
 ![The M1](images/poly-m1.png)
 
+[![Listen: M1, Piano, Organ 2, Universe](sounds/poly-korgm1.avif)](sounds/poly-korgm1.webm)
+
 The Korg M1 with its own system. For the house piano, organ, choirs, strings and dreamy pads.
 
 | Element | What it does |
@@ -96,6 +98,8 @@ The M1's filter has no resonance. For squelch take another synth, or put a filte
 
 ![The VIRUS C](images/poly-virus.png)
 
+[![Listen: VIRUS C, a bass, a pad and a lead](sounds/poly-virusc.avif)](sounds/poly-virusc.webm)
+
 The Access Virus C with its own system: 768 programs, from basses to wide pads.
 It takes about seven seconds until it can play. That is normal.
 
@@ -122,6 +126,8 @@ stops.
 ## VALVE
 
 ![The VALVE](images/poly-valve.png)
+
+[![Listen: VALVE, Triode Acid, Glass Lead, Old Tubes](sounds/poly-valve.avif)](sounds/poly-valve.webm)
 
 An instrument of our own: two tube oscillators and a sub, a ring modulator, noise, a tube filter and a tube amplifier. Warm to
 broken, and never quite clean. It plays two notes: with DUO the lower key has oscillator 1 and the sub, the upper one oscillator 2.
@@ -155,6 +161,8 @@ most. MATCHED fits them to the new tube, which is cleaner and safer.
 
 ![The PRO-600](images/poly-pro600.png)
 
+[![Listen: PRO-600, Six Hundred, String Machine, Sync Lead](sounds/poly-pro600.avif)](sounds/poly-pro600.webm)
+
 Six voices of the [PRO-ONE](acid.md#pro-one), laid out like a Prophet-600. For brass, strings, soft pads and thick unison basses.
 
 | Section | What it does |
@@ -180,6 +188,8 @@ instrument. At 0 they are all the same.
 ## DEXED
 
 ![The DEXED](images/poly-dexed.png)
+
+[![Listen: DEXED, electric piano, brass, steel drum](sounds/poly-dexed.avif)](sounds/poly-dexed.webm)
 
 A Yamaha DX7 with a panel for a finger. For electric pianos, bells, basses and glassy pads. It brings 1056 voices.
 
@@ -213,6 +223,8 @@ under VOICES, see its technical page.
 ## JD-990
 
 ![The JD-990](images/poly-jd990.png)
+
+[![Listen: JD-990, Fantasia 990, Slow Sync Lead, Killer Pad](sounds/poly-jd990.avif)](sounds/poly-jd990.webm)
 
 The Roland JD-990 with its own system: 192 programs. Up to four tones on top of each other, each with a wave, a filter and three envelopes. For
 wide, moving, layered sounds.

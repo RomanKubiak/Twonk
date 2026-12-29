@@ -16,6 +16,10 @@ import xml.etree.ElementTree as ET
 ROOT = os.path.realpath(os.path.join(os.path.dirname(__file__), '..', '..'))
 BLOB = 'https://github.com/RomanKubiak/Twonk/blob/master/'
 TREE = 'https://github.com/RomanKubiak/Twonk/tree/master/'
+RAW = 'https://github.com/RomanKubiak/Twonk/raw/master/'
+# Where a sound example plays: a web page with the players, made by brain/tools/sounds/sounds.py --page, which takes the example's
+# name after a #. Empty while there is none: then the link is the sound's file, which GitHub hands out as a download.
+PLAYER = ''
 SKIP = ('/upstream/', '/third_party/', 'food/', 'eyes/c2/buildroot/', '/.pio/')
 LIMIT = 400_000   # GitHub stops rendering somewhat above this many bytes
 
@@ -131,7 +135,9 @@ def relink(page, by_source, pictures):
         if not os.path.exists(full):
             problems.append(f'{page.source}: {link} leads nowhere')
             return link
-        if image or path.endswith(('.png', '.jpg', '.svg', '.webp', '.gif')):
+        if path.endswith('.webm'):
+            return PLAYER + '#' + os.path.basename(path)[:-5] if PLAYER else RAW + path
+        if image or path.endswith(('.avif', '.png', '.jpg', '.svg', '.webp', '.gif')):
             return pictures.use(path)
         return (TREE if os.path.isdir(full) else BLOB) + path.replace(' ', '%20') + ('#' + anchor if anchor else '')
 

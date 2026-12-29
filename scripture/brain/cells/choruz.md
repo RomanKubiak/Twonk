@@ -1,5 +1,7 @@
 # choruz: the CHORUZ, a chorus that moves as you play
 
+[![Listen: CHORUZ, Talking Flanger](../../manual/sounds/fx-choruz.avif)](../../manual/sounds/fx-choruz.webm)
+
 A chorus, ensemble and flanger whose speed, depth, feedback and mix are pulled along by how loud and how high you play, over cables
 you plug in on the panel. After [Choruz](https://github.com/GreasyCratez/Choruz) by GreasyCratez (MIT), itself after a well-known pedal
 with automatic modulation. The trackers, delay windows and curves are Choruz's, the code is written anew for the brain; the licence

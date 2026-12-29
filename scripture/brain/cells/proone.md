@@ -1,5 +1,7 @@
 # proone: the PRO-ONE
 
+[![Listen: PRO-ONE, a bass, then a lead with the oscillators in sync](../../manual/sounds/acid-proone.avif)](../../manual/sounds/acid-proone.webm)
+
 The ACID page's Pro-One, a process of its own: the Sequential Circuits Pro-One's board as a circuit
 simulation, after the Technical Manual (TM100A, 12/81) and its schematics SD112 and SD121, played by the
 panel, the keys and the sequencers the page always had. It is one of the

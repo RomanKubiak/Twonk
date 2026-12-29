@@ -1,5 +1,7 @@
 # spring: the SPRING insert
 
+[![Listen: SPRING, Surf Drip on a guitar](../../manual/sounds/fx-spring.avif)](../../manual/sounds/fx-spring.webm)
+
 The SPRING insert type runs through this cell (see [cells.md](../cells.md)): a spring reverb
 tank of four dispersive springs (after Välimäki, Parker & Abel, and the structure of ÆLAPSE's
 springs), each a delay loop through a chain of allpasses that gives every hit its chirp. Until

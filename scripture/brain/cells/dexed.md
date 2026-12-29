@@ -1,5 +1,7 @@
 # dexed: a DX7, on the POLY page
 
+[![Listen: DEXED, electric piano, brass, steel drum](../../manual/sounds/poly-dexed.avif)](../../manual/sounds/poly-dexed.webm)
+
 The DEXED (see [cells.md](../cells.md)): [Dexed](https://github.com/asb2m10/dexed)'s model of Yamaha's DX7, six
 operators and 32 algorithms, with a panel of our own made for a finger. GPL-3.0, its engine (msfa, once Google's)
 Apache-2.0. It needs no ROM: the 1056 voices it has come with Dexed.

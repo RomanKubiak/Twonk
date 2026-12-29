@@ -1,5 +1,7 @@
 # drive: the DRIVE insert
 
+[![Listen: DRIVE, Muff Wall on a guitar](../../manual/sounds/fx-drive.avif)](../../manual/sounds/fx-drive.webm)
+
 The DRIVE insert type runs through this cell (see [cells.md](../cells.md)): the odyssey board's
 drive models, built from the firmware's own source so the insert and the board's per-voice drive
 are one implementation, and the Tone Bender MkII the Pro-One uses. One shaper runs per channel,

@@ -1,5 +1,7 @@
 # sher: the SHER insert
 
+[![Listen: SHER, Break Pump](../../manual/sounds/fx-sher.avif)](../../manual/sounds/fx-sher.webm)
+
 Two resonant filters after the Sherman Filterbank 2, with its overdriven input, envelope, follower, LFO,
 FM and AM (see [cells.md](../cells.md)): [SHER](https://github.com/sunskiefer/SHER) 0.1.4, a plugin for
 the MPC, its engine unchanged.

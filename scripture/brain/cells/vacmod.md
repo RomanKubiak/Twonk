@@ -1,5 +1,7 @@
 # vacmod: the VACMOD insert
 
+[![Listen: VACMOD, Bell Ring on electric piano](../../manual/sounds/fx-vacmod.avif)](../../manual/sounds/fx-vacmod.webm)
+
 The VACMOD insert type runs through this cell (see [cells.md](../cells.md)): the vacmod board
 (the vacuum-tube ring modulator, `../vacmod`, gen_vacmod.py) as a circuit simulation, with its
 Atari Punk Console. Until 2026-12-14 it ran inside the core (`fx::Slot`); the simulation moved

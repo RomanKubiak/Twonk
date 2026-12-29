@@ -1,5 +1,7 @@
 # filter: the FILTER insert
 
+[![Listen: FILTER, the ladder, its cutoff turned up and down](../../manual/sounds/fx-filter.avif)](../../manual/sounds/fx-filter.webm)
+
 The FILTER insert type runs through this cell (see [cells.md](../cells.md)): five filter models
 behind one MODEL choice, with the old LADDER's feedback loop round them (the output back to the
 input, a 10 Hz DC blocker in the loop so it cannot lock up) and its dry/wet mix.

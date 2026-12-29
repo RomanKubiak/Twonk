@@ -1,5 +1,7 @@
 # drop: the DROP insert
 
+[![Listen: DROP, Octave Down on a guitar](../../manual/sounds/fx-drop.avif)](../../manual/sounds/fx-drop.webm)
+
 A drop-tune pedal in an insert slot, after the DigiTech Drop (see [cells.md](../cells.md)): the whole
 signal, chords and all, shifted down by semitones or octaves (or up, to one octave), with a switch
 to kick it in and a glide for dives. It is lo-fi on purpose: a delay line with a crude converter in

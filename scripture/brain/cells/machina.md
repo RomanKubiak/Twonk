@@ -1,5 +1,7 @@
 # machina: MACHINA, a drum machine on the DRUMS page
 
+[![Listen: MACHINA, the kit TRX ROOM; the sample rate falls at the end](../../manual/sounds/drums-machina.avif)](../../manual/sounds/drums-machina.webm)
+
 Twonk's own drum machine: sixteen tracks, any of 24 synthesized drums on each, every track through its own effects.
 The drums are our own models, tuned against the Elektron Machinedrum's TRX, EFM and GND machines; it needs no ROM and
 plays no samples. `+ TAB`, then MACHINA, puts it on a tab of its own: sixteen sequencer tracks and five mixer strips

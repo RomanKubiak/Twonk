@@ -1,5 +1,7 @@
 # glitch: the GLITCH insert
 
+[![Listen: GLITCH, Slice Salad](../../manual/sounds/fx-glitch.avif)](../../manual/sounds/fx-glitch.webm)
+
 A pattern of 32 steps on the transport (see [cells.md](../cells.md)): each step passes the sound or
 breaks it one of thirteen ways. The idea is Illformed's Glitch; the effects here are written anew, the
 per-effect filter, pan, mix and gain of the original left out, and the panel is its own.

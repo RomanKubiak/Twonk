@@ -1,5 +1,7 @@
 # wasp: the WASP
 
+[![Listen: WASP, its dirty filter at work](../../manual/sounds/acid-wasp.avif)](../../manual/sounds/acid-wasp.webm)
+
 The ACID page's EDP Wasp ([Wasp.hpp](../../../brain/src/ACID/WASP/Wasp.hpp),
 [Wasp.cpp](../../../brain/src/ACID/WASP/Wasp.cpp)) in a process of its own:
 [main.cpp](../../../brain/src/ACID/WASP/main.cpp). It is one of the [instrument cells](../cells.md#instruments-abi-10): started while the synth is there and on,

@@ -1,5 +1,7 @@
 # metasonix: the METASONIX insert
 
+[![Listen: METASONIX, TX-2 Ream Scream](../../manual/sounds/fx-metasonix.avif)](../../manual/sounds/fx-metasonix.webm)
+
 Four of Metasonix's vacuum-tube units in one insert cell, MODEL picking which. Each is its whole circuit, tubes
 and all, solved sample by sample at twice the core's rate, from the schematics towmotor drew on
 Modwiggler from Eric Barbour's drawings

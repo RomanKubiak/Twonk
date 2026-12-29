@@ -1,5 +1,7 @@
 # comp: the COMP insert
 
+[![Listen: COMP, Pumping](../../manual/sounds/fx-comp.avif)](../../manual/sounds/fx-comp.webm)
+
 The COMP insert type runs through this cell (see [cells.md](../cells.md)): a feed-forward
 compressor, stereo-linked, with peak detection, a hard knee and attack and release smoothed in
 dB, built to go as far as limiting and crushing. Until 2026-12-14 it ran inside the core

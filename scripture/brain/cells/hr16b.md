@@ -1,5 +1,7 @@
 # hr16b: the HR-16:B, a drum machine on the DRUMS page
 
+[![Listen: HR-16:B, an electro beat](../../manual/sounds/drums-hr16b.avif)](../../manual/sounds/drums-hr16b.webm)
+
 The Alesis HR-16:B's sound board, run from its own sample ROMs on lemus's model of the unit (AGPL-3.0). `+ TAB`,
 then HR-16:B under DRUM MACHINES, puts it on a tab of its own: sixteen tracks, one for each pad, and two stereo
 strips on the mixer, OUT 1 and OUT 2.

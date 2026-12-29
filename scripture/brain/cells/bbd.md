@@ -1,5 +1,7 @@
 # bbd: the BBD insert
 
+[![Listen: BBD, Juno-106 Chorus I+II](../../manual/sounds/fx-bbd.avif)](../../manual/sounds/fx-bbd.webm)
+
 The BBD insert type runs through this cell (see [cells.md](../cells.md)): a bucket-brigade delay
 modelled as the chip works (a clock moves charges through STAGES buckets, the filters held under
 half the clock, a compander round it): a chorus as it starts, a flanger with FEEDBACK and a short

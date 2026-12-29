@@ -182,3 +182,4 @@ test_*
 *.o
 *_capture
 *_voices.bin
+render_sounds

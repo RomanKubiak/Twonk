@@ -1,5 +1,7 @@
 # grains: the GRAINS insert
 
+[![Listen: GRAINS, Octave Shimmer](../../manual/sounds/fx-grains.avif)](../../manual/sounds/fx-grains.webm)
+
 A live granulator in an insert slot (see [cells.md](../cells.md)): the last ten seconds of the signal
 are kept, and played back in up to 24 short grains at once, from anywhere in them, at other pitches,
 backwards, scattered, or frozen.

@@ -1,5 +1,7 @@
 # tube2k2m: the 2K2M insert
 
+[![Listen: 2K2M, Drum Bus Grit](../../manual/sounds/fx-tube2k2m.avif)](../../manual/sounds/fx-tube2k2m.webm)
+
 The 2K2M insert type runs through this cell (see [cells.md](../cells.md)): the 2K2M drum
 compressor (`../../2k2m`, rev 2: a variable-mu compressor on the Soviet 2K2M pentode, V1 a
 push-pull pair, the sidechain from its output) as a circuit simulation. Until 2026-12-14 it ran

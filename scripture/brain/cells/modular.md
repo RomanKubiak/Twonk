@@ -1,5 +1,11 @@
 # modular: the 99€ page's rack
 
+[![Listen: ACID BOX, a saw, a filter, an envelope and their cables](../../manual/sounds/rack99-acid.avif)](../../manual/sounds/rack99-acid.webm)
+
+[![Listen: STRING IN A HALL, noise in a bucket brigade, and a reverb](../../manual/sounds/rack99-string.avif)](../../manual/sounds/rack99-string.webm)
+
+[![Listen: A BUG IN THE ROOM, a woggle bug wanders about, nobody plays](../../manual/sounds/rack99-bug.avif)](../../manual/sounds/rack99-bug.webm)
+
 A Eurorack-like modular on a page of its own, **99€** (see [cells.md](../cells.md)). Modules stand side by side and are
 patched with cables; a cable carries audio, CV, a gate, a trigger or a clock, all as volts. Any mixer strip can be sent
 into it, its outputs are mixer strips, notes come in as CV and gates and go out again as notes.

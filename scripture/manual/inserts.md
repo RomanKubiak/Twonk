@@ -68,6 +68,8 @@ bus costs less than the same reverb on six strips.
 
 ![FILTER](images/fx-filter.png)
 
+[![Listen: FILTER, the ladder, its cutoff turned up and down](sounds/fx-filter.avif)](sounds/fx-filter.webm)
+
 Five classic filter circuits behind one cutoff. Take it to darken, thin out, or sweep.
 
 | Control | What it does |
@@ -90,6 +92,8 @@ More: [filter](../brain/cells/filter.md).
 
 ![EQ](images/fx-eq.png)
 
+[![Listen: EQ, Small Speaker](sounds/fx-eq.avif)](sounds/fx-eq.webm)
+
 An equaliser with a picture of its curve, like the one in the strip, but you can put it anywhere in the chain.
 
 | Control | What it does |
@@ -107,6 +111,8 @@ More: [eq](../brain/cells/eq.md).
 ## SHER
 
 ![SHER](images/fx-sher.png)
+
+[![Listen: SHER, Break Pump](sounds/fx-sher.avif)](sounds/fx-sher.webm)
 
 After the Sherman Filterbank 2: two filters that the sound itself plays. A loud hit opens the envelopes, and these move
 the filters. For wild basses, pumping loops and noises you did not plan.
@@ -141,6 +147,8 @@ More: [sher](../brain/cells/sher.md).
 
 ![COMP](images/fx-comp.png)
 
+[![Listen: COMP, Pumping](sounds/fx-comp.avif)](sounds/fx-comp.webm)
+
 A clean compressor. It turns down what is loud, so that the rest can come up.
 
 | Control | What it does |
@@ -161,6 +169,8 @@ More: [comp](../brain/cells/comp.md).
 
 ![STARDUST](images/fx-stardust_lpd.png)
 
+[![Listen: STARDUST, Crushed Bands](sounds/fx-stardust_lpd.avif)](sounds/fx-stardust_lpd.webm)
+
 A finisher for a whole mix, after a mastering plugin of 2005 by Arguru. It lifts lows and highs, widens, and compresses.
 
 | Part | What it does |
@@ -180,6 +190,8 @@ More: [stardust](../brain/cells/stardust_lpd.md).
 ## 2K2M
 
 ![2K2M](images/fx-tube2k2m.png)
+
+[![Listen: 2K2M, Drum Bus Grit](sounds/fx-tube2k2m.avif)](sounds/fx-tube2k2m.webm)
 
 A valve compressor for drums, built round a Soviet 2K2M tube. It is thick, slow to let go and pleasantly dirty.
 
@@ -203,6 +215,8 @@ More: [2k2m](../brain/cells/tube2k2m.md).
 
 ![3630](images/fx-comp3630.png)
 
+[![Listen: 3630, Drum Smash](sounds/fx-comp3630.avif)](sounds/fx-comp3630.webm)
+
 The Alesis 3630, the cheap grey compressor behind much French house. Two channels, each with a compressor and a gate.
 
 | Control | What it does |
@@ -225,6 +239,8 @@ More: [3630](../brain/cells/comp3630.md).
 
 ![BBE 362](images/fx-bbe362.png)
 
+[![Listen: BBE 362, Loudness Smile](sounds/fx-bbe362.avif)](sounds/fx-bbe362.webm)
+
 The Sonic Maximizer. Two knobs that make dull sounds fresh.
 
 | Control | What it does |
@@ -241,6 +257,8 @@ More: [bbe362](../brain/cells/bbe362.md).
 ## RIOT
 
 ![RIOT](images/fx-riot.png)
+
+[![Listen: RIOT, Break Smasher](sounds/fx-riot.avif)](sounds/fx-riot.webm)
 
 A drum compressor with teeth: it squeezes, shapes the hit, distorts and pumps, all in one.
 
@@ -270,6 +288,8 @@ More: [riot](../brain/cells/riot.md).
 
 ![ENDLESS](images/fx-endless.png)
 
+[![Listen: ENDLESS, Long Lead on a guitar](sounds/fx-endless.avif)](sounds/fx-endless.webm)
+
 A sustainer. It hears the notes you play and holds them, for seconds or for ever. For guitars, leads and chords, not for
 drums.
 
@@ -295,6 +315,8 @@ More: [endless](../brain/cells/endless.md).
 
 ![DRIVE](images/fx-drive.png)
 
+[![Listen: DRIVE, Muff Wall on a guitar](sounds/fx-drive.avif)](sounds/fx-drive.webm)
+
 Seven distortions behind the same knobs.
 
 | Control | What it does |
@@ -314,6 +336,8 @@ More: [drive](../brain/cells/drive.md).
 
 ![OPENRIG](images/fx-openrig.png)
 
+[![Listen: OPENRIG, Tight Metal on a guitar](sounds/fx-openrig.avif)](sounds/fx-openrig.webm)
+
 Three guitar pedals in a row: green, then drive, then black. Tap the round footswitch of each to switch it on. At the start
 only the black one is.
 
@@ -332,6 +356,8 @@ More: [openrig](../brain/cells/openrig.md).
 ## METASONIX
 
 ![METASONIX](images/fx-metasonix.png)
+
+[![Listen: METASONIX, TX-2 Ream Scream](sounds/fx-metasonix.avif)](sounds/fx-metasonix.webm)
 
 Four valve boxes by Metasonix, made to abuse sound. The panel is in Russian, with English under it. The names are the maker's.
 
@@ -358,6 +384,8 @@ More: [metasonix](../brain/cells/metasonix.md).
 
 ![VACMOD](images/fx-vacmod.png)
 
+[![Listen: VACMOD, Bell Ring on electric piano](sounds/fx-vacmod.avif)](sounds/fx-vacmod.webm)
+
 A valve ring modulator: it multiplies two sounds, for bells, robots and tremolo. A small square-wave synth, the Atari Punk
 Console (APC), is built in.
 
@@ -380,6 +408,8 @@ More: [vacmod](../brain/cells/vacmod.md).
 
 ![PS-101](images/fx-ps101.png)
 
+[![Listen: PS-101, Tape Flange Sweep](sounds/fx-ps101.avif)](sounds/fx-ps101.webm)
+
 After the Eventide Instant Phaser of 1971, the first phaser in a rack. It sounds like tape flanging.
 
 | Control | What it does |
@@ -400,6 +430,8 @@ More: [ps101](../brain/cells/ps101.md).
 ## CHORUZ
 
 ![CHORUZ](images/fx-choruz.png)
+
+[![Listen: CHORUZ, Talking Flanger](sounds/fx-choruz.avif)](sounds/fx-choruz.webm)
 
 A chorus, ensemble and flanger that listens: play louder or higher, and it moves differently. For guitars, basses, leads and
 pads.
@@ -434,6 +466,8 @@ More: [choruz](../brain/cells/choruz.md).
 
 ![REVERB](images/fx-plate.png)
 
+[![Listen: REVERB, Cathedral](sounds/fx-plate.avif)](sounds/fx-plate.webm)
+
 A plate reverb, from a small room to a cathedral. The one to begin with.
 
 | Control | What it does |
@@ -451,6 +485,8 @@ More: [reverb](../brain/cells/plate.md).
 ## BBD
 
 ![BBD](images/fx-bbd.png)
+
+[![Listen: BBD, Juno-106 Chorus I+II](sounds/fx-bbd.avif)](sounds/fx-bbd.webm)
 
 A delay made of a chain of capacitors, as in old chorus and echo boxes. Short it is a chorus or a flanger, long a dark
 echo.
@@ -472,6 +508,8 @@ More: [bbd](../brain/cells/bbd.md).
 
 ![SPRING](images/fx-spring.png)
 
+[![Listen: SPRING, Surf Drip on a guitar](sounds/fx-spring.avif)](sounds/fx-spring.webm)
+
 A spring reverb, as in a guitar amplifier: it splashes and drips.
 
 | Control | What it does |
@@ -492,6 +530,8 @@ More: [spring](../brain/cells/spring.md).
 ## QUADRAVERB
 
 ![QUADRAVERB](images/fx-quadraverb.png)
+
+[![Listen: QUADRAVERB, its first program: EQ, chorus, delay and reverb](sounds/fx-quadraverb.avif)](sounds/fx-quadraverb.webm)
 
 The Alesis Quadraverb of the late eighties, with its 90 programs. Up to four effects at once: EQ, pitch, delay and
 reverb. It needs the unit's own ROM, which has to be installed in the brain.
@@ -516,6 +556,8 @@ More: [quadraverb](../brain/cells/quadraverb.md).
 
 ![LEX 224](images/fx-lex224.png)
 
+[![Listen: LEX 224, 07 Concert Hall](sounds/fx-lex224.avif)](sounds/fx-lex224.webm)
+
 The Lexicon 224 and 224XL, the large studio reverbs of around 1980. Long, soft and wide. It needs the units' own ROMs, which have to be
 installed in the brain.
 
@@ -539,6 +581,8 @@ More: [lex224](../brain/cells/lex224.md).
 ## DELAY
 
 ![DELAY](images/fx-delay.png)
+
+[![Listen: DELAY, Dub Echo](sounds/fx-delay.avif)](sounds/fx-delay.webm)
 
 Four echoes at once, each with its own time, place and filter, up to 40 seconds of memory.
 
@@ -573,6 +617,8 @@ More: [delay](../brain/cells/delay.md).
 
 ![T-RESONATOR](images/fx-tresonator.png)
 
+[![Listen: T-RESONATOR, Filters Talking](sounds/fx-tresonator.avif)](sounds/fx-tresonator.webm)
+
 After the Jomox T-Resonator: two filters and two delays that feed each other. It turns a beat into pipes, basses and
 voices. Many settings sound without any input. Side 1 is left, side 2 right.
 
@@ -599,6 +645,8 @@ More: [tresonator](../brain/cells/tresonator.md).
 
 ![RESONATOR](images/fx-resonator.png)
 
+[![Listen: RESONATOR, Glass Marimba, struck by drums](sounds/fx-resonator.avif)](sounds/fx-resonator.webm)
+
 After Rings by Mutable Instruments: the sound strikes strings, bars or bells that are not there. A dry click becomes a marimba.
 
 | Control | What it does |
@@ -622,6 +670,8 @@ More: [resonator](../brain/cells/resonator.md).
 
 ![COMB](images/fx-comb.png)
 
+[![Listen: COMB, Tuned E3 Drone](sounds/fx-comb.avif)](sounds/fx-comb.webm)
+
 A very short delay that rings at a pitch. Simple, and cheap.
 
 | Control | What it does |
@@ -638,6 +688,8 @@ More: [comb](../brain/cells/comb.md).
 ## ALIENATOR
 
 ![ALIENATOR](images/fx-alienator.png)
+
+[![Listen: ALIENATOR, Stepped Rate](sounds/fx-alienator.avif)](sounds/fx-alienator.webm)
 
 After the Frostwave Sonic Alienator: an old 12-bit converter with its wires crossed.
 
@@ -660,6 +712,8 @@ More: [alienator](../brain/cells/alienator.md).
 
 ![DROP](images/fx-drop.png)
 
+[![Listen: DROP, Octave Down on a guitar](sounds/fx-drop.avif)](sounds/fx-drop.webm)
+
 A pitch pedal: whole chords down two octaves or up one, rough on purpose.
 
 | Control | What it does |
@@ -681,6 +735,8 @@ More: [drop](../brain/cells/drop.md).
 ## GRAINS
 
 ![GRAINS](images/fx-grains.png)
+
+[![Listen: GRAINS, Octave Shimmer](sounds/fx-grains.avif)](sounds/fx-grains.webm)
 
 It keeps the last ten seconds and plays them back as a cloud of small pieces, from anywhere, at any pitch, backwards or
 frozen.
@@ -707,6 +763,8 @@ More: [grains](../brain/cells/grains.md).
 ## GLITCH
 
 ![GLITCH](images/fx-glitch.png)
+
+[![Listen: GLITCH, Slice Salad](sounds/fx-glitch.avif)](sounds/fx-glitch.webm)
 
 A pattern of up to 32 steps that breaks the sound in time with the music, one way for each step.
 

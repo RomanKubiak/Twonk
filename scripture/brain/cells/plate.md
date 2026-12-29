@@ -1,5 +1,7 @@
 # plate: the REVERB insert
 
+[![Listen: REVERB, Cathedral](../../manual/sounds/fx-plate.avif)](../../manual/sounds/fx-plate.webm)
+
 The REVERB insert type runs through this cell (see [cells.md](../cells.md)): a plate reverb after
 Jon Dattorro, "Effect Design, Part 1" (JAES, 1997). It uses the published figure-of-eight tank: a
 band-limited input through four diffusing allpasses, into two cross-coupled halves, read from seven

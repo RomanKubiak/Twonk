@@ -1,5 +1,7 @@
 # openrig: the OPENRIG insert
 
+[![Listen: OPENRIG, Tight Metal on a guitar](../../manual/sounds/fx-openrig.avif)](../../manual/sounds/fx-openrig.webm)
+
 Three distortion pedals on one board, GREEN into DRIVE into BLACK (see [cells.md](../cells.md)), from
 [OpenRig](https://github.com/Siryu6/OpenRig)'s own effects,
 [openrig-fx](https://github.com/Siryu6/openrig-fx) v0.4.0, ported from Rust to C++.
