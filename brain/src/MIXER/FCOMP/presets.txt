@@ -1,0 +1,614 @@
+# FCOMP's own presets, for the effect list: FCompressor's factory presets (GPL-3.0), written by tables.cpp, not by hand.
+# "preset NAME", then "id value"; a value not named is its default. A knob's value is its place, 0 to 1.
+preset CLEAN
+mode 0
+preset CLEAN Gentle Glue
+mode 0
+thr 0.47619
+ratio 0.185103
+knee 0.5
+atk 0.790714
+rel 0.553284
+tmode 0.142857
+det 0.142857
+makeup 0.433333
+preset CLEAN Vocal Leveler
+mode 0
+thr 0.404762
+ratio 0.293381
+knee 0.427414
+atk 0.627858
+rel 0.464401
+det 0.285714
+schpf 0.5
+makeup 0.466667
+preset CLEAN Drum Punch
+mode 0
+thr 0.47619
+knee 0.326884
+atk 0.774143
+rel 0.42507
+hold 0.308006
+schpf 0.44845
+makeup 0.45
+preset CLEAN Parallel Smash
+mode 0
+thr 0.238095
+ratio 0.614897
+knee 0
+atk 0.418572
+rel 0.397164
+voice 0.142857
+drive 0.625
+makeup 0.566667
+mix 0.25
+preset CLEAN Broadband De-Ess
+mode 0
+thr 0.333333
+knee 0.292457
+atk 0.418572
+rel 0.357833
+schpf 1
+sce 1
+preset BUS G
+mode 1
+rel 0.553284
+preset BUS G Mix Bus Glue
+mode 1
+thr 0.52381
+ratio 0.185103
+atk 0.790714
+rel 0.754997
+makeup 0.433333
+preset BUS G Drum Bus Snap
+mode 1
+thr 0.452381
+rel 0.446716
+schpf 0.44845
+makeup 0.466667
+preset BUS G Master Polish
+mode 1
+thr 0.535714
+ratio 0.185103
+rel 0.620522
+schpf 0.544032
+makeup 0.416667
+preset BUS G Crushed Parallel
+mode 1
+thr 0.333333
+ratio 0.614897
+atk 0.272287
+rel 0.446716
+drive 0.625
+makeup 0.6
+mix 0.2
+preset FET 76
+mode 2
+atk 0.335289
+rel 0.58119
+preset FET 76 Vocal Grab
+mode 2
+thr 0.392857
+atk 0.39829
+rel 0.486047
+makeup 0.483333
+preset FET 76 Bass Hold
+mode 2
+thr 0.428571
+ratio 0.555308
+atk 0.435143
+rel 0.535599
+makeup 0.466667
+preset FET 76 Snare Crack
+mode 2
+thr 0.380952
+atk 0.461291
+rel 0.379478
+makeup 0.483333
+preset FET 76 All Buttons Room
+mode 2
+thr 0.309524
+ratio 0.9
+atk 0.272287
+rel 0.397164
+voice 0.285714
+makeup 0.533333
+preset OPTO 2A
+mode 3
+thr 0.619048
+ratio 0.293407
+makeup 0.5
+preset OPTO 2A Smooth Vocal
+mode 3
+thr 0.494048
+ratio 0.293407
+makeup 0.55
+preset OPTO 2A Bass Levelling
+mode 3
+thr 0.535714
+ratio 0.293407
+makeup 0.533333
+preset OPTO 2A Gentle Bus
+mode 3
+thr 0.642857
+ratio 0.293407
+sce 0.75
+makeup 0.45
+preset OPTO 2A Limit Lead
+mode 3
+thr 0.452381
+ratio 0.614897
+makeup 0.566667
+preset MU 67
+mode 4
+knee 0.609246
+rel 0.648428
+preset MU 67 Mastering Glue
+mode 4
+thr 0.464286
+knee 0.693941
+rel 0.648428
+schpf 0.544032
+drive 0.375
+makeup 0.425
+preset MU 67 Vocal Warmth
+mode 4
+thr 0.404762
+knee 0.55886
+rel 0.553284
+makeup 0.45
+preset MU 67 Slow Leveler
+mode 4
+thr 0.428571
+knee 0.609246
+rel 0.893431
+drive 0.416667
+makeup 0.433333
+preset MU 67 Lat/Vert Master
+mode 4
+thr 0.47619
+knee 0.712712
+rel 0.737311
+schpf 0.418567
+link 0
+stmode 0.142857
+drive 0.333333
+makeup 0.416667
+preset DIODE 609
+mode 5
+ratio 0.185103
+atk 0.581428
+rel 0.58119
+s2atk 0.544575
+preset DIODE 609 Mix Bus Thickener
+mode 5
+thr 0.47619
+ratio 0.185103
+atk 0.644429
+rel 0.737311
+makeup 0.433333
+s2atk 0.544575
+preset DIODE 609 Vocal Comp + Limit
+mode 5
+thr 0.380952
+ratio 0.293381
+atk 0.581428
+rel 0.58119
+makeup 0.5
+s2thr 0.4375
+s2atk 0.544575
+preset DIODE 609 Drum Crush
+mode 5
+thr 0.285714
+ratio 0.478483
+atk 0.581428
+rel 0.446716
+makeup 0.566667
+mix 0.3
+s2atk 0.544575
+preset DIODE 609 Bass Weight
+mode 5
+thr 0.404762
+atk 0.644429
+rel 0.648428
+makeup 0.466667
+s2thr 0.40625
+s2atk 0.607576
+s2rel 0.737311
+preset BUS 25
+mode 6
+thr 0.452381
+atk 0.481573
+rel 0.602836
+preset BUS 25 Mix Bus 2:1
+mode 6
+ratio 0.185103
+knee 0.5
+atk 0.790714
+sce 0.625
+makeup 0.433333
+preset BUS 25 Drum Bus Thrust
+mode 6
+thr 0.428571
+knee 0
+rel 0.446716
+sce 0.750833
+voice 0.142857
+makeup 0.466667
+preset BUS 25 Parallel Punch
+mode 6
+thr 0.309524
+ratio 0.614897
+knee 0
+atk 0.372142
+rel 0.379478
+makeup 0.566667
+mix 0.25
+preset BUS 25 Vocal Silk
+mode 6
+thr 0.380952
+ratio 0.293381
+knee 0.5
+atk 0.581428
+rel 0.568237
+tmode 0.142857
+voice 0.142857
+makeup 0.483333
+preset BRICKWALL
+mode 7
+thr 0.642857
+knee 0
+rel 0.379478
+look 0.25
+makeup 0.395
+preset BRICKWALL Master -1 dBTP
+mode 7
+thr 0.666667
+knee 0.191199
+rel 0.397164
+tmode 0.142857
+look 0.25
+det 0.142857
+makeup 0.383333
+preset BRICKWALL Loud Master
+mode 7
+thr 0.607143
+knee 0.25
+rel 0.446716
+tmode 0.142857
+look 0.25
+det 0.142857
+voice 0.142857
+makeup 0.383333
+preset BRICKWALL Transparent Safety
+mode 7
+thr 0.702381
+knee 0
+rel 0.486047
+look 0.1
+makeup 0.395
+preset BRICKWALL Drum Clamp
+mode 7
+thr 0.642857
+knee 0
+rel 0.223358
+look 0.05
+makeup 0.35
+preset OCTO
+mode 8
+atk 0.481573
+rel 0.602836
+preset OCTO Vocal Octo
+mode 8
+thr 0.404762
+ratio 0.293383
+atk 0.518427
+rel 0.58119
+voice 0.285714
+makeup 0.483333
+preset OCTO Opto Vocal Smooth
+mode 8
+thr 0.428571
+ratio 0.614897
+atk 0.627858
+rel 0.776642
+makeup 0.483333
+preset OCTO Band De-Ess
+mode 8
+thr 0.452381
+ratio 0.478478
+atk 0.335289
+rel 0.42507
+sce 0.583333
+preset OCTO Room Nuke
+mode 8
+thr 0.309524
+ratio 0.9
+atk 0.209286
+rel 0.464401
+voice 0.571429
+makeup 0.6
+preset OCTO Kick & Snare Punch
+mode 8
+thr 0.404762
+ratio 0.478478
+atk 0.707431
+rel 0.436495
+schpf 0.522778
+voice 0.285714
+makeup 0.483333
+preset OCTO Opto Bass
+mode 8
+thr 0.404762
+ratio 0.614897
+atk 0.627858
+rel 0.709405
+voice 0.285714
+makeup 0.5
+preset OCTO Parallel Crush
+mode 8
+thr 0.261905
+ratio 0.9
+atk 0.209286
+rel 0.397164
+voice 0.571429
+makeup 0.633333
+mix 0.2
+preset CONSOLE E
+mode 9
+knee 0.465949
+rel 0.553284
+preset CONSOLE E Channel Vocal
+mode 9
+thr 0.404762
+ratio 0.293383
+knee 0.465949
+rel 0.553284
+preset CONSOLE E Snare Snap
+mode 9
+thr 0.452381
+knee 0
+rel 0.486047
+det 0.142857
+preset CONSOLE E Kick Tight
+mode 9
+thr 0.47619
+knee 0
+atk 0.481573
+rel 0.446716
+det 0.142857
+preset CONSOLE E Bass Even
+mode 9
+thr 0.404762
+knee 0.465949
+rel 0.620522
+preset CONSOLE E Acoustic Gentle
+mode 9
+thr 0.380952
+ratio 0.185103
+knee 0.465949
+rel 0.648428
+preset CONSOLE E Room Pump
+mode 9
+thr 0.309524
+ratio 0.9
+knee 0
+atk 0.481573
+rel 0.58119
+tmode 0.142857
+det 0.142857
+schpf 0.544032
+preset CONSOLE E Channel Limit
+mode 9
+thr 0.595238
+ratio 0.9
+knee 0
+atk 0.481573
+rel 0.446716
+det 0.142857
+preset OPTO 3A
+mode 10
+thr 0.619048
+ratio 0.293407
+makeup 0.5
+preset OPTO 3A Vocal Catch
+mode 10
+thr 0.577381
+ratio 0.293407
+makeup 0.533333
+preset OPTO 3A Bright Vocal Tamer
+mode 10
+thr 0.619048
+ratio 0.293407
+sce 1
+makeup 0.516667
+preset OPTO 3A Snappy Guitar
+mode 10
+thr 0.535714
+makeup 0.55
+preset OPTO 3A Overhead Smooth
+mode 10
+thr 0.602381
+ratio 0.293407
+sce 0.8
+makeup 0.5
+preset OPTO 3A Bass Grip
+mode 10
+thr 0.552381
+makeup 0.533333
+preset OPTO 3A Opto Squeeze
+mode 10
+thr 0.369048
+makeup 0.7
+mix 0.175
+preset OPTO 3A Gentle Mix Leveler
+mode 10
+thr 0.702381
+ratio 0.293407
+makeup 0.433333
+preset DIODE 54
+mode 11
+ratio 0.293381
+atk 0.627858
+s2atk 0.627858
+preset DIODE 54 Drum Bus Weight
+mode 11
+thr 0.452381
+ratio 0.293381
+atk 0.627858
+rel 0.446716
+makeup 0.466667
+s2atk 0.627858
+preset DIODE 54 Vocal Diode
+mode 11
+thr 0.404762
+ratio 0.185103
+atk 0.627858
+makeup 0.466667
+s2atk 0.627858
+preset DIODE 54 Snare Grab
+mode 11
+thr 0.47619
+atk 0.418572
+rel 0.446716
+makeup 0.466667
+s2atk 0.627858
+preset DIODE 54 Auto Mix Glue
+mode 11
+ratio 0.108278
+atk 0.627858
+rel 0.709405
+makeup 0.433333
+s2atk 0.627858
+preset DIODE 54 Bass Comp + Limit
+mode 11
+thr 0.428571
+atk 0.627858
+makeup 0.5
+s2thr 0.4375
+s2atk 0.627858
+preset DIODE 54 Diode Room Crush
+mode 11
+thr 0.214286
+ratio 0.478483
+atk 0.272287
+rel 0.446716
+makeup 0.733333
+mix 0.2
+s2atk 0.627858
+preset DIODE 54 Master Safety
+mode 11
+thr 0.547619
+ratio 0.108278
+atk 0.627858
+rel 0.709405
+s2thr 0.5625
+s2atk 0.627858
+s2rel 0.709405
+preset MU MASTERING
+mode 12
+ratio 0.108278
+atk 0.837144
+rel 0.620522
+preset MU MASTERING Mastering Mu Glue
+mode 12
+ratio 0.108278
+atk 0.837144
+rel 0.620522
+schpf 0.544032
+makeup 0.425
+preset MU MASTERING Gentle Master Limit
+mode 12
+thr 0.571429
+atk 0.774143
+rel 0.58119
+schpf 0.544032
+makeup 0.433333
+preset MU MASTERING M/S Center Hold
+mode 12
+thr 0.492857
+ratio 0.108278
+atk 0.837144
+rel 0.620522
+stmode 0.142857
+makeup 0.416667
+preset MU MASTERING Warm Bus Push
+mode 12
+ratio 0.108278
+atk 0.816862
+rel 0.58119
+drive 0.625
+makeup 0.333333
+preset MU MASTERING Vocal Mu
+mode 12
+thr 0.478571
+atk 0.790714
+rel 0.620522
+makeup 0.483333
+preset MU MASTERING Slow Program Leveler
+mode 12
+thr 0.464286
+ratio 0.108278
+atk 0.867726
+rel 0.804548
+makeup 0.45
+preset MU MASTERING Parallel Mu Squash
+mode 12
+thr 0.428571
+atk 0.753861
+drive 0.583333
+makeup 0.566667
+mix 0.25
+preset OPTO TUBE 1B
+mode 13
+atk 0.790714
+rel 0.602836
+preset OPTO TUBE 1B Tube Vocal Leveler
+mode 13
+thr 0.380952
+ratio 0.293383
+atk 0.753861
+rel 0.553284
+makeup 0.5
+preset OPTO TUBE 1B Fix/Man Vocal
+mode 13
+thr 0.404762
+atk 0.853715
+rel 0.687759
+tmode 0.285714
+makeup 0.483333
+preset OPTO TUBE 1B Bass Opto Tube
+mode 13
+thr 0.404762
+ratio 0.429795
+atk 0.790714
+rel 0.58119
+makeup 0.5
+preset OPTO TUBE 1B Acoustic Fixed
+mode 13
+thr 0.428571
+ratio 0.244692
+tmode 0.142857
+makeup 0.466667
+preset OPTO TUBE 1B Drum Bus Opto Tube
+mode 13
+thr 0.452381
+ratio 0.293383
+atk 0.837144
+schpf 0.5
+makeup 0.45
+preset OPTO TUBE 1B Parallel Tube Opto
+mode 13
+thr 0.238095
+ratio 0.614897
+tmode 0.142857
+makeup 0.633333
+mix 0.2
+preset OPTO TUBE 1B Piano Smooth
+mode 13
+thr 0.428571
+ratio 0.185103
+atk 0.900145
+rel 0.737311
+tmode 0.285714
+makeup 0.45

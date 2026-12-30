@@ -109,3 +109,5 @@ fx-delay|DELAY|brain/src/MIXER/DELAY|TWONK_FULL=track.0.fx1|--view MIX --effects
 fx-riot|RIOT|brain/src/MIXER/RIOT|TWONK_FULL=track.0.fx1|--view MIX --effects 0 --set track.0.fx1.type=30 --frames 200
 fx-endless|ENDLESS|brain/src/MIXER/ENDLESS|TWONK_FULL=track.0.fx1|--view MIX --effects 0 --set track.0.fx1.type=31 --frames 200
 fx-choruz|CHORUZ|brain/src/MIXER/CHORUZ|TWONK_FULL=track.0.fx1|--view MIX --effects 0 --set track.0.fx1.type=32 --frames 200
+fx-fcomp|FCOMP|brain/src/MIXER/FCOMP|TWONK_FULL=track.0.fx1|--view MIX --effects 0 --set track.0.fx1.type=33 --frames 200
+fx-pulteq|PULTEQ|brain/src/MIXER/PULTEQ|TWONK_FULL=track.0.fx1|--view MIX --effects 0 --set track.0.fx1.type=34 --set track.0.fx1.pu.boostlow=6 --set track.0.fx1.pu.attenlow=5 --set track.0.fx1.pu.boosthigh=5 --set track.0.fx1.pu.drive=5 --frames 200

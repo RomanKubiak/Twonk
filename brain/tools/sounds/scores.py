@@ -108,6 +108,7 @@ def effect(cell, heading, title, line, dry, folder, name, *more, lead=1.0, tail=
 
 effect('filter', 'FILTER', 'FILTER', 'the ladder, its cutoff turned up and down', 'riff', 'FILTER', 'Ladder Squelch', 'set cutoff 0.2', 'ramp 8 cutoff 0.75', 'ramp 16 cutoff 0.25')
 effect('eq', 'EQ', 'EQ', 'Small Speaker', 'mix', 'EQ', 'Small Speaker')
+effect('pulteq', 'PULTEQ', 'PULTEQ', 'The Low Trick', 'mix', 'PULTEQ', 'The Low Trick')
 effect('sher', 'SHER', 'SHER', 'Break Pump', 'kit', 'SHER', 'BREAK PUMP')
 effect('comp', 'COMP', 'COMP', 'Pumping', 'kit', 'COMP', 'Pumping')
 effect('stardust_lpd', 'STARDUST', 'STARDUST', 'Crushed Bands', 'mix', 'STARDUST_LPD', 'Crushed Bands')
@@ -115,6 +116,7 @@ effect('tube2k2m', '2K2M', '2K2M', 'Drum Bus Grit', 'kit', 'TUBE2K2M', 'Drum Bus
 effect('comp3630', '3630', '3630', 'Drum Smash', 'kit', 'COMP3630', 'Drum Smash')
 effect('bbe362', 'BBE 362', 'BBE 362', 'Loudness Smile', 'mix', 'BBE362', 'Loudness Smile')
 effect('riot', 'RIOT', 'RIOT', 'Break Smasher', 'kit', 'RIOT', 'Break Smasher')
+effect('fcomp', 'FCOMP', 'FCOMP', 'FET 76 All Buttons Room', 'kit', 'FCOMP', 'FET 76 All Buttons Room')
 effect('endless', 'ENDLESS', 'ENDLESS', 'Long Lead on a guitar', 'guitar', 'ENDLESS', 'Long Lead', rounds=1, tail=5.0)
 effect('drive', 'DRIVE', 'DRIVE', 'Muff Wall on a guitar', 'guitar', 'DRIVE', 'Muff Wall', rounds=1, tail=1.0)
 effect('openrig', 'OPENRIG', 'OPENRIG', 'Tight Metal on a guitar', 'guitar', 'OPENRIG', 'Tight Metal', rounds=1, tail=1.0)

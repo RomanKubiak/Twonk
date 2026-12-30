@@ -45,6 +45,9 @@ bool copyDevices(const DeviceList& from, DeviceList& to);
 class Processor {
 public:
     virtual ~Processor() = default;
+    /// The waveforms for the panel, the same as @ref Io::traces: there from before the first block, for a picture that
+    /// does not wait for sound (written in @ref idle, say).
+    Trace* traces = nullptr;
     /// @brief Before the first block, and whenever the core's rate changes. Clears the state.
     virtual void prepare(float sampleRate) = 0;
     /// @brief Clear the state (delay lines, envelopes), the rate unchanged.

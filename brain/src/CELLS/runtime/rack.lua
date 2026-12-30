@@ -282,7 +282,7 @@ end
 -- a full view laid out from a table: { name, line, seed, style, c, c2, cam, lcd, chain(), a, b (its level meters),
 -- picture(x, y, w, h), groups = rows of { title, colour, items } or a function giving them }. An item is
 -- { id } a knob, { id, idle = true } one that does nothing now, { id, keys = true or shorter names, u = its width
--- in knobs, across = in a row }, { id, pad = name } a button held down
+-- in knobs, across = in a row }, { id, pad = name } a button held down, { id, draw = f(x, y, w), u = } drawn by the panel
 local function full(w, h, o)
   begin(w, h, RW, FH)
   plate(FH, o.c, "none")
@@ -309,7 +309,8 @@ local function full(w, h, o)
       local ix = x + each * 0.06
       for _, it in ipairs(g[3]) do
         local w = (it.u or 1) * each
-        if it.pad then pad(it[1], ix + 8, y + 50, w - 16, 64, hot, it.pad)
+        if it.draw then it.draw(ix + 5, y + 46, w - 14)
+        elseif it.pad then pad(it[1], ix + 8, y + 50, w - 16, 64, hot, it.pad)
         elseif it.keys then
           local names = it.keys ~= true and it.keys or infoOf(it[1]).options
           keys(it[1], ix + 5, y + 46, (w - 14) / (it.across or #names), 48, g[2], names, it.name, it.across)

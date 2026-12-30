@@ -43,12 +43,14 @@ int InsertPresets::categoryOf(int type)
     switch (type) {
     case fx::ladder:
     case fx::eq:
+    case fx::pulteq:
     case fx::sher: return 0;
     case fx::comp:
     case fx::tube2k2m:
     case fx::comp3630:
     case fx::bbe362:
     case fx::riot:
+    case fx::fcomp:
     case fx::endless:
     case fx::stardust: return 1;
     case fx::drive:

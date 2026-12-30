@@ -122,6 +122,7 @@ void serve(Shared& shm, const Descriptor& d, int index, Processor& p, int priori
     float values[maxParams];
     std::uint32_t seen = 0;
     loadParams(in, d, values, seen);
+    p.traces = in.trace;
     p.setParams(values, static_cast<int>(d.paramCount));   // what has come since it was made
     writeTexts(in, p, d, values);
     float told[maxParams];   // the values the words are of

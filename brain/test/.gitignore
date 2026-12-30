@@ -183,3 +183,6 @@ test_*
 *_capture
 *_voices.bin
 render_sounds
+fcomp_tables
+fcomp_tables.out/
+fcdspobj/

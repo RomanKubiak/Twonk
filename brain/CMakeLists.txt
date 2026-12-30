@@ -568,6 +568,23 @@ twonk_cell(riot SOURCES src/MIXER/RIOT/main.cpp RACK LUA src/MIXER/RIOT/panel.lu
 twonk_cell(endless SOURCES src/MIXER/ENDLESS/main.cpp RACK LUA src/MIXER/ENDLESS/panel.lua PRESETS src/MIXER/ENDLESS/presets.txt)
 # CHORUZ: a chorus, ensemble and flanger steered by the playing, after GreasyCratez' Choruz (MIT)
 twonk_cell(choruz SOURCES src/MIXER/CHORUZ/main.cpp RACK LUA src/MIXER/CHORUZ/panel.lua PRESETS src/MIXER/CHORUZ/presets.txt)
+# FCOMP: Sean Funk's FCompressor (GPL-3.0), its engine as it stands (src/MIXER/FCOMP/README.md) with upstream's own
+# flags: never -ffast-math; on a PC it wants FMA, on ARM NEON
+file(GLOB_RECURSE FCDSP_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/MIXER/FCOMP/upstream/fcdsp/*.cpp)
+add_library(fcdsp STATIC ${FCDSP_SOURCES})
+set_target_properties(fcdsp PROPERTIES CXX_STANDARD 20)
+target_include_directories(fcdsp SYSTEM PUBLIC ${CMAKE_SOURCE_DIR}/src/MIXER/FCOMP/upstream)
+target_compile_options(fcdsp PRIVATE -O3 -w -fno-math-errno -fno-trapping-math)
+target_compile_options(fcdsp PUBLIC -ffp-contract=off)
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
+    target_compile_options(fcdsp PUBLIC -mavx2 -mfma)
+endif()
+twonk_cell(fcomp SOURCES src/MIXER/FCOMP/main.cpp RACK LUA src/MIXER/FCOMP/panel.lua LUA_DATA src/MIXER/FCOMP/models.lua PRESETS src/MIXER/FCOMP/presets.txt)
+set_target_properties(fcomp PROPERTIES CXX_STANDARD 20)
+target_link_libraries(fcomp PRIVATE fcdsp)
+# PULTEQ: the Pultec EQP-1A, after consint's Pult-EQ (GPL-3.0); Pultec.hpp is made by Faust, by hand (src/MIXER/PULTEQ/faust.sh)
+twonk_cell(pulteq SOURCES src/MIXER/PULTEQ/main.cpp RACK LUA src/MIXER/PULTEQ/panel.lua PRESETS src/MIXER/PULTEQ/presets.txt)
+set_target_properties(pulteq PROPERTIES CXX_STANDARD 20)
 # PS-101: the Eventide Instant Phaser, from its manual and schematic; its rack face in Lua
 twonk_cell(ps101 SOURCES src/MIXER/PS101/main.cpp RACK LUA src/MIXER/PS101/panel.lua PRESETS src/MIXER/PS101/presets.txt)
 # METASONIX: the TX-1, TX-2, TM-1 and TM-7 tube units as netlists solved sample by sample; -O3, which

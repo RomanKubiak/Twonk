@@ -18,8 +18,8 @@ index 496af2a4..206ba441 100644
                                 {fx::ps101, "ps101", "ps"},
                                 {fx::metasonix, "metasonix", "ms"},
                                 {fx::comp3630, "comp3630", "a3"}, {fx::bbe362, "bbe362", "be"}, {fx::quadraverb, "quadraverb", "qv"}, {fx::jd990, "jd990", "jd"},
--                               {fx::lex224, "lex224", "lx"}, {fx::delay, "delay", "dd"}, {fx::riot, "riot", "ri"}, {fx::endless, "endless", "en"}, {fx::choruz, "choruz", "cz"}};
-+                               {fx::lex224, "lex224", "lx"}, {fx::delay, "delay", "dd"}, {fx::riot, "riot", "ri"}, {fx::endless, "endless", "en"}, {fx::choruz, "choruz", "cz"}, {fx::trem, "trem", "tm"}};
+-                               {fx::lex224, "lex224", "lx"}, {fx::delay, "delay", "dd"}, {fx::riot, "riot", "ri"}, {fx::endless, "endless", "en"}, {fx::choruz, "choruz", "cz"}, {fx::fcomp, "fcomp", "fc"}, {fx::pulteq, "pulteq", "pu"}};
++                               {fx::lex224, "lex224", "lx"}, {fx::delay, "delay", "dd"}, {fx::riot, "riot", "ri"}, {fx::endless, "endless", "en"}, {fx::choruz, "choruz", "cz"}, {fx::fcomp, "fcomp", "fc"}, {fx::pulteq, "pulteq", "pu"}, {fx::trem, "trem", "tm"}};
  
  /// @brief The drum machines, as types past every insert's.
  constexpr int machineTypes = CellRack::machineType(0);
@@ -27,10 +27,10 @@ diff --git a/brain/src/MIXER/Effects.cpp b/brain/src/MIXER/Effects.cpp
 index 34693951..e548a640 100644
 --- a/brain/src/MIXER/Effects.cpp
 +++ b/brain/src/MIXER/Effects.cpp
-@@ -67,6 +67,7 @@ const std::array<TypeInfo, typeCount>& types()
-         t[riot].name = "RIOT";
-         t[endless].name = "ENDLESS";
+@@ -69,6 +69,7 @@ const std::array<TypeInfo, typeCount>& types()
          t[choruz].name = "CHORUZ";
+         t[fcomp].name = "FCOMP";
+         t[pulteq].name = "PULTEQ";
 +        t[trem].name = "TREM";
          return t;
      }();
@@ -43,8 +43,8 @@ index 1d09a26d..d6ab45ab 100644
  constexpr int paramsPerSlot = 6;   ///< Values a channel strip stage has (the EQ's and the compressor's six).
  
  /// @brief The effect types. Stored in sessions by number, so new ones go at the end.
--enum Type : int { none, ladder, eq, comp, drive, reverb, stardust, vacmod, bbd, tube2k2m, spring, alienator, drop, grains, tresonator, glitch, openrig, sher, external, tuner, resonator, comb, ps101, metasonix, comp3630, bbe362, quadraverb, jd990, lex224, delay, riot, endless, choruz, typeCount };
-+enum Type : int { none, ladder, eq, comp, drive, reverb, stardust, vacmod, bbd, tube2k2m, spring, alienator, drop, grains, tresonator, glitch, openrig, sher, external, tuner, resonator, comb, ps101, metasonix, comp3630, bbe362, quadraverb, jd990, lex224, delay, riot, endless, choruz, trem, typeCount };
+-enum Type : int { none, ladder, eq, comp, drive, reverb, stardust, vacmod, bbd, tube2k2m, spring, alienator, drop, grains, tresonator, glitch, openrig, sher, external, tuner, resonator, comb, ps101, metasonix, comp3630, bbe362, quadraverb, jd990, lex224, delay, riot, endless, choruz, fcomp, pulteq, typeCount };
++enum Type : int { none, ladder, eq, comp, drive, reverb, stardust, vacmod, bbd, tube2k2m, spring, alienator, drop, grains, tresonator, glitch, openrig, sher, external, tuner, resonator, comb, ps101, metasonix, comp3630, bbe362, quadraverb, jd990, lex224, delay, riot, endless, choruz, fcomp, pulteq, trem, typeCount };
  
  /// @brief Whether @p type, as an insert, runs as a cell (every type but none and external does).
  bool isCell(int type);
@@ -215,8 +215,8 @@ index 5a0663f0..db74b743 100644
          test_drone test_swarmatron test_proone test_proone_board test_mc202 test_wasp test_pif test_lama test_polyseq test_additive test_schaltwerk \
          test_2k2m test_spring test_hive test_alienator test_mididecode test_videofx test_cell test_cellui \
          test_cellrack test_alienator_cell test_vacmod_cell test_2k2m_cell test_spring_cell test_bbd \
--        test_inserts_cell test_screens test_synth_cell test_roll test_drop test_grains test_tresonator test_glitch test_openrig test_sher test_tuner test_resonator test_comb test_delay test_riot test_endless test_choruz test_insert_sounds test_slicer test_ps101 test_filter test_metasonix test_lemus test_arcade test_machina test_machina_cell
-+        test_inserts_cell test_screens test_synth_cell test_roll test_drop test_grains test_tresonator test_glitch test_openrig test_sher test_tuner test_resonator test_comb test_delay test_riot test_endless test_choruz test_trem test_insert_sounds test_slicer test_ps101 test_filter test_metasonix test_lemus test_arcade test_machina test_machina_cell
+-        test_inserts_cell test_screens test_synth_cell test_roll test_drop test_grains test_tresonator test_glitch test_openrig test_sher test_tuner test_resonator test_comb test_delay test_riot test_endless test_choruz test_fcomp test_pulteq test_insert_sounds test_slicer test_ps101 test_filter test_metasonix test_lemus test_arcade test_machina test_machina_cell
++        test_inserts_cell test_screens test_synth_cell test_roll test_drop test_grains test_tresonator test_glitch test_openrig test_sher test_tuner test_resonator test_comb test_delay test_riot test_endless test_choruz test_fcomp test_pulteq test_trem test_insert_sounds test_slicer test_ps101 test_filter test_metasonix test_lemus test_arcade test_machina test_machina_cell
  
  # These need a ROM that is not in the repository (ROMS.md): left out without it.
  LX_BANKS = $(and $(wildcard ../src/MIXER/LEX224/upstream/native-hall/desktop/runtime.hpp),$(wildcard ../src/MIXER/LEX224/rom/lex224.bank),$(wildcard ../src/MIXER/LEX224/rom/lex224xl.bank))

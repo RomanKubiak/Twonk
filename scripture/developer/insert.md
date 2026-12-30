@@ -156,6 +156,10 @@ with its line. The kit's head shows the meters `in` and `out`, so the cell must 
 
 What costs time and stands still goes into `draw.keep(key, function)`: it is run again only when the key changes.
 
+A group's place can be drawn by yourself: `{ "id", u = 1.2, draw = function(x, y, w) … end }` in the list, `u` being its width in knobs
+([FCOMP's panel](../../brain/src/MIXER/FCOMP/panel.lua) makes its steps and switches so). A curve the sound code knows best is written by it, into
+`traces` of its Processor, and read in Lua with `trace.get(k, list)`; [PULTEQ](../../brain/src/MIXER/PULTEQ/main.cpp) does that.
+
 ## 3. Presets: `presets.txt`
 
 ```
@@ -218,7 +222,7 @@ It goes into `TESTS` of the [Makefile](../../brain/test/Makefile), with two rule
 against numbers you know beforehand: a level, a frequency, a time.
 
     cd brain/test && make run-test_trem
-    TWONK_FULL=track.0.fx1 brain/build.sh screenshot --view MIX --effects 0 --set track.0.fx1.type=33 --frames 200
+    TWONK_FULL=track.0.fx1 brain/build.sh screenshot --view MIX --effects 0 --set track.0.fx1.type=35 --frames 200
 
 Then a page in `scripture/brain/cells/`, a line in the manual's [inserts.md](../manual/inserts.md), a line in
 [shots.txt](../tools/shots.txt).

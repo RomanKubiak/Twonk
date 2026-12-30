@@ -7,8 +7,8 @@ of them. How they sit in a strip is in [MIX](mix.md#the-effects-of-a-strip).
 
 | Category | Effects |
 |---|---|
-| FILTER | [FILTER](#filter), [EQ](#eq), [SHER](#sher) |
-| DYNAMICS | [COMP](#comp), [STARDUST](#stardust), [2K2M](#2k2m), [3630](#3630), [BBE 362](#bbe-362), [RIOT](#riot), [ENDLESS](#endless) |
+| FILTER | [FILTER](#filter), [EQ](#eq), [PULTEQ](#pulteq), [SHER](#sher) |
+| DYNAMICS | [COMP](#comp), [STARDUST](#stardust), [2K2M](#2k2m), [3630](#3630), [BBE 362](#bbe-362), [RIOT](#riot), [ENDLESS](#endless), [FCOMP](#fcomp) |
 | DRIVE | [DRIVE](#drive), [OPENRIG](#openrig), [METASONIX](#metasonix) |
 | MODULATION | [VACMOD](#vacmod), [PS-101](#ps-101), [CHORUZ](#choruz) |
 | SPACE | [REVERB](#reverb), [BBD](#bbd), [SPRING](#spring), [QUADRAVERB](#quadraverb), [LEX 224](#lex-224), [DELAY](#delay), and [JD-990](poly.md) |
@@ -56,7 +56,7 @@ These are in most effects and mean the same everywhere, so the tables leave them
 
 ### Listening to another track
 
-COMP, 2K2M, 3630, RIOT, SHER, PS-101, CHORUZ and METASONIX can follow another track. Patch it on
+COMP, 2K2M, 3630, RIOT, FCOMP, SHER, PS-101, CHORUZ and METASONIX can follow another track. Patch it on
 [ROUTING](mix.md#sidechains).
 
 ### If it gets too much
@@ -107,6 +107,30 @@ Use it before a distortion to choose what gets dirty. Start from *Clean Up the L
 *Snare: Body and Crack*, *Take Out the Box*.
 
 More: [eq](../brain/cells/eq.md).
+
+## PULTEQ
+
+![PULTEQ](images/fx-pulteq.png)
+
+[![Listen: PULTEQ, The Low Trick](sounds/fx-pulteq.avif)](sounds/fx-pulteq.webm)
+
+The studio equalizer from the fifties that people run things through just because it sounds good. Its curves are wide and gentle: turn
+it further than you would another.
+
+| Control | What it does |
+|---|---|
+| **LOW** **BOOST**, **ATTEN**, **HZ** | more or less of the lows, from 20, 30, 60 or 100 Hz down |
+| **HIGH** **BOOST**, **HZ** | more of the highs, round the frequency you pick |
+| **BANDWIDTH** | how wide that boost is. Wider is also softer |
+| **HIGH CUT** **ATTEN**, **HZ** | takes the top off. Everything gets a little quieter with it, as on the real one |
+| **OUT**, **STEREO**, **M/S** | no EQ, both sides alike, or the middle and the sides each with settings of their own. **MID** and **SIDE** over the picture pick whose knobs you see |
+| **DRIVE** | the tube glows: warm at 3, rough at 10. It works with the EQ OUT too |
+| **SAMPLING** | 4X keeps a hot tube smooth in the highs, 1X costs least |
+
+**The trick**: turn LOW BOOST and LOW ATTEN up together. The bottom gets heavier and the mud over it goes. Try it on a kick or a bass at 60 Hz: the
+preset *The Low Trick*. *Vocal Air* opens a voice, *Wide Air* brightens only the sides of a mix.
+
+More: [pulteq](../brain/cells/pulteq.md).
 
 ## SHER
 
@@ -310,6 +334,49 @@ drums.
 Start from *Long Lead*, *Magnet Bow*, *Frozen Chord* or *Bass Drone*.
 
 More: [endless](../brain/cells/endless.md).
+
+## FCOMP
+
+![FCOMP](images/fx-fcomp.png)
+
+[![Listen: FCOMP, FET 76 All Buttons Room](sounds/fx-fcomp.avif)](sounds/fx-fcomp.webm)
+
+Fourteen compressors in one: tap a model at the left, and the panel becomes that one, with its own knobs and buttons and set as it
+starts. What a model does not have is not there. Grey boxes are what its circuit fixes.
+
+| Model | Try it on |
+|---|---|
+| **CLEAN** | anything: it does exactly what you set |
+| **BUS G**, **BUS 25** | drums together, a whole mix: they glue |
+| **FET 76** | voice, snare, bass: quick and bright. **ALL** is the famous abuse |
+| **OPTO 2A**, **OPTO 3A**, **OPTO TUBE 1B** | voice, bass, pads: slow and smooth, few knobs |
+| **MU 67**, **MU MASTERING** | a mix, strings: tubes that hold it gently |
+| **DIODE 609**, **DIODE 54** | drums, guitars: thick, with a limiter behind |
+| **OCTO** | from hardly there to **NUKE**, with distortion |
+| **CONSOLE E** | single drums, voice: snappy |
+| **BRICKWALL** | the end of a mix: nothing gets over CEILING |
+
+The pictures, from the left: what comes out for what goes in, with a dot where your sound is; the last seconds, with what was taken
+away hanging from the top; and the needle, how many decibels go now.
+
+| Control | What it does |
+|---|---|
+| **THRESHOLD** (or **INPUT**, **PEAK RED.**) | where it starts, or how hard you push into it |
+| **RATIO**, **KNEE**, **RANGE** | how much it holds back, how softly it begins, the most it may take |
+| **ATTACK**, **RELEASE**, **HOLD** | how fast it grabs, lets go, and how long it waits before that |
+| **LOOKAHEAD** | sees peaks coming. The track is then 5 or 20 ms late |
+| **SC HIGH-PASS**, **SC TILT** | what it listens to: without the lows a kick does not push the rest down |
+| **EXT KEY**, **LISTEN** | listens to another track; lets you hear what it listens to |
+| **STEREO LINK**, **STEREO MODE** | both sides together or each alone; or middle and sides |
+| **VOICE**, **DRIVE** | the colour of its circuit, and how much |
+| **MAKEUP** (or **GAIN**, **OUTPUT**), **AUTO MAKEUP** | makes up for the lost level |
+| **MIX** | under 100 % the plain sound comes through beside it; some models go over 100 % |
+| **DELTA** | hear only what is taken away |
+| **QUALITY** | HQ is the cleanest and costs most |
+
+Two quick taps on a knob put it where that model starts. Each model has presets, by its name: *FET 76 Vocal Grab*, *BUS G Drum Bus Snap*.
+
+More: [fcomp](../brain/cells/fcomp.md).
 
 ## DRIVE
 

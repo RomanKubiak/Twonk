@@ -39,7 +39,7 @@ constexpr Program programs[] = {{fx::ladder, "filter", "ld"},       {fx::eq, "eq
                                {fx::ps101, "ps101", "ps"},
                                {fx::metasonix, "metasonix", "ms"},
                                {fx::comp3630, "comp3630", "a3"}, {fx::bbe362, "bbe362", "be"}, {fx::quadraverb, "quadraverb", "qv"}, {fx::jd990, "jd990", "jd"},
-                               {fx::lex224, "lex224", "lx"}, {fx::delay, "delay", "dd"}, {fx::riot, "riot", "ri"}, {fx::endless, "endless", "en"}, {fx::choruz, "choruz", "cz"}};
+                               {fx::lex224, "lex224", "lx"}, {fx::delay, "delay", "dd"}, {fx::riot, "riot", "ri"}, {fx::endless, "endless", "en"}, {fx::choruz, "choruz", "cz"}, {fx::fcomp, "fcomp", "fc"}, {fx::pulteq, "pulteq", "pu"}};
 
 /// @brief The drum machines, as types past every insert's.
 constexpr int machineTypes = CellRack::machineType(0);

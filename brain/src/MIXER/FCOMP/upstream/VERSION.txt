@@ -1,0 +1,3 @@
+FCompressor by Sean Funk, https://github.com/Snipet/FCompressor
+commit 2ea30dbb7dd2b392ecc052587fe8c79e9df11f7d, 2026-10-28
+Source/fcdsp and Source/plugin/factory, unchanged; GPL-3.0 (LICENSE).

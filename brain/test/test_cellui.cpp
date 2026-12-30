@@ -70,7 +70,7 @@ struct FakeHost final : CellUi::Host {
         values[index] = v;
         ++sets;
     }
-    std::string text(int index) override { return texts.count(index) ? texts[index] : std::to_string(values[index]); }
+    std::string text(int index) override { return read.insert(index), texts.count(index) ? texts[index] : std::to_string(values[index]); }
     float traceStart = 0.0f;   ///< the first trace's first point
     int trace(int index, float* out, int capacity) override   // the first has a wave, the second a flat line, the third nothing yet, the fourth is being written
     {
@@ -212,6 +212,10 @@ std::unique_ptr<cell::Descriptor> described(const std::string& program)
 }
 
 }  // namespace
+
+/// @brief The address checker keeps freed memory back, 256 MB of it by default: in each of the processes that sweep, too much.
+extern "C" const char* __asan_default_options();
+extern "C" const char* __asan_default_options() { return "quarantine_size_mb=16"; }
 
 int main(int, char** argv)
 {
@@ -735,15 +739,17 @@ int main(int, char** argv)
     }
 
     std::vector<std::function<void()>> sweeps;   // the panels to tap all over, run together below
+    const char* only = std::getenv("TWONK_PANEL");   // TWONK_PANEL=modular, =riot: that one's, quickly
 
     // The cells with a rack strip, as each describes itself: strip and full view drawn at several sizes, within what
     // a canvas may draw, tapped and dragged all over with every value staying in its range; and every value is
     // somewhere in the full view (the FILTER's with the model it goes with)
     {
         std::vector<const char*> racks = {"bbd", "filter", "spring", "stardust_rack", "tube2k2m", "drive", "openrig", "vacmod", "ps101", "drop", "grains", "eq", "comp", "plate",
-                                          "alienator", "tresonator", "glitch", "sher", "tuner", "resonator", "comb", "delay", "riot", "endless", "choruz", "metasonix", "comp3630", "bbe362"};
+                                          "alienator", "tresonator", "glitch", "sher", "tuner", "resonator", "comb", "delay", "riot", "endless", "choruz", "fcomp", "pulteq", "metasonix", "comp3630", "bbe362"};
         if (std::ifstream("./quadraverb_test")) racks.push_back("quadraverb");
         if (std::ifstream("./lex224_test")) racks.push_back("lex224");
+        if (only) racks.erase(std::remove_if(racks.begin(), racks.end(), [&](const char* r) { return std::strcmp(r, only) != 0; }), racks.end());
         for (const char* rack : racks)
             sweeps.push_back([&, rack] {
                 const std::string program = "./" + std::string(rack) + "_test";
@@ -761,12 +767,20 @@ int main(int, char** argv)
                 // what a full view shows, over the settings that change what there is to show
                 host.read.clear();
                 const std::string name = rack;
-                const int poli = ui.find("polimode"), model = ui.find(name == "sher" ? "mod_src" : "model");
-                const int models = name == "filter" ? 5 : name == "metasonix" ? 4 : name == "sher" ? 2 : 1;
+                const int poli = ui.find("polimode"), model = ui.find(name == "sher" ? "mod_src" : name == "fcomp" ? "mode" : "model");
+                const int models = name == "filter" ? 5 : name == "metasonix" ? 4 : name == "sher" ? 2 : name == "fcomp" ? 14 : 1;
                 for (int m = 0; m < models; ++m) {
                     if (models > 1) host.values[model] = static_cast<float>(m);
                     if (poli >= 0) host.values[poli] = 2.0f;
                     ui.draw("", 1692, 762, {});
+                }
+                if (name == "pulteq") {   // M/S, and a tap on SIDE: the other front's knobs
+                    const int eq = ui.find("eq");
+                    host.values[eq] = 2.0f;
+                    CellUi::Pointer p;
+                    p.inside = p.down = p.pressed = true, p.x = 221, p.y = 176;
+                    ui.draw("", 1692, 762, p), ui.draw("", 1692, 762, {});
+                    host.values[eq] = d->params[eq].def;
                 }
                 if (name != "quadraverb" && name != "glitch" && name != "lex224")   // behind QUADRAVERB's and LEX224's keys and GLITCH's pads: their own tests
                     for (unsigned i = 0; i < d->paramCount; ++i)
@@ -798,6 +812,32 @@ int main(int, char** argv)
             });
     }
 
+    // FCOMP: a tap on a model brings it with its own start, a step is a button, two quick taps give the model's start back
+    {
+        cellui::Sections s;
+        CHECK(cellui::readSections("./fcomp_test", s, error));
+        const std::unique_ptr<cell::Descriptor> d = described("./fcomp_test");
+        FakeHost host;
+        for (unsigned i = 0; i < d->paramCount; ++i) host.values[static_cast<int>(i)] = d->params[i].def;
+        CellUi ui(*d, s, host, d->name);
+        ui.tick();
+        const float k = 1692.0f / 1734.0f, top = (762.0f - 762.0f * k) / 2.0f;   // the view's own units on the canvas
+        const auto at = [&](float x, float y, bool down) { CellUi::Pointer p; p.inside = true, p.down = down, p.pressed = down, p.x = x * k, p.y = top + y * k; ui.draw("", 1692, 762, p); };
+        const auto value = [&](const char* id) { return host.values[ui.find(id)]; };
+        at(98, 218, true), at(98, 218, false);   // the third of the left column: FET 76
+        CHECK(value("mode") == 2.0f && std::fabs(value("atk") - 0.335289f) < 1e-4f);
+        at(246, 152, true), at(246, 152, false);   // the first of the right one: BRICKWALL, whose lookahead starts at 5 ms
+        CHECK(value("mode") == 7.0f && std::fabs(value("look") - 0.25f) < 1e-4f);
+        CHECK(ui.error().empty());
+        for (int m = 0; m < 14; ++m) {   // every model's panel draws, both ways
+            host.values[ui.find("mode")] = static_cast<float>(m);
+            at(-10, -10, false);
+            CellUi::Pointer away;
+            ui.draw("rack", 1734, 250, away);
+            if (!ui.error().empty()) std::printf("model %d: %s\n", m, ui.error().c_str());
+            CHECK(ui.error().empty());
+        }
+    }
     // CHORUZ's patch bay: a cable pulled from PITCH to RATE's jack is in there, one let go beside them is nowhere, a tap on a
     // jack goes on to the next; SET NOTE takes the note it hears
     {
@@ -929,7 +969,7 @@ int main(int, char** argv)
         std::vector<Panel> panels(std::begin(fixed), std::end(fixed));
         // the kit's keys, on the VALVE: every finger a note, let go when it lifts, when the octave is another's, and
         // when the page is no longer drawn
-        sweeps.push_back([&] {
+        if (!only) sweeps.push_back([&] {
             cellui::Sections s;
             CHECK(cellui::readSections("./valve_test", s, error));
             const std::string from = "local open, picking, heat, shot = \"sound\"", to = "local open, picking, heat, shot = \"play\"";
@@ -1011,7 +1051,6 @@ int main(int, char** argv)
                                       if (id.size() > 5 && id.compare(id.size() - 5, 5, ".from") == 0 && i % 2) d.params[i].def = static_cast<float>(1 + i % 9);
                                   }
                               }, page});
-        const char* only = std::getenv("TWONK_PANEL");   // TWONK_PANEL=modular: that one's, quickly
         for (const Panel& each : panels)
         if (!only || std::strstr(each.program, only))
         sweeps.insert(each.page ? sweeps.begin() : sweeps.end(), [&, panel = each] {
