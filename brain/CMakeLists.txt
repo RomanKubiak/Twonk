@@ -688,7 +688,7 @@ foreach(id hr16b r100)
 endforeach()
 
 # MACHINA: our own drum models, tuned against the Machinedrum (tools/mdref); the resampler is lemus's (AGPL-3.0)
-twonk_cell(machina SOURCES src/DRUMS/MACHINA/main.cpp LUA src/DRUMS/MACHINA/panel.lua LUA_LIB src/CELLS/runtime/neon.lua)
+twonk_cell(machina SOURCES src/DRUMS/MACHINA/main.cpp LUA src/DRUMS/MACHINA/panel.lua LUA_LIB src/CELLS/runtime/neon.lua LUA_DATA src/DRUMS/MACHINA/kits.lua)
 set_target_properties(machina PROPERTIES CXX_STANDARD 20)
 target_include_directories(machina PRIVATE src/DRUMS/R100/upstream)
 set_source_files_properties(src/DRUMS/MACHINA/main.cpp PROPERTIES COMPILE_OPTIONS "-O3")

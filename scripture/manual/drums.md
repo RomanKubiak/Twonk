@@ -341,16 +341,32 @@ The names of the tracks stay those of the first kit, whatever you load.
 
 [![Listen: MACHINA, the kit TRX ROOM; the sample rate falls at the end](sounds/drums-machina.avif)](sounds/drums-machina.webm)
 
+[![Listen: MACHINA, eight of its kits](sounds/drums-machina-kits.avif)](sounds/drums-machina-kits.webm)
+
 Sixteen tracks, each with one of 24 synthesised drums in three families: TRX, analogue style (cyan); EFM, frequency modulation (pink); GND, the bare
 elements (yellow). It needs no files.
 
 | Control | What it does |
 |---|---|
-| **KIT** `<` `>` | TRX ROOM, FM GARAGE, BROKEN DAC, DEEP FILTER. A kit sets all 16 tracks. YOURS: changed since |
+| **KIT** `<` `>` | the next kit. A tap on its name opens the list of all sixteen. A kit sets all 16 tracks. YOURS: changed since |
 | the drum's name | the list of drums for this track |
 | **DRUM** | up to eight knobs, those of the drum: PTCH pitch, DEC decay, RAMP and RDEC the drop in pitch and its speed, NOIS noise, CLIP and more |
 | **EFFECTS** | for each track: AMD, AMF tremolo; EQF, EQG one band of equaliser; FLTF, FLTW, FLTQ the filter; SRR a lower sample rate |
 | **OUT** | DIST distortion, VOL, PAN, the output (MAIN or C to F) and TRIM |
+
+| Kit | What it is |
+|---|---|
+| **TRX ROOM**, **ACID HOUSE**, **JUNGLE** | analogue style: plain, punchy with a clap in a room, tight and high |
+| **SLOW BOOM**, **DEEP SEA** | long and low; soft and dark |
+| **WAREHOUSE**, **RUST**, **BROKEN DAC** | hard and driven; ring modulation and dirt; a low sample rate |
+| **FM GARAGE**, **GLASS BELLS** | frequency modulation: drums; things that ring |
+| **ELECTRO ZAP**, **TIN TOYS** | laser toms and cowbell; an old game console |
+| **MINIMAL DUST**, **LO-FI TAPE**, **DEEP FILTER** | clicks and air; the top gone; filters on everything |
+| **HAND DRUMS** | congas, claves and shakers |
+
+![MACHINA's kits](images/machina-kits.png)
+
+Every kit has the bass drum on 1, the snare on 2, the hats on 5 and 6 and the toms on 9 to 11, so change kits while a pattern plays.
 
 The PITCH of a step turns PTCH. Drums without that knob, such as the clap and the hats, ignore it. MACHINA is made for parameter locks: put lanes on
 PTCH, DEC and SRR.

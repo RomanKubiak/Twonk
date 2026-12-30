@@ -485,7 +485,7 @@ test_hr16b test_r100: test_%: test_%.cpp BoardRig.hpp ../src/DRUMS/DrumMachines.
 MA_FLAGS = $(BOARD_FLAGS) -I../src/DRUMS/MACHINA -I../src/DRUMS/R100/upstream
 MA_DEPS = $(wildcard ../src/DRUMS/MACHINA/*.*) ../src/DRUMS/R100/upstream/r100/core/resampler.h $(BOARD_DEPS)
 machina_test: $(MA_DEPS)
-	$(CC) -c -o sections_ma.o -DCELL_UI_LUA='"$(abspath ../src/DRUMS/MACHINA/panel.lua)"' -DCELL_UI_LUA_LIB='"$(abspath ../src/CELLS/runtime/neon.lua)"' ../src/CELLS/runtime/Sections.S
+	$(CC) -c -o sections_ma.o -DCELL_UI_LUA='"$(abspath ../src/DRUMS/MACHINA/panel.lua)"' -DCELL_UI_LUA_LIB='"$(abspath ../src/CELLS/runtime/neon.lua)"' -DCELL_UI_LUA_DATA='"$(abspath ../src/DRUMS/MACHINA/kits.lua)"' ../src/CELLS/runtime/Sections.S
 	$(PROGRAM) $(CXXFLAGS) -w -I../src -I../src/CELLS $(MA_FLAGS) -o $@ ../src/DRUMS/MACHINA/main.cpp ../src/CELLS/runtime/Cell.cpp sections_ma.o -lpthread
 test_machina_cell: test_machina_cell.cpp BoardRig.hpp ../src/DRUMS/DrumMachines.hpp ../src/CELLS/CellHost.cpp ../src/CELLS/CellHost.hpp machina_test
 	$(PROGRAM) $(CXXFLAGS) -w $(INC) $(MA_FLAGS) -o $@ test_machina_cell.cpp ../src/CELLS/CellHost.cpp ../src/CELLS/runtime/Cell.cpp sections_ma.o -lpthread
@@ -621,7 +621,7 @@ test_comb: test_comb.cpp ../src/MIXER/COMB/upstream/CombFilterDSP.hpp ../src/CEL
 # the panels: the sections read back, the made panel, the Lua's hooks and drawing
 CELLUI_SRC = ../src/CELLS/CellUi.cpp ../src/CORE/Png.cpp ../libctrlr/src/ctrlr.cpp
 CELLUI_INC = -DCTRLR_STATIC -I../libctrlr/include -isystem $(CHIP_TP)/json -isystem $(CHIP_TP)/lua
-test_cellui: test_cellui.cpp valve_test pro600_test dexed_test modular_test $(CELLUI_SRC) ../src/CELLS/CellUi.hpp ../libctrlr/include/ctrlr/ctrlr.hpp lua.a stardust_lpd_test alienator_test tresonator_test glitch_test openrig_test sher_test tuner_test resonator_test comb_test delay_test riot_test endless_test choruz_test fcomp_test pulteq_test ps101_test metasonix_test tube2k2m_test comp3630_test bbe362_test bbd_test filter_test spring_test stardust_rack_test drive_test vacmod_test drop_test grains_test eq_test comp_test plate_test $(if $(QV_ROM),quadraverb_test) $(if $(LX_BANKS),lex224_test) $(if $(JD_ROM),jd990_test) $(if $(M1_HERE),korgm1_test) $(if $(VC_ROM),virusc_test)
+test_cellui: test_cellui.cpp machina_test valve_test pro600_test dexed_test modular_test $(CELLUI_SRC) ../src/CELLS/CellUi.hpp ../libctrlr/include/ctrlr/ctrlr.hpp lua.a stardust_lpd_test alienator_test tresonator_test glitch_test openrig_test sher_test tuner_test resonator_test comb_test delay_test riot_test endless_test choruz_test fcomp_test pulteq_test ps101_test metasonix_test tube2k2m_test comp3630_test bbe362_test bbd_test filter_test spring_test stardust_rack_test drive_test vacmod_test drop_test grains_test eq_test comp_test plate_test $(if $(QV_ROM),quadraverb_test) $(if $(LX_BANKS),lex224_test) $(if $(JD_ROM),jd990_test) $(if $(M1_HERE),korgm1_test) $(if $(VC_ROM),virusc_test)
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) $(CELLUI_INC) -I../src/CELLS/runtime -isystem ../src/99E/MODULAR/fv1/upstream -o $@ test_cellui.cpp $(CELLUI_SRC) ../src/CELLS/runtime/Cell.cpp lua.a -lpthread
 
 # the rack finds the cell where the app would: cells/stardust_lpd (TWONK_CELLS=./cells)

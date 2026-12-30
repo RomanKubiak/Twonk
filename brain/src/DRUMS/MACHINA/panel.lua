@@ -1,7 +1,8 @@
 -- MACHINA's front in the neon kit (src/CELLS/runtime/neon.lua; scripture/brain/cells/machina.md): sixteen pads on the
 -- left, a track each, named after the drum on it and lit by its sound; a tap picks and plays it. On the right the
 -- picked track: its drum, and three pages of eight knobs, as many of them at once as there is room for: the drum's
--- own, the effects, the way out. A tap on the drum's name opens the list of drums; KIT sets all sixteen tracks.
+-- own, the effects, the way out. A tap on the drum's name opens the list of drums; KIT sets all sixteen tracks,
+-- its name opens the list of kits (kits.lua, which goes in front of this file).
 
 -- the drums, in the cell's order (Describe.hpp): name, knobs, and where they start
 local drums = {
@@ -39,27 +40,6 @@ for i, d in ipairs(drums) do numberOf[d[1]] = i end
 local effects = { "amd", "amf", "eqf", "eqg", "fltf", "fltw", "fltq", "srr" }
 local routing = { "dist", "vol", "pan" }
 local plain = { amd = 0, amf = 0, eqf = 64, eqg = 64, fltf = 0, fltw = 127, fltq = 0, srr = 0, dist = 0, vol = 127, pan = 0 }
-
--- the kits: a track is a drum, its knobs where they are not as they start, and its effects where they are not plain.
--- The first is the one the cell comes with.
-local kits = {
-  { "TRX ROOM" },
-  { "FM GARAGE",
-    { "EFM BD", { 30, 80, 48, 28, 24, 24, 40, 0 } }, { "EFM SD", { 60, 52, 100, 48, 40, 80, 32, 24 } }, { "EFM CP" }, { "EFM RS" },
-    { "EFM HH", { 96, 16, 0, 0, 90, 70, 60, 0 }, { pan = 10 } }, { "EFM HH", { 96, 56, 0, 0, 90, 70, 80, 0 }, { pan = 10 } }, { "EFM CY", nil, { pan = -14 } }, { "EFM CB", nil, { pan = 18 } },
-    { "EFM XT", { 40, 64, 24, 40, 24, 32, 40, 0 }, { pan = 20 } }, { "EFM XT", { 64, 60, 24, 40, 24, 32, 40, 0 } }, { "EFM XT", { 84, 56, 24, 40, 24, 32, 40, 0 }, { pan = -20 } }, { "EFM RS", { 100, 24, 90, 40, 0, 64, 32, 0 }, { pan = -24 } },
-    { "TRX MA", nil, { pan = 24 } }, { "EFM BD", { 50, 60, 90, 20, 100, 40, 40, 60 }, { dist = 40 } }, { "EFM CB", { 40, 70, 0, 60, 90, 20, 70 }, { amd = 60, amf = 30 } }, { "EFM HH", { 60, 70, 80, 60, 110, 30, 90, 40 }, { fltf = 60 } } },
-  { "BROKEN DAC",
-    { "TRX BD", { 50, 76, 32, 36, 64, 0, 0, 40 }, { dist = 80 } }, { "TRX SD", { 58, 60, 40, 48, 40, 64, 64, 40 }, { srr = 40, eqf = 80, eqg = 90 } }, { "TRX CP", nil, { srr = 60 } }, { "GND IM", { 20, 127, 40, 60 }, { fltf = 70, fltq = 100 } },
-    { "TRX CH", nil, { srr = 50, pan = 12 } }, { "TRX OH", nil, { srr = 50, pan = 12 } }, { "TRX CY", nil, { srr = 80, pan = -12 } }, { "TRX CB", nil, { srr = 90, amd = 60, amf = 50, pan = 20 } },
-    { "TRX XT", { 20, 70, 30, 48, 20, 40, 60 }, { dist = 70, pan = 18 } }, { "TRX XT", { 48, 66, 30, 48, 20, 40, 60 }, { dist = 70 } }, { "TRX XT", { 74, 60, 30, 48, 20, 40, 60 }, { dist = 70, pan = -18 } }, { "GND SN", { 80, 52, 40, 32 }, { srr = 70 } },
-    { "GND NS", { 36 }, { fltf = 90, srr = 30 } }, { "GND SN", { 20, 72, 24, 40 }, { dist = 96 } }, { "GND NS", { 60 }, { srr = 110, amd = 90, amf = 4 } }, { "EFM CY", nil, { srr = 100, pan = -20 } } },
-  { "DEEP FILTER",
-    { "TRX B2", { 32, 84, 32, 40, 24, 0, 0, 0 }, { fltw = 90 } }, { "EFM SD", nil, { fltw = 100, fltq = 40 } }, { "TRX CP", nil, { fltf = 60, fltw = 40, fltq = 40 } }, { "TRX RS", nil, { fltw = 96, fltq = 70 } },
-    { "TRX CH", nil, { fltf = 90, pan = 10 } }, { "TRX OH", nil, { fltf = 88, fltq = 30, pan = 10 } }, { "TRX CY", nil, { fltf = 70, fltw = 46, pan = -14 } }, { "EFM CB", nil, { fltw = 84, fltq = 70, pan = 16 } },
-    { "TRX XC", { 40, 60, 8, 40, 16, 0, 0 }, { pan = 20 } }, { "TRX XC", nil, {} }, { "TRX XC", { 88, 50, 8, 40, 16, 0, 0 }, { pan = -20 } }, { "TRX CL", nil, { pan = -24 } },
-    { "TRX MA", nil, { fltf = 80, pan = 24 } }, { "GND SN", { 8, 80, 12, 40 }, {} }, { "GND NS", { 70 }, { fltf = 56, fltw = 20, fltq = 110 } }, { "EFM HH", nil, { fltf = 94, pan = 12 } } },
-}
 
 local picked, page, list, kitNow = 1, 1, false, nil
 local glowing, heat = {}, 0
@@ -101,11 +81,12 @@ function onDraw(w, h)
   -- the name and the kit
   local left = 400 + (W - 1100) * 0.25
   title("MACHINA", 16, 26, 180, 4, heat)
-  box(204, 8, left - 204, 36, violet, kitNow ~= nil)
+  box(204, 8, left - 204, 36, violet, list == "kits" or kitNow ~= nil)
   write("KIT", 212, 17, 60, 2, tint(violet, 0.95), -1)
   write(kitNow and kits[kitNow][1] or "YOURS", 250, 27, left - 300, 2.5, white, 0)
-  if tap(204, 8, (left - 204) / 2, 36) then loadKit(kitNow and (kitNow - 2) % #kits + 1 or #kits)
-  elseif tap(204 + (left - 204) / 2, 8, (left - 204) / 2, 36) then loadKit(kitNow and kitNow % #kits + 1 or 1) end
+  if tap(204, 8, 44, 36) then loadKit(kitNow and (kitNow - 2) % #kits + 1 or #kits)
+  elseif tap(left - 44, 8, 44, 36) then loadKit(kitNow and kitNow % #kits + 1 or 1)
+  elseif tap(248, 8, left - 292, 36) then list = list ~= "kits" and "kits" end
   write("<", 206, 32, 20, 3, violet, 0)
   write(">", left - 24, 27, 20, 3, violet, 0)
 
@@ -132,11 +113,20 @@ function onDraw(w, h)
   local room, model = W - x0 - 12, pick(p .. "model")
   local c = colourOf(model)
   local long = min(300, room * 0.34)
-  box(x0, 8, long, 36, c, list)
+  box(x0, 8, long, 36, c, list == true)
   write("TRACK " .. picked, x0 + 8, 17, 90, 2, tint(c, 0.95), -1)
   write(model == 0 and "OFF" or drums[model][1], x0 + 90, 27, long - 130, 3, white, 0, 4)
-  write(list and "X" or "#", x0 + long - 32, 26, 24, 3, c, 0)
-  if tap(x0, 8, long, 36) then list = not list
+  write(list == true and "X" or "#", x0 + long - 32, 26, 24, 3, c, 0)
+  if tap(x0, 8, long, 36) then list = list ~= true
+  elseif list == "kits" then
+    -- the list of kits, over the knobs; it stays, to go through them while a pattern plays
+    local bw, bh = room / 4, (H - 62) / math.ceil(#kits / 4)
+    for i, k in ipairs(kits) do
+      local bx, by = x0 + (i - 1) % 4 * bw, 52 + (i - 1) // 4 * bh
+      box(bx, by, bw - 4, bh - 5, violet, i == kitNow)
+      write(k[1], bx + 4, by + bh / 2 - 2, bw - 12, 3, white, 0)
+      if tap(bx, by, bw - 4, bh - 5) then loadKit(i) end
+    end
   elseif list then
     -- the list of drums, over the knobs
     local across, bw, bh = 8, room / 8, (H - 62) / 4

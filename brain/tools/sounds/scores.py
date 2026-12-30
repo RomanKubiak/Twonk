@@ -212,6 +212,30 @@ example('drums-machina', 'drums', 'MACHINA', 'MACHINA', 'the kit TRX ROOM; the s
              + [f'ramp 12 t{t}.srr 0' for t in (1, 2, 5, 6)] + [f'ramp 19 t{t}.srr 100' for t in (1, 2, 5, 6)]), cell='machina')
 
 
+def machina(name, hits, seconds=6.2):
+    """Three bars on one of MACHINA's own kits, as its panel sets it."""
+    import sys
+    sys.path.insert(0, os.path.join(SRC, '..', 'tools', 'mdref'))
+    import kits as shelf
+    all_, number = shelf.kits()
+    place = {n: i for i, n in enumerate(sorted(number, key=number.get))}   # Models.hpp has them in the order of their numbers
+    out = ['play cell machina']
+    for t, (drum, knobs, fx, pan) in enumerate(dict(all_)[name], 1):
+        out += [f'set t{t}.model {place[drum]}', f'set t{t}.pan {pan}'] + [f'set t{t}.s{k} {v}' for k, v in enumerate(knobs, 1)] + [f'set t{t}.{e} {v}' for e, v in fx.items()]
+    return dict(label=name, seconds=seconds, score=out + beats({35 + int(t): line for t, line in hits.items()}, 3) + ['note 12 0.2 36 120'])
+
+
+example('drums-machina-kits', 'drums', 'MACHINA', 'MACHINA', 'eight of its kits', 122,
+        machina('WAREHOUSE', {1: 'X...X...X...X...', 14: '..x...x...x...x.', 3: '....X.......X...', 5: 'x.xxx.xxx.xxx.xx', 6: '..X...X...X...X.', 16: '...........o...x'}),
+        machina('ACID HOUSE', {1: 'X...X...X...X...', 2: '....x.......x..o', 3: '....X.......X...', 5: 'xox.xox.xox.xox.', 6: '..X...X...X...X.', 8: '...x..x....x....'}),
+        machina('ELECTRO ZAP', {1: 'X.....X...x.....', 2: '....X.......X...', 5: 'x.x.x.x.x.x.x.xx', 6: '......x.......x.', 8: 'x..x..x.x..x..x.', 9: '................................X...', 10: '....................................X...........', 16: '..............x.'}),
+        machina('MINIMAL DUST', {1: 'X...X...X...X...', 2: '....x.......x...', 4: '...x......x.....', 5: 'x.oxx.oxx.oxx.ox', 6: '..x...x...x...x.', 12: '......x..x......', 13: 'xxxxxxxxxxxxxxxx', 9: '..............x.'}),
+        machina('GLASS BELLS', {1: 'X.......X.x.....', 2: '....x.......x...', 5: 'x.x.x.x.x.x.x.x.', 8: 'x.....x.........', 9: '..x.......x.....', 10: '....x.......x...', 11: '......o..x....x.', 7: 'o...............'}),
+        machina('RUST', {1: 'X..X....X.X.....', 2: '....X.......X...', 5: 'x.xxx.xxx.xxx.xx', 6: '..............x.', 8: '...x.....x......', 12: '.......x.....x..', 16: '..........x.....'}),
+        machina('TIN TOYS', {1: 'X...X...X...X...', 2: '....X.......X...', 5: 'x.x.x.x.x.x.x.x.', 6: '..x...x...x...x.', 9: 'x..x............', 10: '......x..x......', 11: '............x.x.', 8: '................................x...x...'}),
+        machina('HAND DRUMS', {1: 'X......xX.......', 9: '...x..x.....x...', 10: '..x.......xx..x.', 11: '.....x.......x..', 5: 'xoxoxoxoxoxoxoxo', 8: 'x...x...x...x...', 12: 'x..x..x...x.x...', 2: '..............x.'}), cell='machina')
+
+
 def kit(voices, hits, bars, tempo, seconds, label):
     return dict(label=label, seconds=seconds, score=['play drums -'] + [f'voice {i} {v}' for i, v in enumerate(voices)] + beats(hits, bars) + ['note %g 0.2 0 120' % (4 * bars)])
 

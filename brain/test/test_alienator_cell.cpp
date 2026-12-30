@@ -214,14 +214,20 @@ int main()
                     static_cast<unsigned long long>(sync.lateBlocks()), static_cast<double>(total) / n / 1000.0, static_cast<double>(longest) / 1000.0);
         if (sync.lateBlocks() == 0) CHECK(worst2 < 1e-5f);   // no delay: the same block
         CHECK(sync.lateBlocks() < 5);
-        // a deadline already gone: the block goes out dry, at once, counted
+        // a deadline already gone: the block goes out dry, at once, counted; it goes on from the sample
+        // before and is all dry after the 2 ms of the glide
         const std::uint64_t before = sync.lateBlocks();
+        const float ended = l[frames - 1];
         signal(n, l.data(), r.data());
         el = l;
         CellHost::BlockOptions gone;
         gone.deadlineNs = CellHost::nowNs() - 1;
         CHECK(sync.process(0, l.data(), r.data(), frames, at(n), gone));
-        CHECK(l == el && sync.lateBlocks() == before + 1);
+        CHECK(sync.lateBlocks() == before + 1);
+        CHECK(std::fabs(l[0] - ended) < 1e-5f);
+        const unsigned int glide = std::min(frames, 96u);
+        for (unsigned int i = glide; i < frames; ++i) CHECK(l[i] == el[i]);
+        CHECK(std::fabs(l[glide - 1] - el[glide - 1]) < 1e-3f);
     }
 
     std::printf(failures ? "%d FAILED\n" : "test_alienator_cell: all passed\n", failures);

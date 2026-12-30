@@ -812,6 +812,42 @@ int main(int, char** argv)
             });
     }
 
+    // MACHINA: the kit's name opens the list of kits; each of them sets a drum on all sixteen tracks, within its values, and
+    // no two are the same
+    {
+        cellui::Sections s;
+        CHECK(cellui::readSections("./machina_test", s, error));
+        const std::unique_ptr<cell::Descriptor> d = described("./machina_test");
+        FakeHost host;
+        for (unsigned i = 0; i < d->paramCount; ++i) host.values[static_cast<int>(i)] = d->params[i].def;
+        CellUi ui(*d, s, host, d->name);
+        ui.tick();
+        const auto tap = [&](float x, float y) {
+            CellUi::Pointer p;
+            p.inside = p.down = p.pressed = true, p.x = x, p.y = y;
+            ui.draw("", 1100, 440, p), ui.draw("", 1100, 440, {});
+        };
+        const std::map<int, float> first = host.values;
+        std::set<std::vector<float>> seen;
+        tap(300, 26);
+        for (int k = 0; k < 16; ++k) {
+            tap(414 + (static_cast<float>(k % 4) + 0.4f) * 168.5f, 52 + (static_cast<float>(k / 4) + 0.5f) * 94.5f);
+            std::vector<float> all;
+            bool right = true;
+            for (unsigned i = 0; i < d->paramCount; ++i) {
+                const float v = host.values[static_cast<int>(i)];
+                all.push_back(v);
+                right = right && v >= d->params[i].min && v <= d->params[i].max;
+                if (std::string(d->params[i].id).find(".model") != std::string::npos) right = right && v >= 1.0f;
+            }
+            if (!right || !ui.error().empty()) std::printf("  kit %d: %s\n", k + 1, ui.error().c_str());
+            CHECK(right && ui.error().empty());
+            CHECK(seen.insert(all).second);
+        }
+        tap(210, 26), tap(395, 26);   // < and >
+        CHECK(seen.count([&] { std::vector<float> all; for (const auto& [i, v] : host.values) all.push_back(v); return all; }()) == 1);
+        CHECK(first.size() == d->paramCount && ui.error().empty());
+    }
     // FCOMP: a tap on a model brings it with its own start, a step is a button, two quick taps give the model's start back
     {
         cellui::Sections s;

@@ -18,6 +18,7 @@ hr16b|The HR-16:B|brain/src/DRUMS/HR16B|TWONK_DRUM_TABS=cell:hr16b|--view DRUMS 
 r100|The R-100|brain/src/DRUMS/R100|TWONK_DRUM_TABS=cell:r100|--view DRUMS --frames 200
 ry30|The RY30|brain/src/DRUMS/RY30|TWONK_DRUM_TABS=cell:ry30|--view DRUMS --frames 200
 machina|MACHINA|brain/src/DRUMS/MACHINA|TWONK_DRUM_TABS=cell:machina|--view DRUMS --frames 200
+machina-kits|MACHINA's kits|brain/src/DRUMS/MACHINA|TWONK_DRUM_TABS=cell:machina TWONK_DRAG='440,166>440,166 1090,310>1090,310'|--view DRUMS --frames 200
 acid|The ACID page: the 303s|brain/src/ACID||--view ACID --play --frames 60
 acid-random|A 303's RANDOM page|brain/src/ACID||--view ACID --tb-view 1
 acid-mc202|The MC-202|brain/src/ACID|TWONK_ACID_MC202=1|--view ACID
