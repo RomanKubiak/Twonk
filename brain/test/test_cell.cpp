@@ -173,6 +173,45 @@ int main()
                 static_cast<double>(meters[2]), static_cast<double>(meters[11]), static_cast<double>(meters[12]));
     CHECK(meters[0] > 0.5f && meters[2] < 1.0f && meters[11] > 0.0f);
 
+    // waited for, and now and then too late: that block is dry, joined on without a jump; late again and again, it is a
+    // block behind by itself
+    {
+        host.setSynchronous(true), host.restartPipe(0);
+        float last = 0.0f, jump = 0.0f, dry = 0.0f, off = 0.0f;
+        const auto play = [&](unsigned int block, bool late) {
+            std::vector<float> l(frames), r(frames);
+            for (unsigned int i = 0; i < frames; ++i) l[i] = r[i] = 0.5f * std::sin(static_cast<float>((block * frames + i) % 480) * 6.2831853f / 480.0f);
+            const std::vector<float> in = l;
+            CellHost::BlockOptions o;
+            o.deadlineNs = CellHost::nowNs() + (late ? 0 : 1000000000);
+            CHECK(host.process(0, l.data(), r.data(), frames, {}, o));
+            if (block > 0) jump = std::max(jump, std::fabs(l[0] - last));
+            for (unsigned int i = 1; i < frames; ++i) jump = std::max(jump, std::fabs(l[i] - l[i - 1]));
+            for (unsigned int i = 96; late && i < frames; ++i) dry = std::max(dry, std::fabs(l[i] - in[i]));
+            for (unsigned int i = 96; !late && i < frames; ++i) off = std::max(off, std::fabs(l[i] - in[i]));
+            last = l[frames - 1];
+            std::this_thread::sleep_for(std::chrono::milliseconds(3));
+        };
+        const std::uint64_t before = host.lateBlocks();
+        for (unsigned int b = 0; b < 100; ++b) play(b, b % 20 == 10);
+        const auto missed = static_cast<unsigned>(host.lateBlocks() - before);
+        std::printf("%u of 100 blocks too late: largest step %.4f; a late one dry to %g, the others %.2f from it\n", missed, static_cast<double>(jump),
+                    static_cast<double>(dry), static_cast<double>(off));
+        CHECK(missed == 5 && jump < 0.04f && dry == 0.0f && off > 0.1f && host.isSynchronous() && !host.fellBehind());
+        for (unsigned int b = 100; b < 130; ++b) play(b, true);
+        CHECK(!host.isSynchronous() && host.fellBehind() && jump < 0.04f);
+        CHECK(waitFor([&] { return host.lastEvent().find("a block behind") != std::string::npos; }, 1000));
+        const std::uint64_t then = host.lateBlocks();
+        for (unsigned int b = 130; b < 160; ++b) play(b, false);
+        CHECK(host.lateBlocks() == then && jump < 0.04f);
+        std::printf("then: %s; largest step %.4f\n", host.lastEvent().c_str(), static_cast<double>(jump));
+        host.setSynchronous(false);
+        CHECK(!host.fellBehind());
+        host.restartPipe(0);
+        std::vector<float> l(frames), r(frames);   // as it was found: a block on its way
+        for (int i = 0; i < 2; ++i) host.process(0, l.data(), r.data(), frames), std::this_thread::sleep_for(std::chrono::milliseconds(3));
+    }
+
     // killed: dry blocks, one block late, until it is back; then the same values, a fresh state
     kill(pid, SIGKILL);
     CHECK(waitFor([&] { return !host.live(); }, 1000));

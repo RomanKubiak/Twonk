@@ -725,6 +725,7 @@ std::vector<CellRack::Status> CellRack::status() const
         s.restarts = c.host->restarts();
         s.late = c.host->lateBlocks();
         s.synchronous = c.host->isSynchronous();
+        s.behind = c.host->fellBehind();
         s.event = c.host->lastEvent();
         out.push_back(std::move(s));
     }
@@ -825,9 +826,9 @@ bool CellRack::hook(void* context, int slot, float* left, float* right, unsigned
     const int sc = rack->sidechainTrack[static_cast<std::size_t>(slot)].load(std::memory_order_relaxed);
     if (sc >= 0)
         options.sidechain = fx::sidechainOf(sc);   // before its fader, this block's (or the last)
-    if (sync) {   // done by syncShare of the block's time, counted from its start
+    if (sync) {   // done by insertShare of the block's time, counted from its start
         const double rate = rack->engineRate.load(std::memory_order_relaxed);
-        const double seconds = (rate > 0.0 ? frames / rate : frames / 48000.0) * syncShare;
+        const double seconds = (rate > 0.0 ? frames / rate : frames / 48000.0) * insertShare;
         const std::int64_t start = timing.startNs ? timing.startNs : CellHost::nowNs();
         options.deadlineNs = start + static_cast<std::int64_t>(seconds * 1e9);
     }

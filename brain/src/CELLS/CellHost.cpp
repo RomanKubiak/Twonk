@@ -71,7 +71,33 @@ struct Pipe {
     bool sent = false;                       ///< beginBlock: the block went to the cell.
     bool ready = false;                      ///< ... and the block before is in @c cur (pipelined).
     std::uint32_t heard = 0;                 ///< The block endBlock last gave (@ref CellHost::output), 0: none.
+    enum class From { nothing, cell, dry } from = From::nothing;   ///< What @ref CellHost::process gave last.
+    float last[2] = {0.0f, 0.0f};            ///< ... and the sample it ended on.
+    unsigned int counted = 0, missed = 0;    ///< Of so many blocks waited for, so many came too late.
+
+    /// @brief The block going out, @p now the cell's or dry: where that changes it goes on from the sample before, and
+    ///        glides over to what it is now. A miss is then a dip of the effect, not a click.
+    void join(From now, float* left, float* right, unsigned int n)
+    {
+        constexpr unsigned int glide = 96;   // 2 ms
+        if (from != From::nothing && from != now) {
+            const unsigned int over = std::min(n, glide);
+            float* const side[2] = {left, right};
+            for (int c = 0; c < 2; ++c) {
+                const float step = last[c] - side[c][0];
+                for (unsigned int i = 0; i < over; ++i) {
+                    const float u = 1.0f - static_cast<float>(i) / static_cast<float>(over);
+                    side[c][i] += step * u * u * (3.0f - 2.0f * u);
+                }
+            }
+        }
+        if (now == From::cell || from != From::nothing) from = now;   // until the cell has been heard there is nothing to leave
+        last[0] = left[n - 1], last[1] = right[n - 1];
+    }
 };
+
+/// @brief An insert waited for that misses this many of so many blocks (some two seconds) is a block behind from there on.
+constexpr unsigned int missesMost = 12, missesOf = 400;
 
 }  // namespace
 
@@ -82,6 +108,8 @@ struct CellHost::Impl {
     cell::Shared* shm = nullptr;
     std::size_t mapSize = 0;
     std::size_t extraBytes = 0;
+    const CellHost* owner = nullptr;   ///< Whose this is.
+    bool saidBehind = false;           ///< The supervisor's: it said so.
 
     std::atomic<bool> quit{false};
     std::atomic<bool> restartAsked{false};
@@ -367,6 +395,10 @@ struct CellHost::Impl {
                 }
                 if (restartAsked.exchange(false))
                     kill(pidfd, "restart asked");
+                if (const bool b = owner && owner->fellBehind(); b != saidBehind) {
+                    saidBehind = b;
+                    if (b) say("kept missing its time: a block behind from here on");
+                }
             }
 
             isLive.store(false, std::memory_order_release);
@@ -390,6 +422,7 @@ CellHost::CellHost(std::string name, std::string path, int priority, std::size_t
     impl->path = std::move(path);
     impl->priority = priority;
     impl->extraBytes = extraBytes;
+    impl->owner = this;
     if (impl->map())
         impl->supervisor = std::thread([this] { impl->supervise(); });
 }
@@ -575,6 +608,7 @@ bool CellHost::process(int instance, float* left, float* right, unsigned int fra
     std::copy(left, left + frames, pipe.cur[0].data());
     std::copy(right, right + frames, pipe.cur[1].data());
 
+    Pipe::From from = Pipe::From::dry;
     // pipelined, the block before: the cell's output if it is back, else that block dry; a block
     // of a new length has no block before it and goes straight through (once)
     if (!sync && pipe.seq != 0 && pipe.frames == frames) {
@@ -585,6 +619,7 @@ bool CellHost::process(int instance, float* left, float* right, unsigned int fra
                 right[i] = b.out[1][i];
             }
             pipe.lastBack.store(ms, std::memory_order_relaxed);
+            from = Pipe::From::cell;
         } else {
             std::copy(pipe.prev[0].data(), pipe.prev[0].data() + frames, left);
             std::copy(pipe.prev[1].data(), pipe.prev[1].data() + frames, right);
@@ -593,13 +628,17 @@ bool CellHost::process(int instance, float* left, float* right, unsigned int fra
         }
     }
 
+    // still on the block before, which went out dry: it hangs, or needs more than a whole block. Not waited for: the
+    // cells after it have the time
+    const bool open = sync && pipe.seq != 0 && pipe.sent && lane.block[pipe.seq % cell::pipelineDepth].doneSeq.load(std::memory_order_acquire) != pipe.seq;
     const std::uint32_t seq = pipe.seq + 1;
     const bool sent = up && impl->publish(pipe, lane, seq, frames, pipe.cur[0].data(), pipe.cur[1].data(), transport, options);
 
     // synchronous: this block's output, waited for until the deadline; missed, the block goes out dry
     if (sync) {
-        const bool back = sent && impl->waitFor(lane, seq, options.deadlineNs);
+        const bool back = sent && impl->waitFor(lane, seq, open ? 0 : options.deadlineNs);
         if (back) {
+            from = Pipe::From::cell;
             const cell::Block& b = lane.block[seq % cell::pipelineDepth];
             for (unsigned int i = 0; i < frames; ++i) {
                 left[i] = b.out[0][i];
@@ -610,10 +649,18 @@ bool CellHost::process(int instance, float* left, float* right, unsigned int fra
             // past the deadline, but the block before came back since: late, not stuck - the
             // watchdog leaves it be (the late count says it)
             pipe.lastBack.store(ms, std::memory_order_relaxed);
+            if (pipe.frames == frames) ++pipe.missed;
         }
         if (!back && up && pipe.frames == frames)
             pipe.late.store(pipe.late.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);
+        if (pipe.missed >= missesMost) {   // it has not the time here: better its sound a block later than one with holes
+            synchronous.store(false, std::memory_order_relaxed);
+            behind.store(true, std::memory_order_relaxed);
+            pipe.counted = pipe.missed = 0;
+        } else if (++pipe.counted >= missesOf) pipe.counted = pipe.missed = 0;
     }
+    pipe.join(from, left, right, frames);
+    pipe.sent = sent;
     pipe.lastOut.store(ms, std::memory_order_relaxed);
     pipe.seq = seq;
     pipe.frames = frames;
@@ -697,5 +744,6 @@ void CellHost::restartPipe(int instance)
         return;
     Pipe& pipe = impl->pipes[static_cast<std::size_t>(instance)];
     pipe.frames = 0;
+    pipe.from = Pipe::From::nothing;
     pipe.reset = true;
 }

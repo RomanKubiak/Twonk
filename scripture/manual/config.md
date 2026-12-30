@@ -166,7 +166,7 @@ Meanwhile an effect lets the plain sound through.
 | **RUNNING** | which ones run and where. RESTARTS counts how often one had to be started again, MISSED how often it was not ready in time |
 | **RESTART** | starts them again. Try it when an effect hangs |
 | **AVAILABLE** | everything that is installed. **RESCAN** looks again |
-| **NO DELAY** / **1 BLOCK DELAY** | whether the brain waits for that program. NO DELAY is right for playing. If MISSED keeps growing for one, 1 BLOCK DELAY gives it more time, and its sound comes one buffer later |
+| **NO DELAY** / **1 BLOCK DELAY** | whether the brain waits for that program. NO DELAY is right for playing. If MISSED keeps growing for one, 1 BLOCK DELAY gives it more time, and its sound comes one buffer later. An insert that misses again and again goes over by itself: the list then says IT KEPT MISSING |
 
 ---
 

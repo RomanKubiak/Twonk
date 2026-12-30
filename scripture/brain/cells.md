@@ -169,12 +169,12 @@ kept in the prefs as `cells.pipelined`, the programs run a block behind):
 
 | | Delay | When the cell is slow |
 |---|---|---|
-| **NO DELAY** (synchronous, the default) | none: the block comes back processed in the same call | past the deadline the block goes out dry (a click if the effect is wet), counted as MISSED |
+| **NO DELAY** (synchronous, the default) | none: the block comes back processed in the same call | past the deadline the block goes out dry, counted as MISSED; the change to dry and back is a glide of 2 ms, not a click. 12 of 400 blocks missed: the insert is a block behind from there on, by itself |
 | **1 BLOCK DELAY** (pipelined) | one block, always (5.3 ms at 256 frames, 48 kHz) | the block comes back dry, still one block late (no jump), counted as LATE |
 
 **Waited for.** The core publishes the block and wakes the cell as below, then waits for the
 same block's `doneSeq`, asleep on it (`FUTEX_WAIT`, the cell wakes it as it stamps the block; no
-spinning first, which cost the audio thread CPU and almost never caught a cell), until a deadline: `CellRack::syncShare` (60%) of the block's time,
+spinning first, which cost the audio thread CPU and almost never caught a cell), until a deadline: `CellRack::insertShare` (85%) of the block's time for an insert, `syncShare` (60%) for an instrument,
 counted from the block's start (`fx::Timing::startNs`), shared by every cell waited for in that
 block. The rest of the block is the core's own. A crashed or frozen cell costs the deadline
 once, then dry blocks with no wait while it is down. Its transport is the block's own time (not
@@ -182,6 +182,15 @@ a block later). A round trip (wake, process, wake back) took about 150 µs for t
 the build host; the waits show in the core's CPU figure, as its audio thread cannot finish
 sooner. Several cells in one block are waited for one after another (each on its own core, but
 in turn).
+
+A group's inserts are the last but the buses' and the master's: whatever the instruments and the tracks' inserts took is gone by then. In a
+session with a full 99€ rack and a filter after it (256 frames at 44.1 kHz, 5.8 ms) the group's insert was asked 2.2 ms into the block, at
+times 2.6; the 3630 takes 0.95 to 1.1, the QUADRAVERB 1.5. With 60 % (3.5 ms) for all the first missed now and then and the second nearly
+always, though no core was busy: that was the crackling. After the inserts the core needs 0.1 ms, so they may take 85 %.
+
+A cell still on the block before is not waited for at all: it hangs, or needs more than a whole block, and the cells after it have the
+time. An insert that missed 12 of 400 blocks goes over to 1 BLOCK DELAY (`CellHost::fellBehind`; the journal and CONFIG > CELLS say so) until
+its effect is loaded again or its program's button there is pressed.
 
 **A block behind (the pipeline).** A cell's lane holds three blocks (`pipelineDepth`). Each audio block, the core:
 

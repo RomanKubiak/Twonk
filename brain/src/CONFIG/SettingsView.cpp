@@ -254,7 +254,7 @@ float SettingsView::drawCells(ImVec2 pos, float width)
             char line[200];
             if (c.live)
                 std::snprintf(line, sizeof line, "%s  %s  PID %d  RESTARTS %u  %s %llu  %s", c.slot.c_str(), c.program.c_str(), c.pid, c.restarts,
-                              c.synchronous ? "MISSED" : "LATE", static_cast<unsigned long long>(c.late), c.synchronous ? "NO DELAY" : "1 BLOCK DELAY");
+                              c.synchronous ? "MISSED" : "LATE", static_cast<unsigned long long>(c.late), c.synchronous ? "NO DELAY" : c.behind ? "1 BLOCK DELAY, IT KEPT MISSING" : "1 BLOCK DELAY");
             else
                 std::snprintf(line, sizeof line, "%s  %s  DOWN - %s", c.slot.c_str(), c.program.c_str(), c.event.c_str());
             widgets::textLeft(ImVec2(at.x + labelW, at.y), ImVec2(at.x + width - resetW - Theme::px(12.0f), at.y + rowH), line, Theme::px(13.0f),

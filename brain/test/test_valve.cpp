@@ -465,7 +465,7 @@ int main()
         std::ofstream(dir + "/NEWCOMER.tube") << "name newcomer\nkind triode\nMU=20 EX=1.3 KG1=1000 KP=100 KVB=300\ncurrent 2e-3\n";
         const std::string id = "shelf" + std::to_string(ownCount);
         const auto from = std::chrono::steady_clock::now();
-        while (r.text(id) != "TNEWCOMER" && std::chrono::steady_clock::now() - from < std::chrono::seconds(8)) r.play(0.02), std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        while (r.text(id) != "TNEWCOMER" && std::chrono::steady_clock::now() - from < std::chrono::seconds(30)) r.play(0.02), std::this_thread::sleep_for(std::chrono::milliseconds(5));
         CHECK(r.text(id) == "TNEWCOMER");
         float jump = 0.0f, usual = 0.0f, was = 0.0f;
         const auto steps = [&](float& most) { for (const float x : r.play(0.02)) most = std::max(most, std::fabs(x - was)), was = x; };

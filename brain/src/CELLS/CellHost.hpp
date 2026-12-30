@@ -101,7 +101,8 @@ public:
     ///        by the block); the host works out cell::transportMoved itself. The audio thread;
     ///        one thread per instance. Synchronous (@ref setSynchronous), it waits for this
     ///        block's output instead, until @p options' deadline: no delay; a block that misses
-    ///        it goes out dry (counted in lateBlocks).
+    ///        it goes out dry (counted in lateBlocks). One that keeps missing is a block behind from
+    ///        there on (@ref fellBehind). Between dry and the cell's sound it glides, in 2 ms.
     bool process(int instance, float* left, float* right, unsigned int frames, const cell::Transport& transport = {},
                  const BlockOptions& options = {});
     /// @name A block in two halves, for an instrument (no audio in)
@@ -122,8 +123,11 @@ public:
     /// @brief Whether @ref process waits for the cell (no delay, a deadline) or runs it a block
     ///        behind (never waiting: the default). Any thread; takes effect at the next block,
     ///        which goes straight through once.
-    void setSynchronous(bool on) { synchronous.store(on, std::memory_order_relaxed); }
+    void setSynchronous(bool on) { behind.store(false, std::memory_order_relaxed), synchronous.store(on, std::memory_order_relaxed); }
     bool isSynchronous() const { return synchronous.load(std::memory_order_relaxed); }   ///< @brief Any thread.
+    /// @brief Whether @ref process went over to a block behind by itself, as the cell kept missing the deadline. Until
+    ///        @ref setSynchronous is called again. Any thread.
+    bool fellBehind() const { return behind.load(std::memory_order_relaxed); }
     static std::int64_t nowNs();   ///< @brief CLOCK_MONOTONIC in ns: deadlines are in it.
 
     /// @brief The memory shared with the cell, for the core's MIDI service (raw ports and the
@@ -141,4 +145,5 @@ private:
     struct Impl;
     std::unique_ptr<Impl> impl;
     std::atomic<bool> synchronous{false};
+    std::atomic<bool> behind{false};   ///< @ref fellBehind.
 };

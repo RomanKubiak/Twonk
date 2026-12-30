@@ -169,6 +169,7 @@ public:
         unsigned int restarts = 0;   ///< Times it has been started again.
         std::uint64_t late = 0;    ///< Blocks that went out dry (pipelined: late; synchronous: past the deadline).
         bool synchronous = false;  ///< Waited for (no delay), or a block behind.
+        bool behind = false;       ///< ... by itself, as it kept missing (CellHost::fellBehind).
         std::string event;         ///< The supervisor's last word.
     };
     std::vector<Status> status() const;   ///< @brief Every cell, in slot order. Control thread.
@@ -209,6 +210,9 @@ public:
     /// @brief Share of a block's time by which a synchronous cell must be done, counted from the
     ///        block's start (the rest is the core's).
     static constexpr double syncShare = 0.6;
+    /// @brief The same for an insert: one after the other, a group's and the master's last of all, and hardly anything
+    ///        is left to do after them (0.1 ms on the brain), so they have more.
+    static constexpr double insertShare = 0.85;
     /// @brief Run @p program's cells a block behind (@p on) or waited for, without delay (the
     ///        default). Running ones change at their next block. Control thread.
     void setPipelined(const std::string& program, bool on);
