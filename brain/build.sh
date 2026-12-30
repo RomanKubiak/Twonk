@@ -72,7 +72,8 @@ case "${1:-release}" in
         [ -f build/aarch64/twonk ] || cross Release
         # needs qemu-user with binfmt on this machine (Debian: qemu-user-binfmt); the image has the arm64 libraries
         rm -f build/arm.bmp
-        run -e SDL_VIDEODRIVER=dummy -e SDL_RENDER_DRIVER=software "$IMAGE" \
+        # the TWONK_... switches of the pictures (scripture/tools/shots.txt) go along
+        run -e SDL_VIDEODRIVER=dummy -e SDL_RENDER_DRIVER=software $(env | sed -n 's/^\(TWONK_[A-Z0-9_]*\)=.*/-e \1/p') "$IMAGE" \
             build/aarch64/twonk --screenshot build/arm.bmp "$@" 2>&1 | grep -vE 'ALSA lib|MidiInAlsa|^$' || true
         [ -s build/arm.bmp ] || { echo "the ARM build did not get as far as a picture" >&2; exit 1; }
         if command -v convert >/dev/null; then convert build/arm.bmp build/arm.png; fi
