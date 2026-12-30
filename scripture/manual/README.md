@@ -21,6 +21,7 @@ A dark picture with a pink triangle is a sound example: tap it to hear it. An ef
 | [rack99](rack99.md) | 99€ | the modular rack |
 | [notes](notes.md) | NOTES | the melodic sequencers |
 | [roll](roll.md) | NOTES | the piano roll |
+| [ton4ble](ton4ble.md) | TON4BLE | clips started on the beat, sets of them, songs recorded from playing them |
 | [chip](chip.md) | CHIP | the sound chips |
 | [loop](loop.md) | LOOP | recording and slicing loops |
 | [ctrlr](ctrlr.md) | CTRLR | panels for outboard instruments |

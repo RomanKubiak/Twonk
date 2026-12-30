@@ -45,6 +45,13 @@ notes-hive|The HIVE|brain/src/NOTES brain/src/NOTES/HIVE|TWONK_DRAG='198,106>198
 notes-darktime|The Dark Time|brain/src/NOTES brain/src/NOTES/DARKTIME|TWONK_DRAG='198,106>198,106 130,372>130,372'|--view NOTES --frames 200
 roll|The piano roll|brain/src/ROLL|TWONK_ROLL_DEMO=lane|--view NOTES
 chip|The CHIP page: an OPM and its operators|brain/src/CHIP|TWONK_CHIP_TYPE=3|--view CHIP --chip-demo --frames 120
+ton4ble|The grid of clips, a set playing|brain/src/TON4BLE|TWONK_TON4BLE=grid|--view TON4BLE --chip-demo --frames 200
+ton4ble-new|A new clip|brain/src/TON4BLE|TWONK_TON4BLE=new|--view TON4BLE --chip-demo --frames 200
+ton4ble-notes|A clip of notes|brain/src/TON4BLE|TWONK_TON4BLE=notes|--view TON4BLE --chip-demo --frames 200
+ton4ble-arp|A clip that is an arpeggio|brain/src/TON4BLE|TWONK_TON4BLE=arp|--view TON4BLE --chip-demo --frames 200
+ton4ble-curve|A clip that is a curve|brain/src/TON4BLE|TWONK_TON4BLE=curve|--view TON4BLE --chip-demo --frames 200
+ton4ble-source|A clip of a source|brain/src/TON4BLE|TWONK_TON4BLE=source|--view TON4BLE --chip-demo --frames 200
+ton4ble-song|A song's timeline|brain/src/TON4BLE|TWONK_TON4BLE=song|--view TON4BLE --chip-demo --frames 200
 chip-add|A chip to add|brain/src/CHIP||--view CHIP --frames 60
 chip-seq|A SID with the sequencer|brain/src/CHIP|TWONK_CHIP_TYPE=7 TWONK_CHIP_LOWER=sequencer|--view CHIP --chip-demo --frames 120
 chip-wavetable|The SID's wavetables|brain/src/CHIP|TWONK_CHIP_TYPE=7 TWONK_DRAG='486,217>486,217'|--view CHIP --chip-demo --frames 120

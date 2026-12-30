@@ -32,6 +32,7 @@ public:
         PolySeq* seq = nullptr;   ///< not owned
         View::LiveTarget plays;   ///< what a controller plays with it: those notes light the keys
         std::string owner;        ///< the recorder's name for it
+        bool clip = false;        ///< it is started by a clip: no PLAY of its own, FULL is the page's
     };
     using Find = std::function<Seat(int index)>;   ///< who @c index is
     using Play = std::function<void(int index, const unsigned char* bytes, int count)>;   ///< a message of its keys and wheels, now

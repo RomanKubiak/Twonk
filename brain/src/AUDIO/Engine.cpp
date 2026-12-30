@@ -952,7 +952,9 @@ bool Engine::start(const Config& config)
 
     // ALSA only (the backend set is fixed to ALSA in CMakeLists): talk straight to the card
     // instead of through PulseAudio/PipeWire, for the lowest, most deterministic latency.
-    ma_backend backends[] = {ma_backend_alsa};
+    // TWONK_AUDIO=null: a device that keeps time and is heard by no one, for a headless check of what sounds
+    const char* wanted = std::getenv("TWONK_AUDIO");
+    ma_backend backends[] = {wanted && std::string(wanted) == "null" ? ma_backend_null : ma_backend_alsa};
     ma_context_config contextConfig = ma_context_config_init();
     if (ma_context_init(backends, 1, &contextConfig, &impl->context) != MA_SUCCESS) {
         std::fprintf(stderr, "engine: ma_context_init failed\n");

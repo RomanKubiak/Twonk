@@ -47,7 +47,7 @@ target_include_directories(audio_backends PUBLIC
     ${CMAKE_SOURCE_DIR}/third_party/rtmidi
 )
 target_compile_definitions(audio_backends PUBLIC
-    MA_ENABLE_ONLY_SPECIFIC_BACKENDS MA_ENABLE_ALSA
+    MA_ENABLE_ONLY_SPECIFIC_BACKENDS MA_ENABLE_ALSA MA_ENABLE_NULL
     MA_NO_DECODING MA_NO_ENCODING MA_NO_GENERATION
     __LINUX_ALSA__
 )
@@ -132,6 +132,9 @@ add_executable(twonk
     src/CHIP/Chip.cpp
     src/CHIP/ChipCasio.cpp
     src/CHIP/ChipEditors.cpp
+    src/TON4BLE/Ton4ble.cpp
+    src/TON4BLE/Ton4bleView.cpp
+    src/CORE/AppTon4ble.cpp
     src/CHIP/ChipEsq1.cpp
     src/CHIP/ChipPanels.cpp
     src/CHIP/ChipEsqEditor.cpp

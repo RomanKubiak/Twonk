@@ -96,6 +96,7 @@ void SynthPlayer::pump(Out& out, std::int64_t now, std::int64_t horizon, const T
         std::stable_sort(hits.begin(), hits.end(), [](const Hit& a, const Hit& b) { return a.tick < b.tick; });
         for (const Hit& h : hits) {
             advance(voice, h.tick, out, now, line);
+            if (lets && !lets(voice, h.tick)) continue;
             const SynthPattern::Note& n = p.notes()[static_cast<std::size_t>(h.index)];
             const bool plays = !(n.sound.on() && n.sound.alone);
             if (plays && !v.poly && !p.audible(h.index) && !n.sound.on() && n.events.empty()) continue;   // the board would not sound it

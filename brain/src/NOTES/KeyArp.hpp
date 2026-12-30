@@ -55,6 +55,9 @@ public:
     static const Scale& scaleAt(int s);       ///< scale @p s, held to 0 .. scaleCount() - 1
     static constexpr float slowest = 0.1f, fastest = 30.0f;   ///< FREE, steps a second, in tenths
 
+    /// @brief One time round of @p mode, the note of each step: @p held, in the order touched, over @p octaves or through @p scale.
+    static std::vector<int> sequence(const std::vector<int>& held, int mode, int scale, int octaves);
+
     /// @brief An arp on the App's list (@ref all) for as long as it lives. The engines' are made by @ref of.
     explicit KeyArp(int target = -1);
     ~KeyArp();
@@ -116,7 +119,6 @@ private:
     std::uint32_t seed = 0x2545F491u;
     struct Pending { int note; std::int64_t frame; bool sent; };
     std::vector<Pending> offs;        ///< note-offs to come: sent when due (a slow step's is seconds away), kept till they have passed
-    std::vector<int> sequence() const;   ///< @brief One time round of the mode, the note of each step.
     int nextNote(const std::vector<int>& seq);
     void endAll(Out& out);            ///< @brief The offs not sent yet, now.
 };

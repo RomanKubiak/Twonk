@@ -461,13 +461,32 @@ void NoteSources::remove(const NoteSource* source)
     retire(std::move(gone));
 }
 
+namespace {
+/// @brief What a source plays, as far as it is let: what was started always ends.
+struct Gate final : Seq1601::NoteSink {
+    Seq1601::NoteSink& to;
+    const NoteSource& from;
+    const std::function<bool(const NoteSource&, std::uint64_t)>& lets;
+    Gate(Seq1601::NoteSink& to, const NoteSource& from, const std::function<bool(const NoteSource&, std::uint64_t)>& lets) : to(to), from(from), lets(lets) {}
+    bool open(std::uint64_t frame) const { return !lets || lets(from, frame); }
+    void noteOn(int target, int note, int velocity) override { if (open(0)) to.noteOn(target, note, velocity); }
+    void noteOff(int target, int note) override { to.noteOff(target, note); }
+    void noteOnAt(int target, int note, int velocity, std::uint64_t frame) override { if (open(frame)) to.noteOnAt(target, note, velocity, frame); }
+    void noteOffAt(int target, int note, std::uint64_t frame) override { to.noteOffAt(target, note, frame); }
+    void shortAt(int target, int status, int data1, int data2, std::uint64_t frame) override { if (open(frame)) to.shortAt(target, status, data1, data2, frame); }
+    void lane(int lane) override { to.lane(lane); }
+    void hit(const Hit& h) override { if (open(h.frame)) to.hit(h); }
+};
+}  // namespace
+
 void NoteSources::play(const SeqWindow& window)
 {
     constexpr std::int64_t patience = 4000000;   // ns, for all of them together
     for (auto& s : list) s->begin(window);
     const std::int64_t deadline = CellHost::nowNs() + patience;
     for (auto& s : list) {
-        s->finish(deadline, notes);
+        Gate gate(notes, *s, lets);
+        s->finish(deadline, gate);
         s->show(window.atOnce ? ~std::uint64_t{0} : static_cast<std::uint64_t>(std::max<std::int64_t>(0, window.now)));
     }
 }

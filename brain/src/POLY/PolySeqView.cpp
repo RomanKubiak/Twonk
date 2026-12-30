@@ -128,8 +128,8 @@ void PolySeqView::toolbar(PolySeq& seq, bool& full)
     float x = 8.0f;
     constexpr float y = 6.0f, height = 46.0f, gap = 6.0f;
     const auto next = [&](float w) { const float at = x; x += w + gap; return at; };
-    if (ui.button("play", seq.run ? "PLAYING" : "PLAY", next(170), y, 170, height, N::green, seq.run, 3.5f)) seq.run = !seq.run;
-    if (ui.button("always", seq.always ? "ALWAYS" : "TRANSPORT", next(160), y, 160, height, N::orange, seq.always, 2.5f)) seq.always = !seq.always;
+    if (!seat.clip && ui.button("play", seq.run ? "PLAYING" : "PLAY", next(170), y, 170, height, N::green, seq.run, 3.5f)) seq.run = !seq.run;
+    if (!seat.clip && ui.button("always", seq.always ? "ALWAYS" : "TRANSPORT", next(160), y, 160, height, N::orange, seq.always, 2.5f)) seq.always = !seq.always;
     if (const int by = ui.stepper("division", KeyArp::divisionName(seq.division), next(200), y, 200, height, N::cyan, 3.0f))
         seq.division = std::clamp(seq.division + by, 0, KeyArp::divisionCount - 1);
     // the length: a step less, 16 32 48 64, a step more
@@ -159,7 +159,7 @@ void PolySeqView::toolbar(PolySeq& seq, bool& full)
         seq.setNotes(h.undo.back());
         h.undo.pop_back();
     }
-    if (ui.button("full", full ? "PANEL" : "FULL", x, y, W - 8.0f - x, height, N::white, full, 2.5f)) full = !full;
+    if (!seat.clip && ui.button("full", full ? "PANEL" : "FULL", x, y, W - 8.0f - x, height, N::white, full, 2.5f)) full = !full;
 }
 
 void PolySeqView::editRow(PolySeq& seq)
@@ -389,6 +389,7 @@ void PolySeqView::drawSequencer(int index, ImVec2 pos, ImVec2 size, bool& full)
     if (full) {   // a controller's notes, step by step or as they are played
         const float strip = widgets::recordStripHeight();
         PolySeqTarget target(seq);
+        if (seat.clip) ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(pos.x, pos.y + size.y - strip - Theme::px(2.0f)), ImVec2(pos.x + size.x, pos.y + size.y), ImGui::GetColorU32(ImGuiCol_WindowBg));   // the page is dark there
         widgets::recordStrip(seat.owner, target, ImVec2(pos.x, pos.y + size.y - strip), ImVec2(size.x, strip));
         size.y -= strip + Theme::px(4.0f);
     }

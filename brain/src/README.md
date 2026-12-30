@@ -26,6 +26,7 @@ code of others, as it came. The built cell has the name in small letters: `build
 | [99E](99E/) | 99€: the page of the modular rack; the rack and its modules are in [99E/MODULAR](99E/MODULAR/) |
 | [NOTES](NOTES/) | NOTES: the arpeggiator, the note recorder, where notes go; a folder each for the 1601, Schaltwerk, HIVE, Dark Time |
 | [ROLL](ROLL/) | The piano roll, its patterns and tools |
+| [TON4BLE](TON4BLE/) | TON4BLE: the grid of clips, its songs, and the page |
 | [CHIP](CHIP/) | CHIP: sound chips and their editors |
 | [LOOP](LOOP/) | LOOP: looper, loop files, recorder; the slicer in [LOOP/SLICER](LOOP/SLICER/) |
 | [CTRLR](CTRLR/) | CTRLR: editors of the instruments outside, the Evolver's and the odyssey's links |

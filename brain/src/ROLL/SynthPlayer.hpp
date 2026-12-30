@@ -6,6 +6,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <vector>
 
 /// @file SynthPlayer.hpp
@@ -51,6 +52,8 @@ public:
     /// @brief It plays every note of a chord (over MIDI), not only the two the board would sound.
     void setPoly(int voice, bool on);
     bool poly(int voice) const;   ///< as @ref setPoly left it
+    /// @brief Whether a note of @p voice at tick @p tick is to be heard (a clip of the TON4BLE page may hold the roll back); none set: all are.
+    std::function<bool(int voice, double tick)> lets;
 
 private:
     /// @brief A note we have pressed and must release.

@@ -43,6 +43,7 @@
 #include "LOOP/LooperView.hpp"
 #include "CHIP/ChipView.hpp"
 #include "POLY/PolyView.hpp"
+#include "TON4BLE/Ton4bleView.hpp"
 #include "99E/Rack99View.hpp"
 #include "MOD/CoreModView.hpp"
 #include "CTRLR/CtrlrView.hpp"
@@ -398,7 +399,7 @@ private:
     struct PolyNotes : PolySeq::Out {
         App& app;
         explicit PolyNotes(App& a) : app(a) {}
-        void on(int index, int note, int velocity, std::uint64_t frame) override { app.seqNotes.noteOnAt(PolySeq::target(index), note, velocity, frame); }
+        void on(int index, int note, int velocity, std::uint64_t frame) override { if (app.clipLets("seq:" + PolySeq::owner(index), frame)) app.seqNotes.noteOnAt(PolySeq::target(index), note, velocity, frame); }
         void off(int index, int note, std::uint64_t frame) override { app.seqNotes.noteOffAt(PolySeq::target(index), note, frame); }
     } polyNotes{*this};
     View* lastShown = nullptr;   ///< the last frame's, told when another takes its place (View::left)
@@ -501,6 +502,8 @@ private:
     /// @brief A controller's note on the DRUMS page: the current tab's track with that note (a
     ///        kit's own, or a MIDI track's), else the tab's tracks from C1 (36) up.
     void liveDrums(int note, int velocity);
+    /// @brief A note on a kit: the tracks of @p tracks whose note it is, else the one as far up as it is over 36. Frame 0: now.
+    void playTracks(const std::vector<int>& tracks, int note, int velocity, std::uint64_t frame);
     RoutingView routingView{params, midiThru, [this](int t) { return t < Sequencer::poolSize ? sequencer.isActive(t) : mixerStripShown(t); },
                             [this](int t) {   // a linked input pair: "IN 7-8", as the mixer names it
                                 if (!ChannelMixer::isInputTrack(t)) return ChannelMixer::trackName(t);
@@ -549,6 +552,28 @@ private:
     /// @brief The NOTES tab: the roll, the 1601s, the Schaltwerk, the HIVE and the Dark Times, as tabs added on demand.
     NoteSources noteSources{engine, params, transport, rollView, seqNotes};
     NotesView notesView{noteSources};
+    // --- the TON4BLE page (AppTon4ble.cpp) ---
+    /// @brief What the clips play and turn.
+    struct ClipPorts final : Ton4ble::Ports {
+        App& app;
+        std::map<std::string, int> sent;   ///< a MIDI controller's last value, plus one
+        explicit ClipPorts(App& a) : app(a) {}
+        void on(const Ton4ble::Target& to, int note, int velocity, std::uint64_t frame) override;
+        void off(const Ton4ble::Target& to, int note, std::uint64_t frame) override;
+        void turn(const std::string& key, float value) override;
+        std::optional<float> stands(const std::string& key) override;
+        void putBack(const std::string& key, float value) override;
+        void sourceStarts(const std::string& key) override;
+        void start() override;
+    } clipPorts{*this};
+    Ton4ble ton4ble;
+    Ton4bleView ton4bleView{ton4ble};
+    void attachClips();
+    void pumpClips();                         ///< @brief The clips' notes and curves, up to a little ahead of the audio.
+    bool clipLets(const std::string& key, std::uint64_t frame) const;   ///< @brief Whether that sequencer is heard at that frame (Ton4ble::passes).
+    std::vector<int> kitTracks(const std::string& name) const;   ///< @brief The tracks of a tab of the DRUMS page, "MAIN" too.
+    std::vector<Ton4bleView::Source> clipSources();
+    std::string copyToClip(const std::string& key) const;
     TascamView tascamView{mixerView};   ///< The Tascam's own mixer, a page of MIX.
     /// @brief The MIX tab: the core's mixer, the twonk mixer, the Tascam's and the routing.
     TabGroupView mixGroup{"MIX", "mix", {{IM_COL32(52, 110, 190, 255), IM_COL32(110, 170, 225, 255)}, 2}, {&mixerView, &mxrView, &tascamView, &routingView}};

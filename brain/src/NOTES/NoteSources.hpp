@@ -106,6 +106,8 @@ public:
     void apply(const std::string& body) override;
 
     std::function<void(NoteSource&)> added;   ///< one put there by @ref add, not by a session
+    /// @brief Whether a note of a source at a frame (0: now) is heard: a clip of the TON4BLE page may hold it back. None set: all are.
+    std::function<bool(const NoteSource&, std::uint64_t frame)> lets;
     std::function<void(double)> setTempo;     ///< a Schaltwerk's pattern has one of its own
 
 private:

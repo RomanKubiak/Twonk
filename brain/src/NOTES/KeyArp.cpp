@@ -278,9 +278,9 @@ std::bitset<128> KeyArp::lit() const
     return b;
 }
 
-std::vector<int> KeyArp::sequence() const
+std::vector<int> KeyArp::sequence(const std::vector<int>& held, int mode, int scale, int octaves)
 {
-    std::vector<int> base = order;
+    std::vector<int> base = held;
     if (base.empty()) return base;
     if (mode != played) std::sort(base.begin(), base.end());
     const int span = 12 * std::clamp(octaves, 1, 4);
@@ -408,7 +408,7 @@ void KeyArp::pump(Out& out, std::int64_t now, std::int64_t horizon, const Transp
         return;
     }
 
-    const std::vector<int> seq = sequence();
+    const std::vector<int> seq = sequence(order, mode, scale, octaves);
     if (seq.empty()) {
         endAll(out);   // a slow step's note is not left on after its key
         nextFrame = lastFrame = -1;

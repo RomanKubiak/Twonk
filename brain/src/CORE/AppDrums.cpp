@@ -76,6 +76,7 @@ void App::triggerSteps()
     if (trackEnv.size() != tracks.size())
         trackEnv.assign(tracks.size(), 0.0f);
     const double ticksPerFrame = line.ticksPerFrame();
+    const bool held = ton4ble.hasSources();
     for (; nextTick <= last; ++nextTick) {
         const std::int64_t tick = nextTick;
         for (std::size_t i = 0; i < tracks.size(); ++i) {
@@ -96,6 +97,10 @@ void App::triggerSteps()
                                             [&](const plock::Lane& l) { return l.step[static_cast<std::size_t>(step)].on; });
             if ((!tracks[i].step(step) && !locked) || tracks[i].isMuted() || !sequencer.isActive(static_cast<int>(i)))
                 continue;
+            if (held) {   // a clip of the TON4BLE page says when its kit is heard
+                const int tab = drumTabs.tabOf(static_cast<int>(i));
+                if (!ton4ble.passes("drums:" + (tab < 0 ? std::string("MAIN") : drumTabs.tabs[static_cast<std::size_t>(tab)].name), static_cast<double>(boundary))) continue;
+            }
 
             const int track = static_cast<int>(i);
             const Track::Step data = tracks[i].playing(step, boundary);   // with its GROOVE
@@ -543,9 +548,10 @@ void App::sendTrackSampleCc(int track)
     engine.sampleCc(slot, kCcRelease, toCc(params.at(trackParamIndex(track, pEnvR))));
 }
 
-void App::liveDrums(int note, int velocity)
+void App::liveDrums(int note, int velocity) { playTracks(x0xView.liveTracks(), note, velocity, 0); }
+
+void App::playTracks(const std::vector<int>& tracks, int note, int velocity, std::uint64_t at)
 {
-    const std::vector<int> tracks = x0xView.liveTracks();
     const auto noteOf = [&](int track) {
         switch (Sequencer::kindOf(track)) {
         case Sequencer::Kind::sampler: {
@@ -565,24 +571,24 @@ void App::liveDrums(int note, int velocity)
     for (int t : tracks)
         if (noteOf(t) == note) hit.push_back(t);
     if (hit.empty() && note >= 36 && note - 36 < static_cast<int>(tracks.size())) hit.push_back(tracks[static_cast<std::size_t>(note - 36)]);
-    const std::uint64_t frame = engine.framesRendered();
+    const std::uint64_t frame = at ? at : engine.framesRendered();
     for (int t : hit) {
         Track::Step data;
         data.on = true;
         data.level = static_cast<float>(std::clamp(velocity, 1, 127)) / 127.0f;
         switch (Sequencer::kindOf(t)) {
         case Sequencer::Kind::sampler:
-            if (const float level = triggerSample(t, data, 0.0, 1, 0); level >= 0.0f) pendingHits.push_back({frame, t, level});
+            if (const float level = triggerSample(t, data, 0.0, 1, at); level >= 0.0f) pendingHits.push_back({frame, t, level});
             break;
         case Sequencer::Kind::drumSynth:
-            triggerDrum(t, data, 0.25, 0.0, 1, 0);
+            triggerDrum(t, data, 0.25, 0.0, 1, at);
             pendingHits.push_back({frame, t, data.level});
             break;
         case Sequencer::Kind::midi:
-            triggerMidi(t, data, 0.25, 1, 0.0);
+            triggerMidi(t, data, 0.25, 1, at ? secondsUntilHeard(static_cast<double>(at)) : 0.0);
             break;
         case Sequencer::Kind::machine:
-            pendingHits.push_back({frame, t, triggerMachine(t, data, 0.0, 1, 0)});
+            pendingHits.push_back({frame, t, triggerMachine(t, data, 0.0, 1, at)});
             break;
         default: break;
         }

@@ -34,7 +34,7 @@ App::App(Options options)
     , settingsView(engine, odyssey, prefs, controlProbe, adcCalibration)
     , transportBar(transport, sequencer, params, sessionDialog, sessionStore, odyssey)
     , positionBar(sequencer)
-    , menuBar({&x0xView, &acidView, &polyView, &rack99View, &notesView, &chipView, &looperView, &ctrlrView, &coreModView, &droneView, &mixGroup, &videoView, &settingsView})
+    , menuBar({&x0xView, &acidView, &polyView, &rack99View, &notesView, &ton4bleView, &chipView, &looperView, &ctrlrView, &coreModView, &droneView, &mixGroup, &videoView, &settingsView})
 {
 }
 
@@ -161,7 +161,11 @@ bool App::init()
     }
     videoView.sourceList = [this] { return pictureSources(); };
     videoView.sourcePath = [this](int source) { return parampath::text(sourcePath(modSources.at(source))); };
-    session.setStanding([this](const std::string& id) { return rollNotes.links.standing(id); });
+    session.setStanding([this](const std::string& id) {
+        const std::optional<float> held = rollNotes.links.standing(id);
+        return held ? held : ton4ble.standing(id);
+    });
+    attachClips();
     cellRack.others = [this](std::vector<CellRack::Status>& out) {   // the sequencers, in CONFIG's list of cells
         for (const auto& source : noteSources.all()) {
             const CellHost* host = source->host();
@@ -432,6 +436,8 @@ bool App::init()
                 control->sync(params.at(i));
     }
 
+    // a headless run asked to sound into nothing (Engine::start, TWONK_AUDIO=null)
+    if (!options.screenshotPath.empty() && std::getenv("TWONK_AUDIO") && engine.start()) loadAllTracks();
     // Session files: named saves plus the autosave ring, written on their own thread.
     session.setModMatrix(&modMatrix);   // the MOD routes are part of a session
     // --session-dir wins over the folder chosen in the settings, which wins over the default
@@ -467,6 +473,7 @@ void App::shutdown()
     // Let go of the synth board first. It is a separate machine and keeps playing
     // whatever it was last told to: a note left gated here sounds until someone
     // power-cycles it, and restarting this service would do exactly that.
+    ton4ble.silence();
     noteSources.silence();
     synthPlayer.silence(rollNotes);
     rollNotes.stopped();
@@ -663,6 +670,7 @@ void App::drawFrame()
         }
     }
     chipView.frame();   // a --chip-demo waiting for the restored session
+    if (static bool shown = false; !shown && std::getenv("TWONK_TON4BLE") && !options.screenshotPath.empty()) shown = true, ton4bleView.demo();
     {   // the visualizer's touch screen (the C2's) plays the pad too
         static std::uint32_t touchSeen = 0;
         float tx = 0.0f, ty = 0.0f;
@@ -772,6 +780,7 @@ void App::drawFrame()
     retryEngine();
     pollMedia();
     updateSessions();
+    pumpClips();   // first: which sequencers are heard
     triggerSteps();
     playSources();
     pumpArps();
