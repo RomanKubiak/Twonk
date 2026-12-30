@@ -62,12 +62,13 @@ Schaltwerk 1's memory is also kept between sessions, as the hardware's is (`scha
 
 Tests: `make run-test_keytrigger run-test_seqcell` in `brain/test`.
 
-## The POLY page's sequencer
+## The POLY and the CHIP page's sequencer
 
-Every synth of the POLY page has a sequencer of its own under its panel (`SEQUENCER`, at the right of the tabs; `KEYS` is
+Every synth of the POLY page and every chip of the CHIP page has a sequencer of its own under its panel (`SEQUENCER`, at the right of the tabs; `KEYS` is
 the keyboard; the lit one touched again gives the panel the whole page). It is not one of the NOTES page's cells: it runs in
 the core ([PolySeq.hpp](../../brain/src/POLY/PolySeq.hpp), its panel
-[PolySeqView.cpp](../../brain/src/POLY/PolySeqView.cpp)). `FULL` gives it the page, with the row to
+[PolySeqView.cpp](../../brain/src/POLY/PolySeqView.cpp)). In a session they are the lines `polyseq N` and
+`chipseq N`. `FULL` gives it the page, with the row to
 [record](recording.md) a MIDI keyboard.
 
 It has four lanes, a note of a chord on each, and up to 64 steps. A note is a bar as long as it sounds: 1 step to all 64.

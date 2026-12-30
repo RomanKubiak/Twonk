@@ -1,20 +1,34 @@
 # CHIP: sound chips
 
-The CHIP page has eight slots, and each holds one sound chip from an old computer, console, keyboard or arcade
-machine. Every slot is a synth of its own with a strip on the [mixer](mix.md). Use them for bleeps, thin
-basses, glassy FM keys, and voices that talk.
+Each instrument on the CHIP page is one sound chip from an old computer, console, keyboard or arcade
+machine. You add the ones you want, up to eight, and each is a synth of its own with keys, a sequencer and a strip on the
+[mixer](mix.md). Use them for bleeps, thin basses, glassy FM keys, and voices that talk.
 
 ![The CHIP page](images/chip.png)
 
 ## Quick start
 
-1. Tap one of the SLOTS, 1 to 8. A slot lights while it sounds.
-2. Choose a chip. Its first preset is loaded with it.
-3. Play the keys at the bottom.
-4. Choose another preset, or change the knobs.
+1. The page starts empty. Tap a chip on the cards. It gets a tab and its first preset.
+2. Play the keys at the bottom.
+3. Choose another preset with < and >, or tap its name for the whole list. Change the knobs.
+4. Tap SEQUENCER to write a pattern for it, or KEYS for the keyboard and the arpeggiator alone.
+5. + ADD brings the cards back for the next chip.
 
-To play a slot from elsewhere, choose CHIP 1 to 8 as the target of a sequencer, or CHIP as the MIDI output, with
-the slot's number as the channel.
+![The cards of the chips](images/chip-add.png)
+
+| Button | What it does |
+|---|---|
+| a tab | shows that chip. The same chip twice is numbered: SID 6581, SID 6581 2 |
+| + ADD | another chip. A chip whose files are missing says which ones it needs. There can be one ESQ-1 |
+| REMOVE | takes the chip away, with its sound and its pattern |
+| KEYS, SEQUENCER | what is under the panel. Tap the lit one to have the whole page for the panel |
+| GAME SFX | [the sounds of the game](#game-sfx) |
+
+A * after the preset's name means that you changed a knob since. The lamps at the top right show the voices that sound and
+the level.
+
+To play a chip from elsewhere, choose CHIP 1 to 8 as the target of a sequencer (only the ones you added are offered), or
+CHIP as the MIDI output with that number as the channel. The number is written under the chip's description.
 
 ## The chips
 
@@ -90,11 +104,13 @@ and brass.
 | TMS5220 | phrases from the pinball machine Zankor, in English or Italian |
 
 The ESQ-1 and the speech chips need files with the original machine's memory. If they are not on your instrument,
-those chips stay silent.
+their cards say so.
 
 ## The FM editors
 
-An FM voice is made of operators. A carrier is heard; a modulator changes the tone of the one after it.
+An FM voice is made of operators. A carrier is heard; a modulator changes the tone of the one after it. The drawing at the
+left shows how they are joined. On the panels, what is heard is pink and what bends it is blue, and every operator
+draws its envelope.
 
 | Control | What it does |
 |---|---|
@@ -129,30 +145,35 @@ can do:
 
 ## The SID editor
 
-The three voices are set apart: choose VOICE 1, 2 or 3 first.
+The three voices are side by side, each in its colour, with the filter at the right.
 
-| Tab | What is in it |
+![The wavetables of a SID](images/chip-wavetable.png)
+
+| Page | What is in it |
 |---|---|
-| VOICE | waveforms, PULSE WIDTH, tuning, GLIDE and the envelope. SYNC and RING make harsh and bell-like tones from two voices |
-| WAVETABLE | up to eight steps that run through waveforms, pulse widths and pitches at RATE. This is how one voice plays a chord or a drum |
-| MODULATION | an LFO for the pitch and one for the pulse width, each with shape, rate, depth and delay |
-| GLOBAL | the filter: which voices go through it, low, band or high pass, CUTOFF, RESONANCE and its movement. POLY or UNISON |
+| VOICES + FILTER | for each voice its waveforms, WIDTH, tuning, GLIDE and the envelope. SYNC and RING make harsh and bell-like tones from two voices. The filter: which voices go through it, low, band or high pass, CUTOFF and RESONANCE |
+| WAVETABLE | for each voice up to eight steps that run through waveforms, pulse widths and pitches at RATE. Drag in a step's field for its pitch. LOOP is the step it goes back to. This is how one voice plays a chord or a drum |
+| MODULATION | an LFO for each voice's pitch, one for its pulse width, one for the filter, each with shape, rate, depth and delay |
+
+POLY or UNISON, VOLUME and V3 SILENT stay at the top. A SID has just three voices, so a fourth note takes one away.
 
 ARP CHORD, C64 DRUM and PWM LEAD are good presets to take apart.
 
 ## The CZ editor
 
+![The CZ and one of its envelopes](images/chip-cz.png)
+
 | Control | What it does |
 |---|---|
-| LINE SELECT | one line, the other, or both. Two lines sound fuller but halve the voices |
+| LINES | one line, the other, or both. Two lines sound fuller but halve the voices |
 | RING, NOISE | need two lines |
 | DETUNE | sets the second line against the first |
-| DCO, DCW, DCA | pitch, brightness and volume, for each line |
-| WAVE FORM | two of eight waves, played in turn |
-| KEY FOLLOW | how the note changes brightness and volume |
-| ENV | an envelope of eight steps. Drag a point up or down for its level, sideways for its speed. SUS marks where it holds, END where it stops |
+| PITCH, BRIGHT, VOLUME | the three envelopes of each line, small. Tap one to open it below |
+| the waves | two of eight for each line, played in turn. Tap one for the next |
+| HIGH=DARK, HIGH=SHORT | how much darker and shorter high keys are |
+| the open envelope | up to eight steps. Drag a point up or down for its level, sideways for its speed. HOLD marks where it holds, END where it stops |
 
-DCW takes the place of a filter: its envelope is the one that makes the sound open and close.
+BRIGHT, the DCW, takes the place of a filter: its envelope is the one that makes the sound open and close.
 
 ## The MT-65
 
@@ -179,6 +200,14 @@ and REVERB.
 
 Set NOTES PICK to BY NOTE and play it from the [piano roll](roll.md) to put words where you want them.
 
+## The sequencer
+
+![A SID with its sequencer](images/chip-seq.png)
+
+SEQUENCER puts the same sequencer under the panel as on the [POLY](poly.md) page: up to 64 steps with four notes at
+once, written by hand or recorded from the keys. Every chip has one of its own. They run with the transport, whichever
+page is shown, and are saved with the session. FULL gives it the whole page.
+
 ## The keys and the arpeggiator
 
 Two octaves of keys; < and > move them. The strip above them is the same on every keyboard of the instrument.
@@ -199,7 +228,7 @@ The settings are saved with the session. The notes left latched are not.
 
 ![GAME SFX, the sounds of NEON SIEGE](images/chip-game.png)
 
-GAME SFX, beside the slots, holds the nine sounds of the game NEON SIEGE. They are also a small effects machine that you
+GAME SFX, beside the chips, holds the nine sounds of the game NEON SIEGE. They are also a small effects machine that you
 can play by hand: touch a pad to hear it and to edit it.
 
 | Pad | When the game plays it |
@@ -257,8 +286,8 @@ a delay on it, and somebody defending six cities in time.
 
 ## Tips
 
-- Chips are thin on purpose. Two slots with the same notes an octave apart, panned left and right, fill a mix.
-- The slot's strip takes insert effects: see [inserts.md](inserts.md).
+- Chips are thin on purpose. Two chips with the same notes an octave apart, panned left and right, fill a mix.
+- The chip's strip takes insert effects: see [inserts.md](inserts.md).
 - Fast arpeggios on a SID or an AY, at 1/32 or 1/64, are the sound of game music. Hold a chord and switch ARP on.
 
 More: [the arpeggiator](../brain/arp.md), [the eyes](../eyes/c2.md).

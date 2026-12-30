@@ -29,7 +29,11 @@ bool refresh(Parameters& params)
             if (there && on && on->boolValue() && !there->boolValue()) there->set(1.0f);
             is = there && there->boolValue();
         }
-    if (next.here == now().here && next.polyName == now().polyName) return false;
+    for (std::size_t c = 0; c < next.chip.size(); ++c) {
+        const Parameter* type = params.find("chip." + std::to_string(c + 1) + ".type");
+        next.chip[c] = type && type->intValue() > 0;
+    }
+    if (next.here == now().here && next.polyName == now().polyName && next.chip == now().chip) return false;
     now() = next;
     return true;
 }

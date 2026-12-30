@@ -174,7 +174,7 @@ std::string Session::captureCore() const
     if (mc202)
         out += mc202->capture();   // the MC-202's two channels of notes
     out += KeyArp::capture();   // the keyboards' arpeggiators
-    out += PolySeq::capture();   // the POLY page's sequencers
+    out += PolySeq::capture();   // the POLY and the CHIP page's sequencers
     out += "order";   // the x0x screen's order across the kinds
     for (int track : sequencer.order())
         out += " " + std::to_string(track);
@@ -630,8 +630,16 @@ void Session::apply(const std::string& body)
             std::string id;
             float value = 0.0f;
             if (fields >> id >> value) {
-                if (Parameter* param = params.find(id))
+                if (Parameter* param = params.find(id)) {
                     setIfChanged(*param, value);
+                    if (param->role() == ParamRole::chipType) {
+                        // the slot's knobs come next: not held back by the range of the chip that was in it. The type, set
+                        // again, gives them this one's
+                        const std::string slot = id.substr(0, id.size() - 4);
+                        for (int k = 0; Parameter* knob = params.find(slot + "p" + std::to_string(k)); ++k) knob->setRange(-128.0f, 4095.0f);
+                        param->set(value);
+                    }
+                }
                 else
                     params.stash(id, value);   // a cell's, say: its slot gets the cell once its type is set
             }
@@ -671,6 +679,10 @@ void Session::apply(const std::string& body)
             std::string record;
             std::getline(fields >> std::ws, record);
             PolySeq::restore(record);
+        } else if (kind == "chipseq") {
+            std::string record;
+            std::getline(fields >> std::ws, record);
+            PolySeq::restore(record, true);
         } else if (kind == "step") {
             int t = -1;
             int s = -1;

@@ -2,6 +2,7 @@
 
 #include "NOTES/KeyArp.hpp"
 #include "CELLS/Synths.hpp"
+#include "NOTES/SEQ1601/Seq1601.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -27,11 +28,15 @@ const char* PolySeq::directionName(int d)
 
 PolySeq& PolySeq::of(int i)
 {
-    static std::array<std::unique_ptr<PolySeq>, synths::each> all;
-    const std::size_t k = at(std::clamp(i, 0, synths::each - 1));
+    static_assert(polys == synths::each && Seq1601::chip8 - Seq1601::chip1 + 1 == chips);
+    static std::array<std::unique_ptr<PolySeq>, count> all;
+    const std::size_t k = at(std::clamp(i, 0, count - 1));
     if (!all[k]) all[k] = std::make_unique<PolySeq>(static_cast<int>(k));
     return *all[k];
 }
+
+int PolySeq::target(int i) { return i < polys ? Seq1601::synthTarget(synths::poly, i) : Seq1601::chip1 + i - polys; }
+std::string PolySeq::owner(int i) { return i < polys ? synths::owner(synths::poly, i) : "chip." + std::to_string(i - polys + 1); }
 
 // --- the session --------------------------------------------------------------------------------------------
 void PolySeq::reset()
@@ -43,7 +48,7 @@ void PolySeq::reset()
 }
 void PolySeq::resetAll()
 {
-    for (int i = 0; i < synths::each; ++i) of(i).reset();
+    for (int i = 0; i < count; ++i) of(i).reset();
 }
 std::string PolySeq::settings() const
 {
@@ -65,18 +70,18 @@ std::string PolySeq::capture()
 {
     static const std::string defaults = PolySeq(0).settings();
     std::string out;
-    for (int i = 0; i < synths::each; ++i)
-        if (const std::string s = of(i).settings(); s != defaults) out += "polyseq " + std::to_string(i + 1) + " " + s + "\n";
+    for (int i = 0; i < count; ++i)
+        if (const std::string s = of(i).settings(); s != defaults) out += (i < polys ? "polyseq " + std::to_string(i + 1) : "chipseq " + std::to_string(i - polys + 1)) + " " + s + "\n";
     return out;
 }
-void PolySeq::restore(const std::string& record)
+void PolySeq::restore(const std::string& record, bool chip)
 {
     std::istringstream in(record);
     int which = 0;
-    if (!(in >> which) || which < 1 || which > synths::each) return;
+    if (!(in >> which) || which < 1 || which > (chip ? chips : polys)) return;
     std::string rest;
     std::getline(in, rest);
-    of(which - 1).apply(rest);
+    of(which - 1 + (chip ? polys : 0)).apply(rest);
 }
 void PolySeq::apply(const std::string& fields)
 {
@@ -297,9 +302,9 @@ std::bitset<128> PolySeq::sounding() const
     return b;
 }
 
-void PolySeq::silence(Out& out)
+void PolySeq::silence(Out& out, std::uint64_t frame)
 {
-    for (const Sounding& s : on) out.off(index, s.sent, 0);
+    for (const Sounding& s : on) out.off(index, s.sent, frame);
     on.clear();
     going = false;
     playing = -1.0;

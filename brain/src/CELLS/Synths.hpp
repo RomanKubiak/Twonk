@@ -48,6 +48,7 @@ inline std::string owner(int kind, int index) { return std::string(prefix(kind))
 struct Now {
     std::array<std::array<bool, each>, kinds> here{};   ///< By kind and instance.
     std::array<std::string, each> polyName;   ///< "JD-990"
+    std::array<bool, 8> chip{};   ///< The CHIP page's slots with a chip in ("chip.N.type").
 };
 /// @brief The one there is. The control thread, only.
 inline Now& now()

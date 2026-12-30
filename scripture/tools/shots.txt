@@ -44,7 +44,11 @@ notes-schaltwerk|The Schaltwerk|brain/src/NOTES brain/src/NOTES/SCHALTWERK|TWONK
 notes-hive|The HIVE|brain/src/NOTES brain/src/NOTES/HIVE|TWONK_DRAG='198,106>198,106 130,316>130,316'|--view NOTES --frames 200
 notes-darktime|The Dark Time|brain/src/NOTES brain/src/NOTES/DARKTIME|TWONK_DRAG='198,106>198,106 130,372>130,372'|--view NOTES --frames 200
 roll|The piano roll|brain/src/ROLL|TWONK_ROLL_DEMO=lane|--view NOTES
-chip|The CHIP page|brain/src/CHIP||--view CHIP --chip-demo
+chip|The CHIP page: an OPM and its operators|brain/src/CHIP|TWONK_CHIP_TYPE=3|--view CHIP --chip-demo --frames 120
+chip-add|A chip to add|brain/src/CHIP||--view CHIP --frames 60
+chip-seq|A SID with the sequencer|brain/src/CHIP|TWONK_CHIP_TYPE=7 TWONK_CHIP_LOWER=sequencer|--view CHIP --chip-demo --frames 120
+chip-wavetable|The SID's wavetables|brain/src/CHIP|TWONK_CHIP_TYPE=7 TWONK_DRAG='486,217>486,217'|--view CHIP --chip-demo --frames 120
+chip-cz|The CZ and one of its envelopes|brain/src/CHIP|TWONK_CHIP_TYPE=15|--view CHIP --chip-demo --frames 120
 loop|The LOOP page: a loop in the editor|brain/src/LOOP||--view LOOP --loop-demo
 loop-slicer|The SLICER|brain/src/LOOP brain/src/LOOP/SLICER|TWONK_SLICER_DEMO=1|--view LOOP --loop-demo
 ctrlr|The CTRLR page|brain/src/CTRLR|TWONK_CTRLR_DEVICE=oddy|--view CTRLR

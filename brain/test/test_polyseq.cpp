@@ -185,6 +185,16 @@ int main()
         check(j.length == 64 && j.gate <= 1.0f && j.division == 14 && j.notes()[0][0].length == 2 && j.notes()[0][2].length == 62, "a damaged one: what can be read");
         PolySeq::restore("99 len=4"), PolySeq::restore("");
         PolySeq::resetAll();
+        PolySeq& c = PolySeq::of(PolySeq::polys + 6);   // the CHIP page's are after them, on a line of their own
+        c.put(3, 48, 2, 70);
+        const std::string chips = PolySeq::capture();
+        check(chips.rfind("chipseq 7 ", 0) == 0 && PolySeq::owner(PolySeq::polys + 6) == "chip.7", "a chip's: " + chips.substr(0, 60));
+        PolySeq::resetAll();
+        PolySeq::restore(chips.substr(8, chips.size() - 9), true);
+        check(PolySeq::capture() == chips, "and read back");
+        PolySeq::restore("9 len=4", true);
+        check(PolySeq::capture() == chips, "there is no ninth chip");
+        PolySeq::resetAll();
     }
     {   // the recorder's hand
         PolySeq s(0);

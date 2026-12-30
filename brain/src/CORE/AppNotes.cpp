@@ -82,14 +82,14 @@ void App::pumpArps()
     if (!engine.isRunning()) {
         for (KeyArp* a : KeyArp::all())
             if (!a->takes()) a->silence(arpNotes);
-        for (int i = 0; i < synths::each; ++i) PolySeq::of(i).silence(polyNotes);
+        for (int i = 0; i < PolySeq::count; ++i) PolySeq::of(i).silence(polyNotes);
         synthPlayer.silence(rollNotes);
         return;
     }
     const std::int64_t now = static_cast<std::int64_t>(engine.framesRendered());
     const std::int64_t horizon = now + static_cast<std::int64_t>(0.06 * line.rate);
     for (KeyArp* a : KeyArp::all()) a->pump(arpNotes, now, horizon, line);
-    for (int i = 0; i < synths::each; ++i) PolySeq::of(i).pump(polyNotes, now, horizon, line);
+    for (int i = 0; i < PolySeq::count; ++i) PolySeq::of(i).pump(polyNotes, now, horizon, line);
     synthPlayer.pump(rollNotes, now, horizon, line);
     rollNotes.frame(synthPlayer);
 }

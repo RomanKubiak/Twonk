@@ -10,7 +10,8 @@
 #include <vector>
 
 /// @file PolySeq.hpp
-/// @brief The step sequencer every synth of the POLY page has: four notes at once, up to 64 steps, each as long as it likes.
+/// @brief The step sequencer every synth of the POLY page, every chip of the CHIP page and every clip of notes has: four
+///        notes at once, up to 64 steps, each as long as it likes.
 
 /// @brief Four lanes of 64 steps. A note is on a lane from its step for its length; two notes of one lane never overlap, so
 ///        four sound at once at most. It knows nothing of the synth: it is played on a poly target, whichever is loaded.
@@ -34,7 +35,7 @@ public:
     enum Direction : int { forward, back, pingPong, random, directions };
     static const char* directionName(int d);   ///< "PINGPONG", for the screen and the session
 
-    /// @brief Where its notes go. @c index: which POLY synth, from 0.
+    /// @brief Where its notes go. @c index: its own (@ref target has whose it is).
     struct Out {
         virtual ~Out() = default;
         virtual void on(int index, int note, int velocity, std::uint64_t frame) = 0;   ///< as it is to sound, transposed; frame 0: now
@@ -42,11 +43,16 @@ public:
     };
 
     explicit PolySeq(int index) : index(index) {}   ///< a pattern on its own; the synths' are had from @ref of
-    /// @brief The one of POLY synth @p index (from 0), kept for the program's life.
+    static constexpr int polys = 4, chips = 8, count = polys + chips;   ///< the devices' own: the POLY synths', then the CHIP slots'
+    /// @brief The one of device @p index (from 0: a POLY synth's, from @ref polys on a CHIP slot's), kept for the program's life.
     static PolySeq& of(int index);
-    static std::string capture();       ///< @brief A "polyseq" record for each one not at its defaults, for the session.
+    static int target(int index);           ///< what device @p index is as a Seq1601::Target
+    static std::string owner(int index);    ///< @brief "poly.1", "chip.3": its parameters', and the recorder's name for it.
+    std::string settings() const;                 ///< all of it in one line without a newline
+    void apply(const std::string& fields);        ///< @brief @ref settings back; what is not said is as new.
+    static std::string capture();       ///< @brief A "polyseq" (or "chipseq") record for each one not at its defaults, for the session.
     static void resetAll();             ///< every one's pattern and settings as new, before a session's records
-    static void restore(const std::string& record);   ///< @brief What follows "polyseq ".
+    static void restore(const std::string& record, bool chip = false);   ///< @brief What follows "polyseq ", or "chipseq ".
     void reset();   ///< no notes, the settings at their defaults
 
     // --- the settings ------------------------------------------------------------------------------
@@ -83,7 +89,8 @@ public:
     int position(std::int64_t n) const;            ///< @brief The pattern's step at the @p n th step of time.
     /// @brief Play what falls due up to frame @p horizon (the audio clock at @p now), on @p line while it runs. Every frame.
     void pump(Out& out, std::int64_t now, std::int64_t horizon, const TransportLine::Snapshot& line);
-    void silence(Out& out);   ///< everything it has on let go of, now; it starts afresh at the next @ref pump
+    /// @brief Everything it has on let go of at @p frame (0: now); it starts afresh at the next @ref pump.
+    void silence(Out& out, std::uint64_t frame = 0);
     /// @brief The step heard now with how far into it, -1 when it stands.
     double heard() const { return playing; }
     double stepSeconds() const { return secondsPerStep; }   ///< a step's length when it was last played
@@ -94,8 +101,6 @@ private:
         int lane, step, pitch, sent;   ///< sent: the note that went out, transposed
         double from;                   ///< the tick it started on
     };
-    std::string settings() const;
-    void apply(const std::string& fields);
     double endOf(const Sounding& s, double ticksPerStep) const;   ///< @brief Its end's tick now: its length may have been changed.
     int index;
     Grid grid{};

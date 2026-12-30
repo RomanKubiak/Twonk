@@ -1,6 +1,5 @@
 #include "PolySeqView.hpp"
 
-#include "CELLS/CellRack.hpp"
 #include "NOTES/KeyArp.hpp"
 #include "NOTES/RecordStrip.hpp"
 #include "NOTES/SEQ1601/Seq1601.hpp"
@@ -33,6 +32,15 @@ std::string noteName(int n)
 }
 }  // namespace
 
+PolySeqView::Seat PolySeqView::device(int index)
+{
+    Seat s;
+    s.id = index, s.seq = &PolySeq::of(index), s.owner = PolySeq::owner(index);
+    s.plays.kind = View::LiveTarget::instrument;
+    s.plays.target = PolySeq::target(index);
+    return s;
+}
+
 // --- the keys ---------------------------------------------------------------------------------------------
 void PolySeqView::play(int index, const std::bitset<128>& now)
 {
@@ -42,7 +50,7 @@ void PolySeqView::play(int index, const std::bitset<128>& now)
         const std::size_t k = static_cast<std::size_t>(n);
         if (now[k] == down[k]) continue;
         const unsigned char bytes[3] = {static_cast<unsigned char>(now[k] ? 0x90 : 0x80), static_cast<unsigned char>(n), static_cast<unsigned char>(now[k] ? velocity : 0)};
-        rack.polyMidi(index, bytes, 3);
+        send(index, bytes, 3);
     }
     down = now;
 }
@@ -56,26 +64,25 @@ void PolySeqView::release()
 void PolySeqView::drawKeys(int index, ImVec2 pos, ImVec2 size)
 {
     if (on != index) release(), on = index;
+    seat = find(index);
     ImGui::PushID("polykeys");
-    widgets::Keyboard& kb = boards[static_cast<std::size_t>(index)];
+    widgets::Keyboard& kb = boards[index];
     kb.whites = 22, kb.chord = true;
-    View::LiveTarget me;
-    me.kind = View::LiveTarget::instrument;
-    me.target = Seq1601::synthTarget(synths::poly, index);
+    const View::LiveTarget& me = seat.plays;
     KeyArp& arp = KeyArp::of(me.target);
-    float &p = pitch[static_cast<std::size_t>(index)], &m = mod[static_cast<std::size_t>(index)];
+    float &p = turned[index].pitch, &m = turned[index].mod;
     const bool bent = live::follow(follow, me, &p, &m);
     const float gap = Theme::px(6.0f), w = Theme::px(46.0f);
-    if (widgets::wheel("pitch", pos, ImVec2(w, size.y), p, !bent, "PITCH", Theme::ink(Theme::textAlpha))) {
+    if (wheels && widgets::wheel("pitch", pos, ImVec2(w, size.y), p, !bent, "PITCH", Theme::ink(Theme::textAlpha))) {
         const int v = std::clamp(static_cast<int>(std::lround(p * 16383.0f)), 0, 16383);
         const unsigned char bytes[3] = {0xE0, static_cast<unsigned char>(v & 0x7F), static_cast<unsigned char>(v >> 7)};
-        rack.polyMidi(index, bytes, 3);
+        send(index, bytes, 3);
     }
-    if (widgets::wheel("mod", ImVec2(pos.x + w + gap, pos.y), ImVec2(w, size.y), m, false, "MOD", Theme::ink(Theme::textAlpha))) {
+    if (wheels && widgets::wheel("mod", ImVec2(pos.x + w + gap, pos.y), ImVec2(w, size.y), m, false, "MOD", Theme::ink(Theme::textAlpha))) {
         const unsigned char bytes[3] = {0xB0, 1, static_cast<unsigned char>(std::clamp(static_cast<int>(std::lround(m * 127.0f)), 0, 127))};
-        rack.polyMidi(index, bytes, 3);
+        send(index, bytes, 3);
     }
-    const float x = 2.0f * (w + gap) + gap;
+    const float x = wheels ? 2.0f * (w + gap) + gap : 0.0f;
     const widgets::KeyboardResult r = widgets::arpKeyboard("keys", ImVec2(pos.x + x, pos.y + Theme::px(3.0f)), ImVec2(size.x - x - Theme::px(3.0f), size.y - Theme::px(3.0f)), kb,
                                                            live::playing(me) ? live::heldNotes() : std::bitset<128>(), arp);
     play(index, arp.takes() ? std::bitset<128>() : r.held);   // the arp plays the keys
@@ -99,7 +106,7 @@ void PolySeqView::select(const PolySeq& seq, int step)
         if (const PolySeq::Note& n = lane[static_cast<std::size_t>(h.from)]; n.pitch >= 0) h.to = std::max(h.to, std::min(seq.length - 1, h.from + n.length - 1));
     if (h.from < h.first || h.from >= h.first + h.view) h.first = h.from / h.view * h.view;
     if (const auto p = seq.pitchesAt(h.from); !p.empty()) {   // its chord in sight on the keys
-        widgets::Keyboard& kb = boards[static_cast<std::size_t>(on)];
+        widgets::Keyboard& kb = boards[on];
         const int low = 12 * (kb.octave + 1), high = low + 12 * (kb.whites / 7);
         if (p.front() < low || p.back() > high) kb.follow = p.front() < low ? p.front() : p.back();
     }
@@ -326,23 +333,19 @@ void PolySeqView::grid(PolySeq& seq, float top, float height, bool full)
         ui.line(x, y0, x, y0 + laneH * PolySeq::lanes, N::white, 3.0f, 8.0f);
     }
     ui.dl->PopClipRect();
-    const std::string owner = synths::owner(synths::poly, on);
-    if (const int c = rec::Recorder::get().cursor(owner); c >= h.first && c < last) widgets::recordCursor(ui.at(xOf(c), top), ui.at(xOf(c) + cell, y0 + laneH * PolySeq::lanes));
+    if (const int c = rec::Recorder::get().cursor(seat.owner); c >= h.first && c < last) widgets::recordCursor(ui.at(xOf(c), top), ui.at(xOf(c) + cell, y0 + laneH * PolySeq::lanes));
     if (seq.empty()) ui.write(write ? "TAP A STEP ABOVE, OR DRAG OVER AS MANY AS THE NOTES SHALL LAST, THEN TOUCH THE KEYS" : "WRITE IS OFF: THE KEYS ONLY PLAY", x0, y0 + laneH * 2, width, 3.0f, N::tint(N::white, 0.7f));
 }
 
 void PolySeqView::keys(int index, PolySeq& seq, float top, float height)
 {
     Hand& h = hand();
-    widgets::Keyboard& kb = boards[static_cast<std::size_t>(index)];
+    widgets::Keyboard& kb = boards[index];
     kb.whites = 29, kb.chord = true;
     std::bitset<128> lit;
     for (int l = 0; l < PolySeq::lanes; ++l)   // what sounds in the chosen step, also what is held into it
         if (const int s = seq.covering(l, h.from); s >= 0) lit.set(static_cast<std::size_t>(seq.notes()[static_cast<std::size_t>(l)][static_cast<std::size_t>(s)].pitch));
-    View::LiveTarget me;
-    me.kind = View::LiveTarget::instrument;
-    me.target = Seq1601::synthTarget(synths::poly, index);
-    if (live::playing(me)) lit |= live::heldNotes();
+    if (live::playing(seat.plays)) lit |= live::heldNotes();
     const widgets::KeyboardResult r = widgets::keyboard("keys", ui.at(8, top), ImVec2(ui.across(W - 16), ui.px(height)), kb, lit);
     std::bitset<128> sound;
     for (int n = 0; n < 128; ++n) {
@@ -379,13 +382,14 @@ void PolySeqView::keys(int index, PolySeq& seq, float top, float height)
 void PolySeqView::drawSequencer(int index, ImVec2 pos, ImVec2 size, bool& full)
 {
     if (on != index) release(), on = index;
-    PolySeq& seq = PolySeq::of(index);
+    seat = find(index);
+    PolySeq& seq = *seat.seq;
     if (shownFor != index) shownFor = index, select(seq, hand().from);   // its range as its notes
     ImGui::PushID("polyseq");
     if (full) {   // a controller's notes, step by step or as they are played
         const float strip = widgets::recordStripHeight();
         PolySeqTarget target(seq);
-        widgets::recordStrip(synths::owner(synths::poly, index), target, ImVec2(pos.x, pos.y + size.y - strip), ImVec2(size.x, strip));
+        widgets::recordStrip(seat.owner, target, ImVec2(pos.x, pos.y + size.y - strip), ImVec2(size.x, strip));
         size.y -= strip + Theme::px(4.0f);
     }
     const float tall = W * size.y / size.x;

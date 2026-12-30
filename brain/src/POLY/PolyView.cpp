@@ -14,7 +14,7 @@
 /// @file PolyView.cpp
 /// @brief The POLY page: its tabs, and the panel of the synth chosen.
 
-PolyView::PolyView(Parameters& params, CellRack& rack) : params(params), rack(rack), hands(rack)
+PolyView::PolyView(Parameters& params, CellRack& rack) : params(params), rack(rack), hands(PolySeqView::device, [this](int index, const unsigned char* bytes, int count) { this->rack.polyMidi(index, bytes, count); })
 {
     // for the headless screenshots: what is under the synth, the sequencer with something in it
     if (const char* wanted = std::getenv("TWONK_POLY_LOWER")) {

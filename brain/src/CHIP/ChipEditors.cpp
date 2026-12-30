@@ -1,6 +1,3 @@
-// The CHIP page's editors for the chips that have a look of their own: the SID in the style of
-// the SidStation's ASID editor, the CZ as the CZ-101's panel with an envelope to draw, and the
-// ESQ-1's own panel, laid out after Cherry Audio's.
 #include "ChipView.hpp"
 
 #include "AUDIO/Engine.hpp"
@@ -16,32 +13,12 @@
 /// @file ChipEditors.cpp
 /// @brief The CHIP page's editors for the SID, the CZ and the ESQ-1's panel (ChipView.hpp).
 
+using N = widgets::Neon;
+
 namespace {
-
-ImDrawList* dl() { return ImGui::GetWindowDrawList(); }
-
-/// @brief Text drawn letter by letter, @p spacing apart (the SidStation's chunky lettering).
-void spaced(ImVec2 centre, const char* text, float size, ImU32 colour, float spacing = 0.12f, bool left = false)
-{
-    ImFont* font = ImGui::GetFont();
-    float w = 0.0f;
-    for (const char* c = text; *c; ++c) {
-        const char s[2] = {*c, 0};
-        w += font->CalcTextSizeA(size, FLT_MAX, 0.0f, s).x + size * spacing;
-    }
-    float x = left ? centre.x : centre.x - w * 0.5f;
-    for (const char* c = text; *c; ++c) {
-        const char s[2] = {*c, 0};
-        dl()->AddText(font, size, ImVec2(x, centre.y - size * 0.5f), colour, s);
-        x += font->CalcTextSizeA(size, FLT_MAX, 0.0f, s).x + size * spacing;
-    }
-}
-
-// --- the SidStation's colours ------------------------------------------------------------------
-constexpr ImU32 asidFrame = IM_COL32(124, 112, 218, 255), asidBg = IM_COL32(76, 64, 176, 255), asidCell = IM_COL32(58, 48, 146, 255);
-constexpr ImU32 asidTeal = IM_COL32(86, 200, 164, 255), asidText = IM_COL32(206, 198, 255, 255), asidDim = IM_COL32(140, 130, 220, 255);
-constexpr ImU32 asidOff = IM_COL32(96, 92, 120, 255);
-
+constexpr float W = 2000.0f;
+constexpr ImU32 voiceHues[3] = {N::pink, N::cyan, N::yellow};
+constexpr ImU32 bed = IM_COL32(8, 6, 24, 255);
 }  // namespace
 
 int ChipView::knob(int k) const
@@ -56,460 +33,315 @@ void ChipView::setKnob(int k, int value)
 }
 
 // ================================================================================================
-// SID: the SidStation ASID editor's look - VOICE, WAVETABLE, MODULATION, GLOBAL
+// SID: three voices side by side and the filter; their wavetables; what moves by itself
 // ================================================================================================
-void ChipView::drawSid(ImVec4 area)
+void ChipView::drawSid(float top, float tall)
 {
-    const float fs = Theme::px(22.0f), gap = Theme::px(8.0f);
-    ImDrawList* d = dl();
-    d->AddRectFilled(ImVec2(area.x, area.y), ImVec2(area.z, area.w), asidFrame, Theme::px(22.0f));
-    const ImVec2 p0(area.x + Theme::px(14.0f), area.y + Theme::px(14.0f)), p1(area.z - Theme::px(14.0f), area.w - Theme::px(14.0f));
-    d->AddRectFilled(p0, p1, asidBg, Theme::px(12.0f));
-    const float w = p1.x - p0.x, cellH = std::min(Theme::px(44.0f), (p1.y - p0.y) / 13.0f);
-    float y = p0.y + gap;
+    const int gb = chip::sidGlobalBase();
+    const float foot = tall - 8.0f;
+    static constexpr const char* pages[3] = {"VOICES + FILTER", "WAVETABLE", "MODULATION"};
+    for (int t = 0; t < 3; ++t)
+        if (ui.button(pages[t], pages[t], 8 + static_cast<float>(t) * 330.0f, top, 322, 40, N::violet, sidTab == t, 3.0f)) sidTab = t;
+    // what is for the whole chip stays in sight
+    cell(gb + 13, 1010, top - 3, 180, 46, N::red, "V3 SILENT");
+    if (ui.button("mode", knob(gb + 15) ? "UNISON" : "POLY", 1200, top, 190, 40, N::green, knob(gb + 15) != 0, 3.0f)) setKnob(gb + 15, knob(gb + 15) ? 0 : 1);
+    float loud = static_cast<float>(knob(gb + 14)) / 15.0f;
+    if (ui.bar("vol", "VOLUME " + std::to_string(knob(gb + 14)), 1400, top, W - 1408, 40, N::orange, loud)) setKnob(gb + 14, static_cast<int>(std::lround(loud * 15.0f)));
+    const float y = top + 50.0f, h = foot - y;
 
-    // a switch: teal when on
-    const auto toggle = [&](const char* id, const char* label, ImVec2 p, ImVec2 s, int k, bool dim = false) {
-        ImGui::SetCursorScreenPos(p);
-        ImGui::InvisibleButton(id, s);
-        const bool on = knob(k) != 0;
-        if (ImGui::IsItemClicked()) setKnob(k, on ? 0 : 1);
-        d->AddRectFilled(p, ImVec2(p.x + s.x, p.y + s.y), on ? asidTeal : (dim ? asidOff : asidCell));
-        spaced(ImVec2(p.x + s.x * 0.5f, p.y + s.y * 0.5f), label, fs, on ? asidText : asidDim);
-    };
-    // a bar: its value as a teal fill, dragged across (from the middle when it goes both ways)
-    const auto bar = [&](const char* id, const char* label, ImVec2 p, ImVec2 s, int k, int lo, int hi) {
-        ImGui::SetCursorScreenPos(p);
-        ImGui::InvisibleButton(id, s);
-        if (ImGui::IsItemActive()) {
-            const float t = std::clamp((ImGui::GetIO().MousePos.x - p.x) / s.x, 0.0f, 1.0f);
-            const int next = lo + static_cast<int>(std::lround(t * (hi - lo)));
-            if (next != knob(k)) setKnob(k, next);
-        }
-        const float t = hi > lo ? static_cast<float>(std::clamp(knob(k), lo, hi) - lo) / static_cast<float>(hi - lo) : 0.0f;
-        d->AddRectFilled(p, ImVec2(p.x + s.x, p.y + s.y), asidCell);
-        if (lo < 0) {   // both ways: from the centre
-            const float c = p.x + s.x * (static_cast<float>(-lo) / static_cast<float>(hi - lo));
-            const float v = p.x + s.x * t;
-            d->AddRectFilled(ImVec2(std::min(c, v), p.y), ImVec2(std::max(c, v) + 2.0f, p.y + s.y), asidTeal);
-        } else {
-            d->AddRectFilled(p, ImVec2(p.x + s.x * t, p.y + s.y), asidTeal);
-        }
-        spaced(ImVec2(p.x + s.x * 0.5f, p.y + s.y * 0.5f), ImGui::IsItemActive() ? std::to_string(knob(k)).c_str() : label, fs, asidText);
-    };
-    // a choice: stepped on a tap
-    const auto choice = [&](const char* id, ImVec2 p, ImVec2 s, int k, int count, const char* const* names) {
-        ImGui::SetCursorScreenPos(p);
-        ImGui::InvisibleButton(id, s);
-        if (ImGui::IsItemClicked()) setKnob(k, (knob(k) + 1) % count);
-        d->AddRectFilled(p, ImVec2(p.x + s.x, p.y + s.y), asidCell);
-        spaced(ImVec2(p.x + gap, p.y + s.y * 0.5f), names[std::clamp(knob(k), 0, count - 1)], fs, asidText, 0.12f, true);
-        spaced(ImVec2(p.x + s.x - gap * 2.0f, p.y + s.y * 0.5f), "v", fs * 0.7f, asidText);
-    };
-    const auto heading = [&](const char* text, float at) { spaced(ImVec2(p0.x + gap * 1.5f, at + cellH * 0.5f), text, fs * 1.1f, IM_COL32(250, 248, 255, 255), 0.14f, true); };
-
-    // the title, and which voice is edited
-    spaced(ImVec2(p0.x + gap * 1.5f, y + cellH * 0.5f), engine.chips().type(slot) == chip::Type::sid8580 ? "SID 8580 ASID" : "SID 6581 ASID",
-           fs * 1.2f, IM_COL32(250, 248, 255, 255), 0.16f, true);
-    spaced(ImVec2(p0.x + w * 0.62f, y + cellH * 0.5f), "VOICE", fs * 1.2f, IM_COL32(250, 248, 255, 255));
-    for (int i = 0; i < 3; ++i) {
-        const ImVec2 p(p0.x + w * 0.7f + i * (cellH + gap * 0.5f), y);
-        ImGui::SetCursorScreenPos(p);
-        ImGui::PushID(i);
-        ImGui::InvisibleButton("voice", ImVec2(cellH, cellH));
-        if (ImGui::IsItemClicked()) sidVoice = i;
-        ImGui::PopID();
-        d->AddRectFilled(p, ImVec2(p.x + cellH, p.y + cellH), sidVoice == i ? asidTeal : asidCell);
-        spaced(ImVec2(p.x + cellH * 0.5f, p.y + cellH * 0.5f), std::to_string(i + 1).c_str(), fs * 1.2f, sidVoice == i ? asidText : asidDim);
-    }
-    y += cellH + gap * 2.0f;
-    // the tabs
-    static const char* tabs[4] = {"VOICE", "WAVETABLE", "MODULATION", "GLOBAL"};
-    for (int t = 0; t < 4; ++t) {
-        const ImVec2 p(p0.x + gap + t * (w - 2.0f * gap) / 4.0f, y);
-        const ImVec2 s((w - 2.0f * gap) / 4.0f, cellH);
-        ImGui::SetCursorScreenPos(p);
-        ImGui::PushID(t);
-        ImGui::InvisibleButton("tab", s);
-        if (ImGui::IsItemClicked()) sidTab = t;
-        ImGui::PopID();
-        d->AddRectFilled(p, ImVec2(p.x + s.x, p.y + s.y), sidTab == t ? asidTeal : asidCell);
-        spaced(ImVec2(p.x + s.x * 0.5f, p.y + s.y * 0.5f), tabs[t], fs * 1.1f, sidTab == t ? asidText : asidDim);
-    }
-    y += cellH + gap * 2.5f;
-
-    const int vb = chip::sidVoiceBase(sidVoice), gb = chip::sidGlobalBase();
-    const float col = (w - 2.0f * gap) / 12.0f;   // the grid the cells sit on
-    const auto at = [&](int c, int span, float row) { return std::make_pair(ImVec2(p0.x + gap + c * col + 2.0f, row), ImVec2(span * col - 4.0f, cellH)); };
-    const auto put = [&](auto&& widget, const char* id, const char* label, int c, int span, float row, int k, auto... rest) {
-        const auto [p, s] = at(c, span, row);
-        ImGui::PushID(id);
-        widget(id, label, p, s, k, rest...);
-        ImGui::PopID();
-    };
     if (sidTab == 0) {
-        heading("OSCILLATOR", y);
-        y += cellH + gap;
-        put(toggle, "tri", "TRI", 0, 2, y, vb + 0);
-        put(toggle, "saw", "SAW", 2, 2, y, vb + 1);
-        put(toggle, "sync", "SYNC", 4, 2, y, vb + 4);
-        put(toggle, "ring", "RING", 6, 2, y, vb + 5);
-        put(toggle, "test", "TEST", 8, 4, y, vb + 6);
-        y += cellH + gap;
-        put(toggle, "pulse", "PULSE", 0, 2, y, vb + 2);
-        put(toggle, "noise", "NOISE", 2, 2, y, vb + 3);
-        put(bar, "pw", "PULSE WIDTH", 4, 4, y, vb + 7, 0, 4095);
-        y += cellH + gap * 2.0f;
-        heading("TUNING", y);
-        y += cellH + gap;
-        put(bar, "coarse", "COARSE", 0, 4, y, vb + 8, -24, 24);
-        put(bar, "fine", "FINE", 4, 4, y, vb + 9, -50, 50);
-        put(bar, "glide", "GLIDE", 8, 4, y, vb + 10, 0, 99);
-        y += cellH + gap * 2.0f;
-        heading("AMP ENVELOPE", y);
-        y += cellH + gap;
-        put(bar, "a", "ATTACK", 0, 3, y, vb + 11, 0, 15);
-        put(bar, "d", "DECAY", 3, 3, y, vb + 12, 0, 15);
-        put(bar, "s", "SUSTAIN", 6, 3, y, vb + 13, 0, 15);
-        put(bar, "r", "RELEASE", 9, 3, y, vb + 14, 0, 15);
-    } else if (sidTab == 1) {
-        heading("WAVETABLE", y);
-        y += cellH + gap;
-        put(toggle, "wt", "ON", 0, 3, y, vb + 15);
-        put(bar, "wtrate", "RATE", 3, 3, y, vb + 16, 0, 99);
-        put(bar, "wtlen", "LENGTH", 6, 3, y, vb + 17, 1, 8);
-        put(bar, "wtloop", "LOOP", 9, 3, y, vb + 18, 1, 8);
-        y += cellH + gap * 2.0f;
-        heading("STEPS", y);
-        static const char* bitNames[7] = {"TRI", "SAW", "PUL", "NOI", "SYN", "RIN", "TST"};
-        const float rowH = std::min(cellH * 0.82f, (p1.y - y - cellH - gap) / 9.0f);
-        for (int b = 0; b < 7; ++b) spaced(ImVec2(p0.x + gap + (1.0f + b) * col + col * 0.5f, y + cellH * 0.5f), bitNames[b], fs * 0.85f, asidDim);
-        spaced(ImVec2(p0.x + gap + 9.0f * col, y + cellH * 0.5f), "PW", fs * 0.85f, asidDim);
-        spaced(ImVec2(p0.x + gap + 11.0f * col, y + cellH * 0.5f), "ARP", fs * 0.85f, asidDim);
-        y += cellH;
-        const int len = knob(vb + 17);
-        for (int st = 0; st < 8; ++st) {
-            const float ry = y + st * (rowH + gap * 0.5f);
-            const bool live = st < len;
-            const int sk = vb + 19 + st * 3;
-            spaced(ImVec2(p0.x + gap + col * 0.5f, ry + rowH * 0.5f), std::to_string(st + 1).c_str(), fs * 0.9f, live ? asidText : asidOff);
-            ImGui::PushID(st);
-            for (int b = 0; b < 7; ++b) {   // the step's waveform bits
-                const ImVec2 p(p0.x + gap + (1 + b) * col + col * 0.2f, ry), s(col * 0.6f, rowH);
-                ImGui::SetCursorScreenPos(p);
-                ImGui::PushID(b);
-                ImGui::InvisibleButton("bit", s);
-                if (ImGui::IsItemClicked()) setKnob(sk, knob(sk) ^ (1 << b));
+        const float fw = 460.0f, w = (W - 16.0f - fw) / 3.0f;
+        const int on = engine.chips().sounding(slot);
+        for (int v = 0; v < 3; ++v) {
+            const int vb = chip::sidVoiceBase(v);
+            const float x = 8 + static_cast<float>(v) * w;
+            const ImU32 c = voiceHues[v];
+            ui.group(("VOICE " + std::to_string(v + 1)).c_str(), x, y, w - 8, h, c);
+            ui.fill(x + w - 30, y + 5, 12, 10, v < on ? N::white : N::tint(c, 0.4f));
+            // the wave bits, together if wanted; then what one voice does to the next
+            static constexpr const char* bits[7] = {"TRI", "SAW", "PULSE", "NOISE", "SYNC", "RING", "TEST"};
+            const float bh = std::clamp(h * 0.1f, 30.0f, 48.0f), four = (w - 24.0f) / 4.0f, three = (w - 24.0f) / 3.0f;
+            for (int b = 0; b < 7; ++b) {
+                const bool lit = knob(vb + b) != 0;
+                ImGui::PushID(v * 8 + b);
+                const float bw = b < 4 ? four : three, bx = x + 8 + static_cast<float>(b < 4 ? b : b - 4) * bw, by = y + 26 + (b < 4 ? 0.0f : bh + 5);
+                if (ui.button("bit", bits[b], bx, by, bw - 5, bh, b < 4 ? c : N::violet, lit, 2.5f)) setKnob(vb + b, lit ? 0 : 1);
                 ImGui::PopID();
-                const bool on = (knob(sk) >> b) & 1;
-                d->AddRectFilled(p, ImVec2(p.x + s.x, p.y + s.y), on ? (live ? asidTeal : asidOff) : (live ? asidCell : IM_COL32(70, 64, 120, 255)));
             }
-            {   // its pulse width, 0 = the voice's own
-                const ImVec2 p(p0.x + gap + 8 * col + 2.0f, ry), s(2 * col - 4.0f, rowH);
-                ImGui::SetCursorScreenPos(p);
-                ImGui::InvisibleButton("pw", s);
-                if (ImGui::IsItemActive()) setKnob(sk + 1, static_cast<int>(std::lround(std::clamp((ImGui::GetIO().MousePos.x - p.x) / s.x, 0.0f, 1.0f) * 15.0f)));
-                d->AddRectFilled(p, ImVec2(p.x + s.x, p.y + s.y), live ? asidCell : asidOff);
-                d->AddRectFilled(p, ImVec2(p.x + s.x * knob(sk + 1) / 15.0f, p.y + s.y), asidTeal);
+            // one round of what they make
+            const float wy = y + 36 + 2.0f * bh, wh = std::clamp(h * 0.17f, 44.0f, 110.0f), pw = static_cast<float>(knob(vb + 7)) / 4095.0f;
+            ui.fill(x + 8, wy, w - 28, wh, bed);
+            ImVec2 pts[96];
+            for (int k = 0; k < 96; ++k) {
+                const float u = static_cast<float>(k) / 95.0f, t = std::fmod(u * 2.0f, 1.0f);
+                float s = 1.0f;   // the bits are drawn together
+                bool any = false;
+                if (knob(vb)) s = std::min(s, t < 0.5f ? 2.0f * t : 2.0f - 2.0f * t), any = true;
+                if (knob(vb + 1)) s = std::min(s, t), any = true;
+                if (knob(vb + 2)) s = std::min(s, t < pw ? 1.0f : 0.0f), any = true;
+                if (knob(vb + 3)) s = std::min(s, N::share(k * 7 + static_cast<int>(ImGui::GetTime() * 12.0) * 131)), any = true;
+                pts[k] = ui.at(x + 12 + (w - 36) * u, wy + wh - 6 - (any ? s : 0.0f) * (wh - 12));
             }
-            {   // its arpeggio note: - n +
-                const ImVec2 p(p0.x + gap + 10 * col + 2.0f, ry), s(2 * col - 4.0f, rowH);
-                d->AddRectFilled(p, ImVec2(p.x + s.x, p.y + s.y), live ? asidCell : asidOff);
-                ImGui::SetCursorScreenPos(p);
-                ImGui::InvisibleButton("dn", ImVec2(s.x * 0.3f, s.y));
-                if (ImGui::IsItemClicked()) setKnob(sk + 2, std::max(-24, knob(sk + 2) - 1));
-                ImGui::SetCursorScreenPos(ImVec2(p.x + s.x * 0.7f, p.y));
-                ImGui::InvisibleButton("up", ImVec2(s.x * 0.3f, s.y));
-                if (ImGui::IsItemClicked()) setKnob(sk + 2, std::min(24, knob(sk + 2) + 1));
-                spaced(ImVec2(p.x + s.x * 0.12f, p.y + s.y * 0.5f), "-", fs, asidText);
-                spaced(ImVec2(p.x + s.x * 0.88f, p.y + s.y * 0.5f), "+", fs, asidText);
-                spaced(ImVec2(p.x + s.x * 0.5f, p.y + s.y * 0.5f), std::to_string(knob(sk + 2)).c_str(), fs, live ? IM_COL32(250, 248, 255, 255) : asidDim);
-            }
+            ui.path(pts, 96, c, 2.5f, 6.0f);
+            const float ky = wy + wh + 4, kh = foot - 4 - ky;
+            cells({vb + 7, vb + 8, vb + 9, vb + 10, vb + 11, vb + 12, vb + 13, vb + 14}, x + 4, ky, w - 16, kh, c, (w - 16) / 4.0f - 1.0f);
+        }
+        const float x = W - fw;
+        ui.group("FILTER", x, y, fw - 8, h, N::green);
+        static constexpr const char* names[7] = {"V1", "V2", "V3", "EXT", "LOW", "BAND", "HIGH"};
+        const float bh = std::clamp(h * 0.1f, 30.0f, 48.0f);
+        for (int b = 0; b < 7; ++b) {
+            const bool lit = knob(gb + b) != 0;
+            const float bw = (fw - 24.0f) / (b < 4 ? 4.0f : 3.0f);
+            ImGui::PushID(b);
+            if (ui.button("f", names[b], x + 8 + static_cast<float>(b < 4 ? b : b - 4) * bw, y + 26 + (b < 4 ? 0.0f : bh + 5), bw - 5, bh, b < 3 ? voiceHues[b] : N::green, lit, 2.5f)) setKnob(gb + b, lit ? 0 : 1);
             ImGui::PopID();
         }
-    } else if (sidTab == 2) {
-        const char* const* lfos = chip::sidLfoNames();
-        heading("PITCH MODULATION", y);
-        y += cellH + gap;
-        { const auto [p, s] = at(0, 4, y); ImGui::PushID("pms"); choice("c", p, s, vb + 43, 5, lfos); ImGui::PopID(); }
-        put(bar, "pmrate", "RATE", 4, 4, y, vb + 44, 0, 99);
-        put(bar, "pmdepth", "DEPTH", 8, 4, y, vb + 45, 0, 99);
-        y += cellH + gap;
-        put(bar, "pmdelay", "DELAY", 0, 4, y, vb + 46, 0, 99);
-        y += cellH + gap * 2.0f;
-        heading("PULSE WIDTH MODULATION", y);
-        y += cellH + gap;
-        { const auto [p, s] = at(0, 4, y); ImGui::PushID("pws"); choice("c", p, s, vb + 47, 5, lfos); ImGui::PopID(); }
-        put(bar, "pwrate", "RATE", 4, 4, y, vb + 48, 0, 99);
-        put(bar, "pwdepth", "DEPTH", 8, 4, y, vb + 49, 0, 99);
-        y += cellH + gap;
-        put(bar, "pwdelay", "DELAY", 0, 4, y, vb + 50, 0, 99);
+        // what the three together let through
+        const float wy = y + 36 + 2.0f * bh, wh = std::clamp(h * 0.26f, 60.0f, 170.0f), f0 = static_cast<float>(knob(gb + 7)) / 2047.0f, q = 0.7f + static_cast<float>(knob(gb + 8)) / 6.0f;
+        ui.fill(x + 8, wy, fw - 24, wh, bed);
+        ImVec2 pts[80];
+        for (int k = 0; k < 80; ++k) {
+            const float u = static_cast<float>(k) / 79.0f, r = std::exp2((u - f0) * 9.0f), re = 1.0f - r * r, im = r / q, d = std::max(1e-4f, re * re + im * im);
+            const float num = std::fabs((knob(gb + 4) ? 1.0f : 0.0f) - (knob(gb + 6) ? r * r : 0.0f));
+            const float mag = std::sqrt((num * num + (knob(gb + 5) ? im * im : 0.0f)) / d);
+            const bool any = knob(gb + 4) || knob(gb + 5) || knob(gb + 6);
+            pts[k] = ui.at(x + 12 + (fw - 32) * u, wy + wh - 6 - (wh - 12) * (any ? std::clamp(0.68f + 0.4f * std::log10(std::max(1e-4f, mag)), 0.0f, 1.0f) : 0.68f));
+        }
+        ui.path(pts, 80, N::green, 2.5f, 6.0f);
+        cells({gb + 7, gb + 8}, x + 4, wy + wh + 4, fw - 16, foot - 8 - wy - wh, N::green);
+    } else if (sidTab == 1) {
+        for (int v = 0; v < 3; ++v) {
+            ImGui::PushID(v);
+            if (ui.button("voice", "VOICE " + std::to_string(v + 1), 8, y + static_cast<float>(v) * 52.0f, 230, 46, voiceHues[v], sidVoice == v, 3.0f)) sidVoice = v;
+            ImGui::PopID();
+        }
+        const int vb = chip::sidVoiceBase(sidVoice), length = std::clamp(knob(vb + 17), 1, 8), loop = std::clamp(knob(vb + 18), 1, 8);
+        const ImU32 c = voiceHues[sidVoice];
+        if (ui.button("on", knob(vb + 15) ? "RUNS" : "OFF", 8, y + 164, 230, 46, c, knob(vb + 15) != 0, 3.5f)) setKnob(vb + 15, knob(vb + 15) ? 0 : 1);
+        cells({vb + 16, vb + 17, vb + 18}, 8, y + 216, 230, foot - y - 220, c, foot - y > 520 ? 220.0f : 72.0f);
+        static constexpr const char* bits[7] = {"TRI", "SAW", "PULSE", "NOISE", "SYNC", "RING", "TEST"};
+        const float x0 = 250, w = (W - 8 - x0) / 8.0f, noteH = std::clamp(h * 0.34f, 90.0f, 220.0f);
+        for (int st = 0; st < 8; ++st) {
+            const float x = x0 + static_cast<float>(st) * w;
+            const int sk = vb + 19 + st * 3;
+            const bool live = st < length;
+            const ImU32 mine = live ? c : N::tint(N::dim, 0.4f);
+            ImGui::PushID(st);
+            ui.group(("STEP " + std::to_string(st + 1) + (st + 1 == loop && live ? "  LOOP" : "")).c_str(), x, y, w - 6, h, mine);
+            const float bh = (h - noteH - 90.0f) / 7.0f;
+            for (int b = 0; b < 7; ++b) {
+                const bool lit = knob(sk) >> b & 1;
+                ImGui::PushID(b);
+                if (ui.button("bit", bits[b], x + 6, y + 26 + static_cast<float>(b) * bh, w - 18, bh - 4, b < 4 ? mine : live ? N::violet : mine, lit, 2.5f)) setKnob(sk, knob(sk) ^ (1 << b));
+                ImGui::PopID();
+            }
+            const float py = y + 30 + 7.0f * bh;
+            float width = static_cast<float>(knob(sk + 1)) / 15.0f;   // 0: the voice's own
+            if (ui.bar("pw", knob(sk + 1) ? "PW " + std::to_string(knob(sk + 1)) : "PW: VOICE", x + 6, py, w - 18, 34, mine, width)) setKnob(sk + 1, static_cast<int>(std::lround(width * 15.0f)));
+            // the note it adds: dragged up and down
+            const float ny = py + 40, nh = foot - 6 - ny, mid = ny + nh * 0.5f;
+            ImGui::SetCursorScreenPos(ui.at(x + 6, ny));
+            ImGui::InvisibleButton("arp", ImVec2(ui.across(w - 18), ui.px(nh)));
+            if (ImGui::IsItemActive()) setKnob(sk + 2, std::clamp(static_cast<int>(std::lround((mid - ui.under(ImGui::GetIO().MousePos).y) / (nh * 0.46f) * 24.0f)), -24, 24));
+            const int note = knob(sk + 2);
+            const float to = mid - static_cast<float>(note) / 24.0f * nh * 0.46f;
+            ui.fill(x + 6, ny, w - 18, nh, bed);
+            for (int o = -1; o <= 1; ++o) ui.line(x + 6, mid - static_cast<float>(o) * nh * 0.23f, x + w - 12, mid - static_cast<float>(o) * nh * 0.23f, N::tint(mine, o ? 0.15f : 0.4f), 1.0f);
+            ui.fill(x + 6, std::min(mid, to), w - 18, std::fabs(to - mid), N::tint(mine, 0.25f));
+            ui.line(x + 6, to, x + w - 12, to, mine, 4.0f, live ? 7.0f : 0.0f);
+            ui.write(note > 0 ? "+" + std::to_string(note) : std::to_string(note), x + 6, ny + 14, w - 18, 3.0f, live ? N::white : N::dim);
+            ImGui::PopID();
+        }
     } else {
-        const char* const* lfos = chip::sidLfoNames();
-        heading("FILTER", y);
-        y += cellH + gap;
-        put(toggle, "fv1", "V1", 0, 1, y, gb + 0);
-        put(toggle, "fv2", "V2", 1, 1, y, gb + 1);
-        put(toggle, "fv3", "V3", 2, 1, y, gb + 2);
-        put(toggle, "fext", "EXT", 3, 1, y, gb + 3);
-        put(toggle, "lp", "LP", 4, 1, y, gb + 4);
-        put(toggle, "bp", "BP", 5, 1, y, gb + 5);
-        put(toggle, "hp", "HP", 6, 1, y, gb + 6);
-        put(bar, "cutoff", "CUTOFF", 8, 4, y, gb + 7, 0, 2047);
-        y += cellH + gap;
-        put(bar, "res", "RESONANCE", 8, 4, y, gb + 8, 0, 15);
-        y += cellH + gap * 2.0f;
-        heading("CUTOFF MODULATION", y);
-        y += cellH + gap;
-        { const auto [p, s] = at(0, 4, y); ImGui::PushID("cms"); choice("c", p, s, gb + 9, 5, lfos); ImGui::PopID(); }
-        put(bar, "cmrate", "RATE", 4, 4, y, gb + 10, 0, 99);
-        put(bar, "cmdepth", "DEPTH", 8, 4, y, gb + 11, 0, 99);
-        y += cellH + gap;
-        put(bar, "cmdelay", "DELAY", 0, 4, y, gb + 12, 0, 99);
-        y += cellH + gap * 2.0f;
-        heading("MASTER", y);
-        y += cellH + gap;
-        put(toggle, "v3off", "V3 OFF", 0, 3, y, gb + 13);
-        put(bar, "vol", "VOLUME", 3, 3, y, gb + 14, 0, 15);
-        static const char* modes[2] = {"POLY", "UNISON"};
-        { const auto [p, s] = at(6, 3, y); ImGui::PushID("mode"); choice("c", p, s, gb + 15, 2, modes); ImGui::PopID(); }
+        // the pitch's and the pulse width's LFO of each voice, the filter's in the last column
+        const float w = (W - 8.0f) / 4.0f, each = (h - 8.0f) * 0.5f;
+        const auto lfo = [&](const char* title, float x, float ly, ImU32 c, int first) {
+            ui.group(title, x, ly, w - 8, each, c);
+            const float depth = static_cast<float>(knob(first + 2)) / 99.0f, rate = static_cast<float>(knob(first + 1)) / 99.0f;
+            const float py = ly + 26, ph = std::clamp(each * 0.28f, 34.0f, 100.0f);
+            ui.fill(x + 8, py, w - 24, ph, bed);
+            ImVec2 pts[90];
+            const float turns = 1.0f + 5.0f * rate, delay = static_cast<float>(knob(first + 3)) / 99.0f * 0.5f;
+            for (int k = 0; k < 90; ++k) {
+                const float u = static_cast<float>(k) / 89.0f, t = std::fmod(std::max(0.0f, u - delay) * turns, 1.0f);
+                const std::string shape = chip::sidLfoNames()[std::clamp(knob(first), 0, 4)];
+                float s = std::sin(6.2831853f * t);
+                if (shape.find("SQ") != std::string::npos || shape.find("PUL") != std::string::npos) s = t < 0.5f ? 1.0f : -1.0f;
+                else if (shape.find("SAW") != std::string::npos) s = shape.find("DN") != std::string::npos || shape.find("DOWN") != std::string::npos ? 1.0f - 2.0f * t : 2.0f * t - 1.0f;
+                else if (shape.find("TRI") != std::string::npos) s = t < 0.5f ? 4.0f * t - 1.0f : 3.0f - 4.0f * t;
+                else if (shape.find("RAN") != std::string::npos || shape.find("S") == 0) s = 2.0f * N::share(static_cast<int>(std::max(0.0f, u - delay) * turns * 2.0f) + 5) - 1.0f;
+                pts[k] = ui.at(x + 12 + (w - 32) * u, py + ph * 0.5f - (u < delay ? 0.0f : s * depth) * ph * 0.42f);
+            }
+            ui.path(pts, 90, c, 2.5f, 5.0f);
+            cells({first, first + 1, first + 2, first + 3}, x + 4, py + ph + 2, w - 16, ly + each - py - ph - 4, c, each > 260 ? 200.0f : 110.0f);
+        };
+        for (int v = 0; v < 3; ++v) {
+            const int vb = chip::sidVoiceBase(v);
+            const std::string n = "VOICE " + std::to_string(v + 1);
+            lfo((n + "  PITCH").c_str(), 8 + static_cast<float>(v) * w, y, voiceHues[v], vb + 43);
+            lfo((n + "  PULSE WIDTH").c_str(), 8 + static_cast<float>(v) * w, y + each + 8, voiceHues[v], vb + 47);
+        }
+        lfo("FILTER  CUTOFF", 8 + 3.0f * w, y, N::green, gb + 9);
+        ui.group("THE FILTER", 8 + 3.0f * w, y + each + 8, w - 8, each, N::green);
+        cells({gb + 7, gb + 8}, 12 + 3.0f * w, y + each + 32, w - 16, each - 28, N::green);
     }
 }
 
 // ================================================================================================
-// CZ: the CZ-101's panel - lines, modulation, the parameter matrix, waveforms, envelopes
+// CZ: two lines of three envelopes each, what joins them, one of the envelopes to draw
 // ================================================================================================
 namespace {
-constexpr ImU32 czPanel = IM_COL32(58, 58, 62, 255), czDark = IM_COL32(40, 40, 44, 255), czCap = IM_COL32(176, 176, 168, 255);
-constexpr ImU32 czBlue = IM_COL32(74, 124, 206, 255), czLed = IM_COL32(236, 46, 40, 255), czLedOff = IM_COL32(80, 30, 28, 255);
-constexpr ImU32 czInk = IM_COL32(226, 226, 220, 255), czLcd = IM_COL32(150, 172, 120, 255), czLcdInk = IM_COL32(30, 40, 26, 255);
-
-/// @brief One of the CZ's 8 waveforms, as a little picture in @p p0..@p p1.
-void czWave(int w, ImVec2 p0, ImVec2 p1, ImU32 col)
+/// @brief One of the CZ's 8 waveforms, as a little picture.
+void czWave(const N& ui, int w, float x, float y, float wide, float tall, ImU32 col)
 {
     ImVec2 pts[64];
-    const int n = 64;
-    for (int i = 0; i < n; ++i) {
-        const float t = i / float(n - 1);
-        float y = 0.0f;
+    for (int i = 0; i < 64; ++i) {
+        const float t = static_cast<float>(i) / 63.0f, u = std::fmod(t * 2.0f, 1.0f);
+        float v = 0.0f;
         switch (w) {
-        case 0: y = 1.0f - 2.0f * std::fmod(t * 2, 1.0f); break;
-        case 1: y = std::fmod(t * 2, 1.0f) < 0.5f ? 1.0f : -1.0f; break;
-        case 2: y = std::fmod(t * 2, 1.0f) < 0.15f ? 1.0f : -1.0f; break;
-        case 3: y = std::cos(t * 12.566f) * (std::fmod(t * 2, 1.0f) < 0.5f ? 1.0f : 0.6f); break;
-        case 4: y = std::fmod(t * 2, 1.0f) < 0.5f ? 1 - 4 * std::fmod(t * 2, 1.0f) : -1.0f; break;
-        case 5: y = std::cos(std::fmod(t * 2, 1.0f) * 25.0f) * (1.0f - std::fmod(t * 2, 1.0f)); break;
-        case 6: { const float u = std::fmod(t * 2, 1.0f); y = std::cos(u * 25.0f) * (u < 0.5f ? 2 * u : 2 - 2 * u); break; }
-        default: { const float u = std::fmod(t * 2, 1.0f); y = std::cos(u * 25.0f) * (u < 0.5f ? 1.0f : 2 - 2 * u); break; }
+        case 0: v = 1.0f - 2.0f * u; break;
+        case 1: v = u < 0.5f ? 1.0f : -1.0f; break;
+        case 2: v = u < 0.15f ? 1.0f : -1.0f; break;
+        case 3: v = std::cos(t * 12.566f) * (u < 0.5f ? 1.0f : 0.6f); break;
+        case 4: v = u < 0.5f ? 1.0f - 4.0f * u : -1.0f; break;
+        case 5: v = std::cos(u * 25.0f) * (1.0f - u); break;
+        case 6: v = std::cos(u * 25.0f) * (u < 0.5f ? 2.0f * u : 2.0f - 2.0f * u); break;
+        default: v = std::cos(u * 25.0f) * (u < 0.5f ? 1.0f : 2.0f - 2.0f * u); break;
         }
-        pts[i] = ImVec2(p0.x + (p1.x - p0.x) * t, (p0.y + p1.y) * 0.5f - y * (p1.y - p0.y) * 0.42f);
+        pts[i] = ui.at(x + wide * t, y + tall * 0.5f - v * tall * 0.42f);
     }
-    dl()->AddPolyline(pts, n, col, 2.0f);
+    ui.path(pts, 64, col, 2.0f, 4.0f);
 }
 }  // namespace
 
-void ChipView::drawCz(ImVec4 area)
+void ChipView::drawCz(float top, float tall)
 {
-    ImDrawList* d = dl();
-    const float gap = Theme::px(8.0f), fs = Theme::px(12.0f);
-    d->AddRectFilled(ImVec2(area.x, area.y), ImVec2(area.z, area.w), czPanel, Theme::px(8.0f));
-    // a CZ key: a light grey cap with its LED above; @return true when tapped
-    const auto key = [&](const char* id, const char* label, ImVec2 p, ImVec2 s, bool led, ImU32 cap = czCap) {
-        ImGui::SetCursorScreenPos(p);
-        ImGui::InvisibleButton(id, ImVec2(s.x, s.y + Theme::px(12.0f)));
-        const bool hit = ImGui::IsItemClicked();
-        d->AddRectFilled(ImVec2(p.x + s.x * 0.42f, p.y), ImVec2(p.x + s.x * 0.58f, p.y + Theme::px(5.0f)), led ? czLed : czLedOff, 1.0f);
-        const ImVec2 c0(p.x, p.y + Theme::px(9.0f)), c1(p.x + s.x, p.y + Theme::px(9.0f) + s.y);
-        d->AddRectFilled(c0, c1, ImGui::IsItemActive() ? IM_COL32(140, 140, 132, 255) : cap, Theme::px(3.0f));
-        d->AddRect(c0, c1, IM_COL32(20, 20, 20, 160), Theme::px(3.0f));
-        if (label && *label) widgets::textCentered(ImVec2(p.x, c1.y + 2.0f), ImVec2(p.x + s.x, c1.y + fs + 4.0f), label, fs * 0.85f, czInk);
-        return hit;
-    };
-    const auto band = [&](const char* text, ImVec2 a, ImVec2 b) {   // a blue section heading, slanted
-        const float sl = (b.y - a.y) * 0.6f;
-        const ImVec2 q[4] = {ImVec2(a.x, b.y), ImVec2(a.x + sl, a.y), ImVec2(b.x, a.y), ImVec2(b.x - sl, b.y)};
-        d->AddConvexPolyFilled(q, 4, czBlue);
-        widgets::textCentered(a, b, text, fs * 1.1f, IM_COL32(250, 250, 255, 255));
-    };
-    const auto label = [&](const char* text, ImVec2 a, ImVec2 b) { widgets::textCentered(a, b, text, fs, czInk); };
-    const auto stepper = [&](const char* id, const char* name, ImVec2 p, float w, int k, int lo, int hi, const char* const* names = nullptr) {
-        const float h = Theme::px(34.0f);
-        label(name, p, ImVec2(p.x + w, p.y + fs + 2.0f));
-        const ImVec2 b(p.x, p.y + fs + 4.0f);
-        d->AddRectFilled(b, ImVec2(b.x + w, b.y + h), czDark, Theme::px(3.0f));
-        ImGui::PushID(id);
-        ImGui::SetCursorScreenPos(b);
-        ImGui::InvisibleButton("dn", ImVec2(w * 0.3f, h));
-        if (ImGui::IsItemClicked()) setKnob(k, std::max(lo, knob(k) - 1));
-        ImGui::SetCursorScreenPos(ImVec2(b.x + w * 0.7f, b.y));
-        ImGui::InvisibleButton("up", ImVec2(w * 0.3f, h));
-        if (ImGui::IsItemClicked()) setKnob(k, std::min(hi, knob(k) + 1));
-        ImGui::PopID();
-        widgets::textCentered(b, ImVec2(b.x + w * 0.3f, b.y + h), "<", fs * 1.2f, czInk);
-        widgets::textCentered(ImVec2(b.x + w * 0.7f, b.y), ImVec2(b.x + w, b.y + h), ">", fs * 1.2f, czInk);
-        const int val = std::clamp(knob(k), lo, hi);
-        widgets::textCentered(b, ImVec2(b.x + w, b.y + h), names ? names[val - lo] : std::to_string(val).c_str(), fs * 1.15f, IM_COL32(255, 255, 255, 255));
-    };
-
-    const float x0 = area.x + gap * 1.5f, y0 = area.y + gap * 1.5f;
-    const float keyW = Theme::px(58.0f), keyH = Theme::px(30.0f);
-    // --- left: LINE SELECT, MODULATION, OCTAVE --------------------------------------------------
-    float y = y0;
-    band("LINE SELECT", ImVec2(x0, y), ImVec2(x0 + 4 * (keyW + gap), y + Theme::px(22.0f)));
-    y += Theme::px(30.0f);
-    static const char* lineNames[4] = {"1", "2", "1+2'", "1+1'"};
-    for (int i = 0; i < 4; ++i) {
-        ImGui::PushID(i);
-        if (key("line", lineNames[i], ImVec2(x0 + i * (keyW + gap), y), ImVec2(keyW, keyH), knob(0) == i)) setKnob(0, i);
-        ImGui::PopID();
-    }
-    y += keyH + Theme::px(38.0f);
-    band("MODULATION", ImVec2(x0, y), ImVec2(x0 + 2 * (keyW + gap), y + Theme::px(22.0f)));
-    band("OCTAVE", ImVec2(x0 + 2 * (keyW + gap) + gap, y), ImVec2(x0 + 4 * (keyW + gap), y + Theme::px(22.0f)));
-    y += Theme::px(30.0f);
-    if (key("ring", "RING", ImVec2(x0, y), ImVec2(keyW, keyH), knob(1) != 0, IM_COL32(60, 60, 64, 255))) setKnob(1, knob(1) ? 0 : 1);
-    if (key("noise", "NOISE", ImVec2(x0 + keyW + gap, y), ImVec2(keyW, keyH), knob(2) != 0, IM_COL32(60, 60, 64, 255))) setKnob(2, knob(2) ? 0 : 1);
-    static const char* octs[3] = {"-1", "0", "+1"};
-    stepper("oct", "", ImVec2(x0 + 2 * (keyW + gap) + gap, y - fs - 4.0f), 2 * keyW, 3, 0, 2, octs);
-    y += keyH + Theme::px(38.0f);
-    const bool twoLines = knob(0) >= 2;
-    widgets::textLeft(ImVec2(x0, y - Theme::px(4.0f)), ImVec2(x0 + 4 * keyW, y + Theme::px(12.0f)),
-                      twoLines ? "ring and noise act on line 2" : "ring and noise need two lines (1+2', 1+1')", fs * 0.9f,
-                      twoLines ? czInk : IM_COL32(236, 150, 120, 255));
-    y += Theme::px(22.0f);
-    band("DETUNE", ImVec2(x0, y), ImVec2(x0 + 4 * (keyW + gap), y + Theme::px(22.0f)));
-    y += Theme::px(30.0f);
-    static const char* signs[2] = {"+", "-"};
-    stepper("dts", "+/-", ImVec2(x0, y), keyW, 4, 0, 1, signs);
-    stepper("dto", "OCTAVE", ImVec2(x0 + (keyW + gap), y), keyW, 5, 0, 3);
-    stepper("dtn", "NOTE", ImVec2(x0 + 2 * (keyW + gap), y), keyW, 6, 0, 11);
-    stepper("dtf", "FINE", ImVec2(x0 + 3 * (keyW + gap), y), keyW, 7, 0, 60);
-    y += Theme::px(72.0f);
-    band("VIBRATO", ImVec2(x0, y), ImVec2(x0 + 4 * (keyW + gap), y + Theme::px(22.0f)));
-    y += Theme::px(30.0f);
-    static const char* vibs[4] = {"TRI", "SAW UP", "SAW DN", "SQUARE"};
-    stepper("vw", "WAVE", ImVec2(x0, y), keyW, 8, 0, 3, vibs);
-    stepper("vdl", "DELAY", ImVec2(x0 + (keyW + gap), y), keyW, 9, 0, 99);
-    stepper("vr", "RATE", ImVec2(x0 + 2 * (keyW + gap), y), keyW, 10, 0, 99);
-    stepper("vdp", "DEPTH", ImVec2(x0 + 3 * (keyW + gap), y), keyW, 11, 0, 99);
-
-    // --- middle: the parameter matrix, DCO / DCW / DCA for each line -----------------------------
-    const float mx = x0 + 4 * (keyW + gap) + gap * 3.0f;
-    const float colW = 2 * keyW + gap * 2.0f;
-    static const char* bands[2][3] = {{"DCO 1", "DCW 1", "DCA 1"}, {"DCO 2", "DCW 2", "DCA 2"}};
-    for (int l = 0; l < 2; ++l) {
-        const float ry = y0 + l * Theme::px(110.0f);
-        for (int e = 0; e < 3; ++e) {
-            const float cx = mx + e * (colW + gap);
-            band(bands[l][e], ImVec2(cx, ry), ImVec2(cx + colW, ry + Theme::px(22.0f)));
-            ImGui::PushID(l * 3 + e);
-            const char* first = e == 0 ? "WAVE FORM" : "KEY FOLLOW";
-            if (key("a", first, ImVec2(cx, ry + Theme::px(30.0f)), ImVec2(keyW, keyH), czLine == l && czFocus == e)) czLine = l, czFocus = e;
-            if (key("b", "ENV", ImVec2(cx + keyW + gap, ry + Theme::px(30.0f)), ImVec2(keyW, keyH), czLine == l && czEnv == e && czFocus == 3))
-                czLine = l, czEnv = e, czFocus = 3;
-            ImGui::PopID();
-        }
-    }
-    // --- below the matrix: what the focused key edits ----------------------------------------
-    const float ey = y0 + Theme::px(228.0f), ex = mx, ew = area.z - gap * 1.5f - mx, eh = area.w - gap * 1.5f - ey;
-    d->AddRectFilled(ImVec2(ex, ey), ImVec2(ex + ew, ey + eh), czDark, Theme::px(6.0f));
-    const int lb = chip::czLineBase(czLine);
-    char head[64];
-    if (czFocus == 0) {   // the waveforms of the line: first and second
-        std::snprintf(head, sizeof head, "LINE %d  WAVE FORM", czLine + 1);
-        widgets::textLeft(ImVec2(ex + gap, ey + gap), ImVec2(ex + ew, ey + gap + fs * 1.4f), head, fs * 1.2f, czInk);
-        const char* const* names = chip::czWaveformNames();
-        for (int which = 0; which < 2; ++which) {
-            const float wy = ey + Theme::px(40.0f) + which * (eh - Theme::px(40.0f)) * 0.5f;
-            widgets::textLeft(ImVec2(ex + gap, wy), ImVec2(ex + Theme::px(80.0f), wy + fs * 1.4f), which ? "SECOND" : "FIRST", fs, czInk);
-            const int count = which ? 9 : 8;
-            const float cw = (ew - Theme::px(90.0f) - gap) / 9.0f, ch = (eh - Theme::px(40.0f)) * 0.5f - gap * 2.0f;
-            for (int i = 0; i < count; ++i) {
-                const ImVec2 p(ex + Theme::px(90.0f) + i * cw, wy), s(cw - gap, ch);
-                ImGui::SetCursorScreenPos(p);
-                ImGui::PushID(which * 16 + i);
-                ImGui::InvisibleButton("w", s);
-                const int value = which ? i : i;
-                const bool on = knob(lb + which) == value;
-                if (ImGui::IsItemClicked()) setKnob(lb + which, value);
-                ImGui::PopID();
-                d->AddRectFilled(p, ImVec2(p.x + s.x, p.y + s.y), on ? IM_COL32(74, 124, 206, 200) : IM_COL32(52, 52, 56, 255), Theme::px(4.0f));
-                const int wave = which ? i - 1 : i;
-                if (wave >= 0) czWave(wave, ImVec2(p.x + gap, p.y + gap), ImVec2(p.x + s.x - gap, p.y + s.y - fs * 1.6f), czInk);
-                widgets::textCentered(ImVec2(p.x, p.y + s.y - fs * 1.5f), ImVec2(p.x + s.x, p.y + s.y), wave >= 0 ? names[wave] : "OFF", fs * 0.85f, czInk);
-            }
-        }
-    } else if (czFocus == 1 || czFocus == 2) {   // key follow: DCW or DCA
-        std::snprintf(head, sizeof head, "%s %d  KEY FOLLOW", czFocus == 1 ? "DCW" : "DCA", czLine + 1);
-        widgets::textLeft(ImVec2(ex + gap, ey + gap), ImVec2(ex + ew, ey + gap + fs * 1.4f), head, fs * 1.2f, czInk);
-        stepper("kf", czFocus == 1 ? "how much less waveshape the higher notes get" : "how much faster the higher notes' envelope runs",
-                ImVec2(ex + gap * 2.0f, ey + Theme::px(60.0f)), Theme::px(420.0f), lb + 1 + czFocus, 0, 9);
-    } else {   // an envelope: 8 steps to draw, its sustain and end points
-        static const char* envNames[3] = {"DCO", "DCW", "DCA"};
-        const int eb = chip::czEnvBase(czLine, czEnv);
-        const int sus = knob(eb + 16), end = knob(eb + 17);
-        std::snprintf(head, sizeof head, "%s %d  ENVELOPE   SUSTAIN %s  END %d", envNames[czEnv], czLine + 1, sus ? std::to_string(sus).c_str() : "-", end + 1);
-        widgets::textLeft(ImVec2(ex + gap, ey + gap), ImVec2(ex + ew, ey + gap + fs * 1.4f), head, fs * 1.2f, czInk);
-        const ImVec2 g0(ex + gap * 2.0f, ey + Theme::px(38.0f)), g1(ex + ew - gap * 2.0f, ey + eh - Theme::px(70.0f));
-        d->AddRectFilled(g0, g1, czLcd, Theme::px(4.0f));
-        // each step's width from its rate (fast = short), its height its level
+    const float foot = tall - 8.0f, h = foot - top;
+    static constexpr ImU32 lines[2] = {N::pink, N::cyan}, envHues[3] = {N::yellow, N::green, N::orange};
+    static constexpr const char* envNames[3] = {"DCO  PITCH", "DCW  BRIGHTNESS", "DCA  VOLUME"};
+    // --- the left: which lines sound, how they meet
+    const float left = 500.0f, bw = (left - 40.0f) / 4.0f, bh = std::clamp(h * 0.1f, 32.0f, 50.0f);
+    ui.group("LINES", 8, top, left - 16, bh * 2.0f + 44.0f, N::white);
+    static constexpr const char* lineNames[4] = {"1", "2", "1+2'", "1+1'"};
+    for (int i = 0; i < 4; ++i)
+        if (ui.button(lineNames[i], lineNames[i], 16 + static_cast<float>(i) * bw, top + 26, bw - 6, bh, N::white, knob(0) == i, 3.5f)) setKnob(0, i);
+    const bool two = knob(0) >= 2;
+    if (ui.button("ring", "RING", 16, top + 32 + bh, bw - 6, bh, N::violet, knob(1) != 0, 3.0f, two || knob(1))) setKnob(1, knob(1) ? 0 : 1);
+    if (ui.button("noise", "NOISE", 16 + bw, top + 32 + bh, bw - 6, bh, N::violet, knob(2) != 0, 3.0f, two || knob(2))) setKnob(2, knob(2) ? 0 : 1);
+    static constexpr const char* octaves[3] = {"OCT -1", "OCT 0", "OCT +1"};
+    if (const int by = ui.stepper("octave", octaves[std::clamp(knob(3), 0, 2)], 16 + 2.0f * bw, top + 32 + bh, 2.0f * bw - 6, bh, N::white, 3.0f)) setKnob(3, std::clamp(knob(3) + by, 0, 2));
+    const float y1 = top + bh * 2.0f + 52.0f, each = (foot - y1 - 8.0f) * 0.5f;
+    ui.group(two ? "DETUNE  LINE 2 AGAINST LINE 1" : "DETUNE  (RING, NOISE AND THIS NEED TWO LINES)", 8, y1, left - 16, each, N::cyan);
+    cells({4, 5, 6, 7}, 12, y1 + 22, left - 24, each - 24, N::cyan, 100.0f);
+    ui.group("VIBRATO", 8, y1 + each + 8, left - 16, each, N::green);
+    cells({8, 9, 10, 11}, 12, y1 + each + 30, left - 24, each - 32, N::green, 100.0f);
+    // --- the two lines: their waves, their envelopes small; a tap opens one below
+    const float w = (W - 8.0f - left) * 0.5f, lineH = std::clamp(h * 0.34f, 120.0f, 230.0f);
+    const auto points = [&](int l, int e, float x, float y, float wide, float high, ImVec2* p) {
+        const int eb = chip::czEnvBase(l, e), end = std::clamp(knob(eb + 17), 0, 7);
         float widths[8], total = 0.0f;
-        for (int i = 0; i <= end; ++i) total += widths[i] = 12.0f + (99 - knob(eb + i)) * 0.9f;
-        const float scale = (g1.x - g0.x - Theme::px(20.0f)) / std::max(total, 1.0f);
-        ImVec2 pts[9];
-        pts[0] = ImVec2(g0.x + Theme::px(10.0f), g1.y - Theme::px(8.0f));
-        float px = pts[0].x;
-        for (int i = 0; i <= end; ++i) {
-            px += widths[i] * scale;
-            pts[i + 1] = ImVec2(px, g1.y - Theme::px(8.0f) - (g1.y - g0.y - Theme::px(16.0f)) * knob(eb + 8 + i) / 99.0f);
-        }
-        d->AddPolyline(pts, end + 2, czLcdInk, 2.5f);
-        for (int i = 0; i <= end; ++i) {   // each point dragged: up/down its level, left/right its rate
-            const ImVec2 c = pts[i + 1];
-            const float r = Theme::px(9.0f);
-            ImGui::SetCursorScreenPos(ImVec2(c.x - r * 1.5f, c.y - r * 1.5f));
-            ImGui::PushID(i);
-            ImGui::InvisibleButton("pt", ImVec2(r * 3.0f, r * 3.0f));
-            if (ImGui::IsItemActive()) {
-                const ImVec2 m = ImGui::GetIO().MousePos;
-                const int level = std::clamp(static_cast<int>(std::lround((g1.y - Theme::px(8.0f) - m.y) / (g1.y - g0.y - Theme::px(16.0f)) * 99.0f)), 0, 99);
-                setKnob(eb + 8 + i, level);
-                const float dx = ImGui::GetIO().MouseDelta.x;
-                if (dx != 0.0f) setKnob(eb + i, std::clamp(knob(eb + i) - static_cast<int>(std::lround(dx / scale / 0.9f)), 0, 99));
-            }
+        for (int i = 0; i <= end; ++i) total += widths[i] = 12.0f + static_cast<float>(99 - knob(eb + i)) * 0.9f;
+        const float scale = (wide - 20.0f) / std::max(total, 1.0f);
+        float px = x + 10.0f;
+        p[0] = ImVec2(px, y + high - 8.0f);
+        for (int i = 0; i <= end; ++i) px += widths[i] * scale, p[i + 1] = ImVec2(px, y + high - 8.0f - (high - 16.0f) * static_cast<float>(knob(eb + 8 + i)) / 99.0f);
+        return end;
+    };
+    for (int l = 0; l < 2; ++l) {
+        const float x = left + static_cast<float>(l) * w;
+        const bool heard = two ? (l == 0 || knob(0) == 2) : knob(0) == l;
+        const ImU32 c = heard ? lines[l] : N::tint(N::dim, 0.7f);
+        const int lb = chip::czLineBase(l);
+        ui.group(l ? (heard ? "LINE 2" : "LINE 2  (NOT HEARD)") : (heard ? "LINE 1" : "LINE 1  (NOT HEARD)"), x, top, w - 8, lineH, c);
+        const float waveW = 190.0f, wh = (lineH - 34.0f) * 0.5f;
+        for (int k = 0; k < 2; ++k) {   // the two waves it plays in turn: a tap for the next
+            const int count = k ? 9 : 8, now = std::clamp(knob(lb + k), 0, count - 1), shape = k ? now - 1 : now;
+            const float wy = top + 26 + static_cast<float>(k) * (wh + 4);
+            ImGui::PushID(l * 2 + k);
+            if (ui.button("wave", "", x + 8, wy, waveW, wh, c, false)) setKnob(lb + k, (now + 1) % count);
             ImGui::PopID();
-            d->AddCircleFilled(c, r * 0.6f, i + 1 == sus ? czLed : czLcdInk);
-            if (i + 1 == sus) widgets::textCentered(ImVec2(c.x - r * 2, g0.y + 2.0f), ImVec2(c.x + r * 2, g0.y + fs + 4.0f), "SUS", fs * 0.8f, czLed);
+            if (shape >= 0) czWave(ui, shape, x + 16, wy + 4, waveW - 16, wh - 22, c);
+            ui.write(shape >= 0 ? chip::czWaveformNames()[shape] : "NO SECOND", x + 12, wy + wh - 9, waveW - 8, 2.0f, N::white);
         }
-        // the steps: numbers, and SUS / END set by a tap
-        const float sw = (g1.x - g0.x) / 8.0f;
-        for (int i = 0; i < 8; ++i) {
-            const ImVec2 p(g0.x + i * sw, g1.y + gap);
-            ImGui::PushID(100 + i);
-            char rl[24];
-            std::snprintf(rl, sizeof rl, "%d  R%02d L%02d", i + 1, knob(eb + i), knob(eb + 8 + i));
-            widgets::textCentered(p, ImVec2(p.x + sw, p.y + fs * 1.3f), rl, fs * 0.9f, i <= end ? czInk : IM_COL32(110, 110, 110, 255));
-            if (key("sus", "", ImVec2(p.x + sw * 0.1f, p.y + fs * 1.5f), ImVec2(sw * 0.35f, Theme::px(16.0f)), sus == i + 1)) setKnob(eb + 16, sus == i + 1 ? 0 : i + 1);
-            if (key("end", "", ImVec2(p.x + sw * 0.55f, p.y + fs * 1.5f), ImVec2(sw * 0.35f, Theme::px(16.0f)), end == i, IM_COL32(200, 80, 70, 255))) setKnob(eb + 17, i);
+        const float ew = (w - 24.0f - waveW) / 3.0f;
+        for (int e = 0; e < 3; ++e) {
+            const float ex = x + waveW + 14 + static_cast<float>(e) * ew;
+            const bool shown = czLine == l && czEnv == e;
+            ImGui::PushID(l * 8 + e);
+            if (ui.button("env", "", ex, top + 26, ew - 6, lineH - 34, heard ? envHues[e] : c, shown)) czLine = l, czEnv = e;
             ImGui::PopID();
+            ImVec2 p[9];
+            const int end = points(l, e, ex, top + 48, ew - 6, lineH - 60, p);
+            for (ImVec2& q : p) q = ui.at(q.x, q.y);
+            ui.path(p, end + 2, shown ? N::white : heard ? envHues[e] : c, 2.5f, shown ? 5.0f : 0.0f);
+            ui.write(e == 0 ? "PITCH" : e == 1 ? "BRIGHT" : "VOLUME", ex + 6, top + 38, ew - 16, 2.0f, N::white, -1);
         }
-        widgets::textLeft(ImVec2(g0.x, g1.y + Theme::px(58.0f)), ImVec2(g1.x, g1.y + Theme::px(70.0f)),
-                          "drag a point: up/down its level, left/right its rate   |   grey key: SUSTAIN here   red key: END here", fs * 0.85f, czInk);
+    }
+    // --- the envelope chosen, to be drawn
+    const ImU32 c = envHues[czEnv];
+    const int eb = chip::czEnvBase(czLine, czEnv), sustain = knob(eb + 16);
+    const float y = top + lineH + 8.0f, eh = foot - y;
+    ui.group(("LINE " + std::to_string(czLine + 1) + "  " + envNames[czEnv] + "   DRAG A POINT: UP ITS LEVEL, SIDEWAYS ITS TIME").c_str(), left, y, W - 8 - left, eh, c);
+    const float follow = czEnv > 0 ? 170.0f : 0.0f, stepsH = std::clamp(eh * 0.28f, 58.0f, 96.0f), gx = left + 8, gy = y + 26, gw = W - 24 - left - follow, gh = eh - 38 - stepsH;
+    if (czEnv > 0) cell(chip::czLineBase(czLine) + 1 + czEnv, W - 12 - follow, gy, follow - 4, eh - 32, c, czEnv == 1 ? "HIGH=DARK" : "HIGH=SHORT");
+    ui.fill(gx, gy, gw, gh, bed);
+    for (int k = 1; k < 4; ++k) ui.line(gx, gy + gh * static_cast<float>(k) / 4.0f, gx + gw, gy + gh * static_cast<float>(k) / 4.0f, N::tint(c, 0.12f), 1.0f);
+    ImVec2 p[9];
+    const int end = points(czLine, czEnv, gx, gy, gw, gh, p);
+    float total = 0.0f;
+    for (int i = 0; i <= end; ++i) total += 12.0f + static_cast<float>(99 - knob(eb + i)) * 0.9f;
+    const float scale = (gw - 20.0f) / std::max(total, 1.0f);
+    ImVec2 screen[9];
+    for (int i = 0; i <= end + 1; ++i) screen[i] = ui.at(p[i].x, p[i].y);
+    ui.path(screen, end + 2, c, 3.0f, 8.0f);
+    for (int i = 0; i <= end; ++i) {
+        const ImVec2 q = p[i + 1];
+        ImGui::PushID(100 + i);
+        ImGui::SetCursorScreenPos(ui.at(q.x - 22, q.y - 22));
+        ImGui::InvisibleButton("pt", ImVec2(ui.across(44), ui.px(44)));
+        const bool held = ImGui::IsItemActive();
+        if (held) {
+            const ImVec2 m = ui.under(ImGui::GetIO().MousePos);
+            setKnob(eb + 8 + i, std::clamp(static_cast<int>(std::lround((gy + gh - 8.0f - m.y) / (gh - 16.0f) * 99.0f)), 0, 99));
+            const float dx = ImGui::GetIO().MouseDelta.x / std::max(1e-3f, ui.across(1.0f));
+            if (dx != 0.0f) setKnob(eb + i, std::clamp(knob(eb + i) - static_cast<int>(std::lround(dx / scale / 0.9f)), 0, 99));
+        }
+        ImGui::PopID();
+        const bool holds = i + 1 == sustain;
+        if (holds) ui.line(q.x, gy, q.x, gy + gh, N::tint(N::white, 0.4f), 2.0f);
+        ui.dl->AddCircleFilled(ui.at(q.x, q.y), ui.px(held ? 11.0f : 8.0f), holds ? N::white : c);
+        if (held) ui.write("R" + std::to_string(knob(eb + i)) + " L" + std::to_string(knob(eb + 8 + i)), q.x - 60, q.y < gy + 40 ? q.y + 26 : q.y - 22, 120, 2.5f, N::white, 0, 4.0f);
+    }
+    ui.frame(gx, gy, gw, gh, N::tint(c, 0.5f), 1.0f);
+    const float sw = gw / 8.0f, sy = gy + gh + 6;
+    for (int i = 0; i < 8; ++i) {   // each step's numbers, whether it holds there, whether it ends
+        const float x = gx + static_cast<float>(i) * sw;
+        const bool in = i <= end;
+        char word[24];
+        std::snprintf(word, sizeof word, "%d R%02d L%02d", i + 1, knob(eb + i), knob(eb + 8 + i));
+        ui.write(word, x, sy + 9, sw - 4, 2.0f, in ? N::white : N::tint(N::dim, 0.5f));
+        ImGui::PushID(200 + i);
+        if (ui.button("sus", "HOLD", x, sy + 20, sw * 0.5f - 3, stepsH - 22, N::white, sustain == i + 1, 2.0f)) setKnob(eb + 16, sustain == i + 1 ? 0 : i + 1);
+        if (ui.button("end", "END", x + sw * 0.5f, sy + 20, sw * 0.5f - 6, stepsH - 22, N::red, end == i, 2.0f)) setKnob(eb + 17, i);
+        ImGui::PopID();
     }
 }
 
 // ================================================================================================
-// ESQ-1: its own panel, laid out after Cherry Audio's
+// ESQ-1: its own panel, the keys where the machine has them
 // ================================================================================================
 void ChipView::drawPanel(chip::Chip& machine, const chip::Chip::PanelText& text, ImVec2 pos, ImVec2 size)
 {
-    ImDrawList* d = dl();
+    ImDrawList* d = ImGui::GetWindowDrawList();
+    N px;   // units that are pixels
+    px.dl = d;
     const float gap = Theme::px(8.0f), fs = Theme::px(11.0f);
-    const ImU32 body = IM_COL32(34, 34, 36, 255), section = IM_COL32(48, 48, 52, 255), red = IM_COL32(196, 36, 30, 255);
-    const ImU32 cyan = IM_COL32(64, 214, 220, 255), cap = IM_COL32(236, 236, 236, 255), ink = IM_COL32(232, 232, 232, 255);
-    d->AddRectFilled(pos, ImVec2(pos.x + size.x, pos.y + size.y), body, Theme::px(8.0f));
-    // a key: a white cap with a light that shows while it is held
-    const auto key = [&](const char* label, int code, ImVec2 p, ImVec2 s, ImU32 c = IM_COL32(236, 236, 236, 255), bool dark = false) {
+    constexpr ImU32 red = N::red, cyan = N::cyan, cap = N::violet;
+    const float dot = std::max(2.0f, std::floor(Theme::px(2.0f)));
+    const auto plate = [&](ImVec2 a, ImVec2 b, ImU32 c) { px.box(a.x, a.y, b.x - a.x, b.y - a.y, c); };
+    // a key: its light on while it is held
+    const auto key = [&](const char* label, int code, ImVec2 p, ImVec2 s, ImU32 c) {
         ImGui::SetCursorScreenPos(p);
         ImGui::PushID(code);
         ImGui::InvisibleButton("k", ImVec2(s.x, s.y + fs + 6.0f));
@@ -517,10 +349,8 @@ void ChipView::drawPanel(chip::Chip& machine, const chip::Chip::PanelText& text,
         if (ImGui::IsItemDeactivated()) machine.panelButton(code, false);
         const bool down = ImGui::IsItemActive();
         ImGui::PopID();
-        d->AddRectFilled(ImVec2(p.x + s.x * 0.3f, p.y), ImVec2(p.x + s.x * 0.7f, p.y + Theme::px(4.0f)), down ? cyan : IM_COL32(30, 60, 62, 255), 1.0f);
-        d->AddRectFilled(ImVec2(p.x, p.y + Theme::px(7.0f)), ImVec2(p.x + s.x, p.y + Theme::px(7.0f) + s.y), down ? IM_COL32(180, 180, 180, 255) : c, Theme::px(2.0f));
-        widgets::textCentered(ImVec2(p.x - gap, p.y + Theme::px(9.0f) + s.y), ImVec2(p.x + s.x + gap, p.y + Theme::px(9.0f) + s.y + fs + 2.0f), label, fs,
-                              dark ? IM_COL32(250, 250, 250, 255) : ink);
+        px.box(p.x, p.y, s.x, s.y + fs + 6.0f, c, down);
+        px.write(*label ? label : "-", p.x + 3.0f, p.y + (s.y + fs + 6.0f) * 0.5f, s.x - 6.0f, dot, down ? N::white : N::mix(c, N::white, 0.35f));
     };
     // a vertical slider or wheel: sends its position as the machine's analog input
     const auto slider = [&](const char* id, const char* label, int which, ImVec2 p, ImVec2 s, float& v, bool wheel) {
@@ -533,23 +363,23 @@ void ChipView::drawPanel(chip::Chip& machine, const chip::Chip::PanelText& text,
             v = 0.5f;
             machine.panelAnalog(which, v);
         }
-        d->AddRectFilled(p, ImVec2(p.x + s.x, p.y + s.y), IM_COL32(20, 20, 22, 255), Theme::px(4.0f));
+        plate(p, ImVec2(p.x + s.x, p.y + s.y), N::yellow);
         const float y = p.y + s.y * (1.0f - v);
         if (wheel) {
             for (int i = 0; i < 9; ++i) {
                 const float yy = p.y + s.y * (i + 0.5f) / 9.0f + (v - 0.5f) * Theme::px(18.0f);
-                if (yy > p.y && yy < p.y + s.y) d->AddLine(ImVec2(p.x + 3.0f, yy), ImVec2(p.x + s.x - 3.0f, yy), IM_COL32(70, 70, 74, 255), 2.0f);
+                if (yy > p.y && yy < p.y + s.y) d->AddLine(ImVec2(p.x + 3.0f, yy), ImVec2(p.x + s.x - 3.0f, yy), N::tint(N::yellow, 0.5f), 2.0f);
             }
         } else {
-            d->AddRectFilled(ImVec2(p.x - 4.0f, y - Theme::px(9.0f)), ImVec2(p.x + s.x + 4.0f, y + Theme::px(9.0f)), IM_COL32(60, 60, 64, 255), 3.0f);
+            d->AddRectFilled(ImVec2(p.x - 4.0f, y - Theme::px(9.0f)), ImVec2(p.x + s.x + 4.0f, y + Theme::px(9.0f)), IM_COL32(40, 30, 90, 255));
             d->AddLine(ImVec2(p.x - 4.0f, y), ImVec2(p.x + s.x + 4.0f, y), red, 2.0f);
         }
-        widgets::textCentered(ImVec2(p.x - gap * 2, p.y + s.y + 4.0f), ImVec2(p.x + s.x + gap * 2, p.y + s.y + fs + 6.0f), label, fs, ink);
+        px.write(label, p.x - gap, p.y + s.y + 6.0f + fs * 0.5f, s.x + gap * 2.0f, dot, N::yellow);
     };
 
     // --- left: the data entry slider, the pitch and mod wheels ----------------------------------
     const float lw = Theme::px(150.0f);
-    d->AddRectFilled(ImVec2(pos.x + gap, pos.y + gap), ImVec2(pos.x + lw, pos.y + size.y - gap), section, Theme::px(6.0f));
+    plate(ImVec2(pos.x + gap, pos.y + gap), ImVec2(pos.x + lw, pos.y + size.y - gap), N::yellow);
     const float sh = size.y - Theme::px(60.0f);
     slider("data", "DATA", 0, ImVec2(pos.x + gap * 3.0f, pos.y + gap * 3.0f), ImVec2(Theme::px(26.0f), sh), esqData, false);
     slider("pitch", "PITCH", 1, ImVec2(pos.x + gap * 4.0f + Theme::px(34.0f), pos.y + gap * 3.0f), ImVec2(Theme::px(30.0f), sh), esqPitch, true);
@@ -562,11 +392,11 @@ void ChipView::drawPanel(chip::Chip& machine, const chip::Chip::PanelText& text,
     const ImVec2 d0(dx, pos.y + gap + softH + fs + Theme::px(14.0f)), d1(d0.x + dispW, d0.y + 2.0f * rowH + 2.0f * gap);
     for (int i = 0; i < 5; ++i) {
         const float x = d0.x + gap + i * charW * 8.0f + charW * 2.0f;
-        key("", 0x10 + i, ImVec2(x, pos.y + gap), ImVec2(charW * 4.0f, softH));
-        key("", 0x15 + i, ImVec2(x, d1.y + gap * 0.5f), ImVec2(charW * 4.0f, softH));
+        key("", 0x10 + i, ImVec2(x, pos.y + gap), ImVec2(charW * 4.0f, softH), cyan);
+        key("", 0x15 + i, ImVec2(x, d1.y + gap * 0.5f), ImVec2(charW * 4.0f, softH), cyan);
     }
-    d->AddRectFilled(ImVec2(d0.x - 3.0f, d0.y - 3.0f), ImVec2(d1.x + 3.0f, d1.y + 3.0f), IM_COL32(70, 70, 74, 255), Theme::px(4.0f));
-    d->AddRectFilled(d0, d1, IM_COL32(6, 18, 20, 255), Theme::px(3.0f));
+    d->AddRectFilled(d0, d1, bed);
+    px.frame(d0.x, d0.y, d1.x - d0.x, d1.y - d0.y, cyan, 2.0f, 8.0f);
     ImFont* font = ImGui::GetFont();
     const float tfs = charW * 1.5f;
     for (int row = 0; row < 2; ++row)
@@ -581,26 +411,25 @@ void ChipView::drawPanel(chip::Chip& machine, const chip::Chip::PanelText& text,
     struct K { const char* label; int code; };
     const float by = d1.y + softH + fs + Theme::px(24.0f), bw = (dispW - 9.0f * gap) / 10.0f, bh = Theme::px(26.0f);
     const K lower[10] = {{"INT", 0x07}, {"CART A", 0x05}, {"CART B", 0x06}, {"SEQ", 0x04}, {"1", 0x08}, {"2", 0x09}, {"3", 0x0a}, {"4", 0x0b}, {"COMPARE", 0x0c}, {"WRITE", 0x0f}};
-    for (int i = 0; i < 10; ++i) key(lower[i].label, lower[i].code, ImVec2(d0.x + i * (bw + gap), by), ImVec2(bw, bh), i == 9 ? red : cap, i == 9);
-    key("DATA -", 0x0e, ImVec2(d0.x, by + bh + fs + Theme::px(22.0f)), ImVec2(bw * 2.0f, bh));
-    key("DATA +", 0x0d, ImVec2(d0.x + 2.0f * (bw + gap), by + bh + fs + Theme::px(22.0f)), ImVec2(bw * 2.0f, bh));
+    for (int i = 0; i < 10; ++i) key(lower[i].label, lower[i].code, ImVec2(d0.x + i * (bw + gap), by), ImVec2(bw, bh), i == 9 ? red : cap);
+    key("DATA -", 0x0e, ImVec2(d0.x, by + bh + fs + Theme::px(22.0f)), ImVec2(bw * 2.0f, bh), N::yellow);
+    key("DATA +", 0x0d, ImVec2(d0.x + 2.0f * (bw + gap), by + bh + fs + Theme::px(22.0f)), ImVec2(bw * 2.0f, bh), N::yellow);
 
     // --- right: the red block of programming keys, the system and sequencer keys ------------------
     const float rx = d1.x + gap * 3.0f, rw = pos.x + size.x - gap - rx;
     const float kw = (rw - 8.0f * gap) / 7.0f, kh = Theme::px(24.0f), rowStep = kh + fs + Theme::px(18.0f);
     const ImVec2 r0(rx - gap, pos.y + gap), r1(pos.x + size.x - gap, pos.y + gap + 3.0f * rowStep + gap);
-    d->AddRectFilled(r0, r1, red, Theme::px(6.0f));
+    plate(r0, r1, red);
     const K redKeys[3][7] = {
         {{"OSC 1", 0x28}, {"OSC 2", 0x29}, {"OSC 3", 0x2a}, {"FILTER", 0x31}, {"MODES", 0x35}, {"SPLIT", 0x36}, {"MASTER", 0x1c}},
         {{"DCA 1", 0x2c}, {"DCA 2", 0x2d}, {"DCA 3", 0x2e}, {"DCA 4", 0x34}, {"MIDI", 0x24}, {"CONTROL", 0x25}, {"STORAGE", 0x20}},
         {{"LFO 1", 0x1a}, {"LFO 2", 0x2f}, {"LFO 3", 0x30}, {"ENV 1", 0x2b}, {"ENV 2", 0x1b}, {"ENV 3", 0x33}, {"ENV 4", 0x32}},
     };
     for (int r = 0; r < 3; ++r)
-        for (int c = 0; c < 7; ++c) key(redKeys[r][c].label, redKeys[r][c].code, ImVec2(rx + c * (kw + gap), r0.y + gap + r * rowStep), ImVec2(kw, kh), cap, true);
+        for (int c = 0; c < 7; ++c) key(redKeys[r][c].label, redKeys[r][c].code, ImVec2(rx + c * (kw + gap), r0.y + gap + r * rowStep), ImVec2(kw, kh), r == 0 ? N::pink : r == 1 ? N::orange : N::green);
     const float sy = r1.y + gap * 2.0f;
-    d->AddRectFilled(ImVec2(rx - gap, sy), ImVec2(pos.x + size.x - gap, sy + rowStep + gap), section, Theme::px(6.0f));
+    plate(ImVec2(rx - gap, sy), ImVec2(pos.x + size.x - gap, sy + rowStep + gap), cap);
     const K seqKeys[7] = {{"RECORD", 0x1f}, {"PLAY", 0x27}, {"STOP/CONT", 0x23}, {"LOCATE", 0x26}, {"EDIT", 0x21}, {"MIX", 0x22}, {"SELECT", 0x1e}};
-    for (int c = 0; c < 7; ++c) key(seqKeys[c].label, seqKeys[c].code, ImVec2(rx + c * (kw + gap), sy + gap), ImVec2(kw, kh), c < 3 ? IM_COL32(200, 70, 60, 255) : cap);
-    widgets::textLeft(ImVec2(rx, sy + rowStep + gap * 2.0f), ImVec2(pos.x + size.x, sy + rowStep + gap * 2.0f + fs + 4.0f),
-                      "ESQ-1  Digital Wave Synthesizer  -  the machine's own OS; edit with its keys and the DATA slider", fs, IM_COL32(170, 170, 170, 255));
+    for (int c = 0; c < 7; ++c) key(seqKeys[c].label, seqKeys[c].code, ImVec2(rx + c * (kw + gap), sy + gap), ImVec2(kw, kh), c < 3 ? red : cap);
+    px.write("THE MACHINE'S OWN SYSTEM: EDIT WITH ITS KEYS AND THE DATA SLIDER", rx, sy + rowStep + gap * 2.0f + fs, pos.x + size.x - rx - gap, dot, N::dim, -1);
 }

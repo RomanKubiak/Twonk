@@ -394,12 +394,12 @@ private:
         void on(const KeyArp& arp, int note, int velocity, std::uint64_t frame) override;
         void off(const KeyArp& arp, int note, std::uint64_t frame) override;
     } arpNotes{*this};
-    /// @brief Where the POLY page's sequencers play (PolySeq): the synth in their place, whichever it is.
+    /// @brief Where the POLY and the CHIP page's sequencers play (PolySeq): the synth or the chip in their place, whichever it is.
     struct PolyNotes : PolySeq::Out {
         App& app;
         explicit PolyNotes(App& a) : app(a) {}
-        void on(int index, int note, int velocity, std::uint64_t frame) override { app.seqNotes.noteOnAt(Seq1601::synthTarget(synths::poly, index), note, velocity, frame); }
-        void off(int index, int note, std::uint64_t frame) override { app.seqNotes.noteOffAt(Seq1601::synthTarget(synths::poly, index), note, frame); }
+        void on(int index, int note, int velocity, std::uint64_t frame) override { app.seqNotes.noteOnAt(PolySeq::target(index), note, velocity, frame); }
+        void off(int index, int note, std::uint64_t frame) override { app.seqNotes.noteOffAt(PolySeq::target(index), note, frame); }
     } polyNotes{*this};
     View* lastShown = nullptr;   ///< the last frame's, told when another takes its place (View::left)
     void pumpArps();   ///< @brief Each KeyArp's notes up to a little ahead of the audio.

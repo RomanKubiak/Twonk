@@ -54,8 +54,8 @@ const char* const sources[] = {"LFO 1", "LFO 2", "LFO 3", "ENV 1", "ENV 2", "ENV
                                "KYBD", "KYBD 2", "WHEEL", "PEDAL", "XCTRL", "PRESS", "OFF"};
 const char* const lfoWaves[] = {"TRI", "SAW", "SQR", "NOISE"};
 
-constexpr ImU32 body = IM_COL32(34, 34, 36, 255), section = IM_COL32(48, 48, 52, 255), red = IM_COL32(196, 36, 30, 255);
-constexpr ImU32 cyan = IM_COL32(64, 214, 220, 255), ink = IM_COL32(232, 232, 232, 255), dim = IM_COL32(150, 150, 150, 255);
+using N = widgets::Neon;
+constexpr ImU32 body = N::night, red = N::red, cyan = N::cyan, bed = IM_COL32(8, 6, 24, 255);
 
 }  // namespace
 
@@ -79,6 +79,10 @@ void ChipView::loadEsqBanks()
 void ChipView::drawEsq(chip::Chip& machine, const chip::Chip::PanelText& text, ImVec4 area)
 {
     ImDrawList* d = dl();
+    N px;   // units that are pixels
+    px.dl = d;
+    const N& neon = px;   // where px is a place
+    const float dot = std::max(2.0f, std::floor(Theme::px(2.0f)));
     const float gap = Theme::px(8.0f), fs = Theme::px(12.0f);
     // the three views
     static const char* views[3] = {"PANEL", "EDITOR", "BANKS"};
@@ -86,7 +90,7 @@ void ChipView::drawEsq(chip::Chip& machine, const chip::Chip::PanelText& text, I
         const ImVec2 p(area.x + v * Theme::px(150.0f), area.y), s(Theme::px(142.0f), Theme::px(36.0f));
         ImGui::SetCursorScreenPos(p);
         ImGui::PushID(v);
-        if (widgets::button("esqview", views[v], s, esqView == v)) esqView = v;
+        if (px.button("esqview", views[v], p.x, p.y, s.x, s.y, N::red, esqView == v, dot * 1.5f)) esqView = v;
         ImGui::PopID();
     }
     std::vector<unsigned char> all;
@@ -97,20 +101,19 @@ void ChipView::drawEsq(chip::Chip& machine, const chip::Chip::PanelText& text, I
         std::snprintf(where, sizeof where, "INT %d  %.6s", current + 1, reinterpret_cast<const char*>(&all[static_cast<std::size_t>(current) * 102]));
     else
         std::snprintf(where, sizeof where, "no programs");
-    widgets::textLeft(ImVec2(area.x + Theme::px(470.0f), area.y), ImVec2(area.z, area.y + Theme::px(36.0f)), where, fs * 1.3f, Theme::ink(Theme::textAlpha));
+    px.write(where, area.x + Theme::px(470.0f), area.y + Theme::px(18.0f), Theme::px(500.0f), dot * 1.5f, N::white, -1);
     const ImVec4 in(area.x, area.y + Theme::px(44.0f), area.z, area.w);
     if (esqView == 0) {
         drawPanel(machine, text, ImVec2(in.x, in.y), ImVec2(in.z - in.x, in.w - in.y));
         return;
     }
-    d->AddRectFilled(ImVec2(in.x, in.y), ImVec2(in.z, in.w), body, Theme::px(8.0f));
     if (all.size() < 40 * 102) return;
 
     if (esqView == 2) {   // the banks: a folder, its banks, and what INT holds now
         if (!esqBanksLoaded) loadEsqBanks();
         const float colW = (in.z - in.x - 4.0f * gap) / 3.0f;
         const auto list = [&](const char* title, float x, int count, auto name, auto chosen, auto pick) {
-            widgets::textLeft(ImVec2(x, in.y + gap), ImVec2(x + colW, in.y + gap + fs * 1.6f), title, fs * 1.2f, cyan);
+            px.write(title, x, in.y + gap + fs * 0.8f, colW, dot, cyan, -1);
             const float top = in.y + gap * 2.0f + fs * 1.6f, rowH = Theme::px(30.0f);
             ImGui::SetCursorScreenPos(ImVec2(x, top));
             ImGui::PushStyleColor(ImGuiCol_ChildBg, body);
@@ -120,8 +123,12 @@ void ChipView::drawEsq(chip::Chip& machine, const chip::Chip::PanelText& text, I
                 ImGui::PushID(i);
                 if (ImGui::InvisibleButton("row", ImVec2(colW - gap, rowH))) pick(i);
                 ImGui::PopID();
-                ImGui::GetWindowDrawList()->AddRectFilled(p, ImVec2(p.x + colW - gap, p.y + rowH - 2.0f), chosen(i) ? red : section, Theme::px(3.0f));
-                widgets::textLeft(ImVec2(p.x + gap, p.y), ImVec2(p.x + colW - gap, p.y + rowH), name(i).c_str(), fs * 1.1f, ink);
+                N row = px;
+                row.dl = ImGui::GetWindowDrawList();
+                row.box(p.x + 1.0f, p.y + 1.0f, colW - gap - 2.0f, rowH - 4.0f, chosen(i) ? red : N::violet, chosen(i));
+                std::string word = name(i);
+                for (char& l : word) l = static_cast<char>(std::toupper(static_cast<unsigned char>(l)));
+                row.write(word, p.x + gap, p.y + rowH * 0.5f - 1.0f, colW - gap * 3.0f, dot, N::white, -1);
             }
             ImGui::EndChild();
             ImGui::PopStyleColor();
@@ -153,9 +160,11 @@ void ChipView::drawEsq(chip::Chip& machine, const chip::Chip::PanelText& text, I
     // --- the editor ---------------------------------------------------------------------------
     unsigned char* prog = &all[static_cast<std::size_t>(current) * 102];
     bool changed = false;
-    // a fader, after Cherry Audio's: a dark slot, a cap with a red line
+    ImU32 hue = cyan;   // of the box being drawn
+    float slotW = Theme::px(56.0f);   // what one fader has across, its name included
+    // a fader: a dark slot, a cap with a white line
     const auto fader = [&](const char* id, const char* label, ImVec2 p, float h, Field f, int lo, int hi) {
-        const float w = Theme::px(34.0f);
+        const float w = slotW - gap;
         ImGui::SetCursorScreenPos(p);
         ImGui::PushID(id);
         ImGui::InvisibleButton("f", ImVec2(w, h));
@@ -166,13 +175,16 @@ void ChipView::drawEsq(chip::Chip& machine, const chip::Chip::PanelText& text, I
             if (next != v) f.set(prog, next), v = next, changed = true;
         }
         ImGui::PopID();
-        const float cx = p.x + w * 0.5f;
-        d->AddRectFilled(ImVec2(cx - 3.0f, p.y), ImVec2(cx + 3.0f, p.y + h), IM_COL32(12, 12, 14, 255), 2.0f);
-        const float y = p.y + h * (1.0f - static_cast<float>(v - lo) / static_cast<float>(hi - lo));
-        d->AddRectFilled(ImVec2(p.x + 3.0f, y - Theme::px(8.0f)), ImVec2(p.x + w - 3.0f, y + Theme::px(8.0f)), IM_COL32(70, 70, 74, 255), 3.0f);
-        d->AddLine(ImVec2(p.x + 3.0f, y), ImVec2(p.x + w - 3.0f, y), red, 2.0f);
-        widgets::textCentered(ImVec2(p.x - gap, p.y + h + 2.0f), ImVec2(p.x + w + gap, p.y + h + fs + 4.0f), label, fs * 0.9f, ink);
-        widgets::textCentered(ImVec2(p.x - gap, p.y - fs - 4.0f), ImVec2(p.x + w + gap, p.y - 2.0f), std::to_string(v).c_str(), fs * 0.9f, cyan);
+        const float cx = p.x + w * 0.5f, y = p.y + h * (1.0f - static_cast<float>(v - lo) / static_cast<float>(hi - lo));
+        const float from = lo < 0 ? p.y + h * 0.5f : p.y + h;
+        d->AddRectFilled(ImVec2(cx - 4.0f, p.y), ImVec2(cx + 4.0f, p.y + h), bed);
+        px.frame(cx - 4.0f, p.y, 8.0f, h, N::tint(hue, 0.4f), 1.0f);
+        d->AddRectFilled(ImVec2(cx - 3.0f, std::min(y, from)), ImVec2(cx + 3.0f, std::max(y, from)), N::tint(hue, 0.7f));
+        const float half = std::min(w * 0.5f - 3.0f, Theme::px(17.0f));
+        px.box(cx - half, y - Theme::px(8.0f), half * 2.0f, Theme::px(16.0f), hue, ImGui::IsItemActive());
+        px.line(cx - half + 2.0f, y, cx + half - 2.0f, y, N::white, 2.0f);
+        px.write(label, p.x - gap * 0.4f, p.y + h + Theme::px(8.0f) + fs * 0.5f, w + gap * 0.8f, dot, N::mix(hue, N::white, 0.3f));
+        px.write(std::to_string(v), p.x - gap * 0.4f, p.y - fs * 0.5f - 3.0f, w + gap * 0.8f, dot, N::white);
         return w + gap;
     };
     // a choice in a little display: tapped forward, its left end back
@@ -186,24 +198,26 @@ void ChipView::drawEsq(chip::Chip& machine, const chip::Chip::PanelText& text, I
         ImGui::InvisibleButton("up", ImVec2(w * 0.7f, h));
         if (ImGui::IsItemClicked()) f.set(prog, (f.get(prog) + 1) % count), changed = true;
         ImGui::PopID();
-        d->AddRectFilled(p, ImVec2(p.x + w, p.y + h), IM_COL32(6, 18, 20, 255), Theme::px(3.0f));
-        widgets::textCentered(p, ImVec2(p.x + w, p.y + h), names[std::clamp(f.get(prog), 0, count - 1)], fs * 1.05f, cyan);
+        px.box(p.x, p.y, w, h, hue);
+        px.write("<", p.x, p.y + h * 0.5f, w * 0.2f, dot, hue);
+        px.write(names[std::clamp(f.get(prog), 0, count - 1)], p.x + w * 0.2f, p.y + h * 0.5f, w * 0.78f, dot, N::white);
     };
     const auto toggle = [&](const char* id, const char* label, ImVec2 p, Field f) {
-        const ImVec2 s(Theme::px(64.0f), Theme::px(24.0f));
+        const ImVec2 s(Theme::px(108.0f), Theme::px(24.0f));
         ImGui::SetCursorScreenPos(p);
         ImGui::PushID(id);
         ImGui::InvisibleButton("t", ImVec2(s.x, s.y + fs + 4.0f));
         if (ImGui::IsItemClicked()) f.set(prog, f.get(prog) ? 0 : 1), changed = true;
         ImGui::PopID();
         const bool on = f.get(prog) != 0;
-        d->AddRectFilled(ImVec2(p.x + s.x * 0.3f, p.y), ImVec2(p.x + s.x * 0.7f, p.y + 4.0f), on ? cyan : IM_COL32(30, 60, 62, 255));
-        d->AddRectFilled(ImVec2(p.x, p.y + 7.0f), ImVec2(p.x + s.x, p.y + 7.0f + s.y), IM_COL32(236, 236, 236, 255), 2.0f);
-        widgets::textCentered(ImVec2(p.x, p.y + 9.0f + s.y), ImVec2(p.x + s.x, p.y + 11.0f + s.y + fs), label, fs * 0.9f, ink);
+        px.box(p.x, p.y, s.x, s.y + fs, hue, on);
+        px.write(label, p.x + 2.0f, p.y + (s.y + fs) * 0.5f, s.x - 4.0f, dot, on ? N::white : hue);
     };
     const auto box = [&](const char* title, ImVec2 a, ImVec2 b) {
-        d->AddRectFilled(a, b, section, Theme::px(6.0f));
-        widgets::textCentered(ImVec2(a.x, b.y - fs * 1.6f), ImVec2(b.x, b.y - 2.0f), title, fs * 1.15f, ink);
+        const std::string t = title;
+        hue = t[0] == 'O' ? N::pink : t[0] == 'F' ? N::green : t[0] == 'D' ? N::orange : t[0] == 'E' ? N::cyan : N::yellow;
+        px.box(a.x, a.y, b.x - a.x, b.y - a.y, hue);
+        px.write(title, a.x + 4.0f, b.y - fs * 0.9f, b.x - a.x - 8.0f, dot * 1.5f, N::white);
     };
 
     const float w = in.z - in.x - 2.0f * gap, top = in.y + gap;
@@ -217,6 +231,7 @@ void ChipView::drawEsq(chip::Chip& machine, const chip::Chip::PanelText& text, I
         std::snprintf(title, sizeof title, "OSC %d", o + 1);
         box(title, a, z);
         ImGui::PushID(o);
+        slotW = (oscW - 2.0f * gap) / 6.0f;
         display("wave", ImVec2(a.x + gap, a.y + gap), oscW - 2.0f * gap, Field{b + 5, 0, 6}, 33, waves);
         float x = a.x + gap;
         const float fy = a.y + gap * 2.0f + Theme::px(30.0f) + fs + 4.0f;
@@ -238,38 +253,38 @@ void ChipView::drawEsq(chip::Chip& machine, const chip::Chip::PanelText& text, I
         x += fader("lvl", "LEVEL", ImVec2(x, fy), fh, Field{b + 6, 1, 6}, 0, 63);
         x += fader("fm1", "FM 1", ImVec2(x, fy), fh, Field{b + 3, 1, 7, true}, -63, 63);
         x += fader("am1", "AM 1", ImVec2(x, fy), fh, Field{b + 8, 1, 7, true}, -63, 63);
-        toggle("on", "ON", ImVec2(a.x + oscW - Theme::px(72.0f), fy + fh + fs * 2.0f), Field{b + 6, 7, 1});
-        display("fms", ImVec2(a.x + gap, fy + fh + fs * 2.0f), Theme::px(88.0f), Field{b + 2, 0, 4}, 16, sources);
-        display("ams", ImVec2(a.x + gap + Theme::px(94.0f), fy + fh + fs * 2.0f), Theme::px(88.0f), Field{b + 7, 0, 4}, 16, sources);
+        toggle("on", "ON", ImVec2(a.x + oscW - Theme::px(114.0f), fy + fh + fs * 2.0f + Theme::px(4.0f)), Field{b + 6, 7, 1});
+        display("fms", ImVec2(a.x + gap, fy + fh + fs * 2.0f + Theme::px(4.0f)), Theme::px(104.0f), Field{b + 2, 0, 4}, 16, sources);
+        display("ams", ImVec2(a.x + gap + Theme::px(110.0f), fy + fh + fs * 2.0f + Theme::px(4.0f)), Theme::px(104.0f), Field{b + 7, 0, 4}, 16, sources);
         ImGui::PopID();
     }
     {   // the filter
         const ImVec2 a(in.x + gap + 3 * (oscW + gap * 0.5f), top), z(a.x + w * 0.16f, top + rowH);
         box("FILTER", a, z);
+        slotW = (z.x - a.x - 2.0f * gap) / 4.0f;
         float x = a.x + gap;
         const float fy = a.y + gap * 2.0f + Theme::px(30.0f) + fs + 4.0f;
         x += fader("freq", "FREQ", ImVec2(x, fy), fh, Field{89, 0, 7}, 0, 127);
         x += fader("res", "RES", ImVec2(x, fy), fh, Field{90, 0, 5}, 0, 31);
         x += fader("kbd", "KYBD", ImVec2(x, fy), fh, Field{94, 1, 6}, 0, 63);
         x += fader("fmod1", "MOD 1", ImVec2(x, fy), fh, Field{92, 0, 7, true}, -63, 63);
-        display("fsrc", ImVec2(a.x + gap, a.y + gap), Theme::px(100.0f), Field{91, 0, 4}, 16, sources);
+        px.write("MOD 1", a.x + gap, a.y + gap + Theme::px(15.0f), slotW * 1.4f, dot, hue, -1);
+        display("fsrc", ImVec2(a.x + gap + slotW * 1.4f, a.y + gap), slotW * 2.6f, Field{91, 0, 4}, 16, sources);
     }
     {   // the amplifier, pan and the modes
         const ImVec2 a(in.x + gap + 3 * (oscW + gap * 0.5f) + w * 0.16f + gap * 0.5f, top), z(in.z - gap, top + rowH);
-        box("DCA 4 / PAN / MODES", a, z);
+        box("DCA 4  PAN  MODES", a, z);
         float x = a.x + gap;
         const float fy = a.y + gap * 2.0f + Theme::px(30.0f) + fs + 4.0f;
+        slotW = Theme::px(64.0f);
         x += fader("dca4", "DCA 4", ImVec2(x, fy), fh, Field{88, 1, 6}, 0, 63);
         x += fader("pan", "PAN", ImVec2(x, fy), fh, Field{100, 4, 4}, 0, 15);
         x += fader("glide", "GLIDE", ImVec2(x, fy), fh, Field{95, 0, 6}, 0, 63);
         const float tx = x + gap;
-        toggle("sync", "SYNC", ImVec2(tx, fy), Field{89, 7, 1});
-        toggle("am", "AM", ImVec2(tx + Theme::px(72.0f), fy), Field{88, 7, 1});
-        toggle("mono", "MONO", ImVec2(tx, fy + Theme::px(56.0f)), Field{93, 7, 1});
-        toggle("cycle", "CYCLE", ImVec2(tx + Theme::px(72.0f), fy + Theme::px(56.0f)), Field{101, 7, 1});
-        toggle("rstv", "VC RST", ImVec2(tx, fy + Theme::px(112.0f)), Field{92, 7, 1});
-        toggle("rste", "ENV RST", ImVec2(tx + Theme::px(72.0f), fy + Theme::px(112.0f)), Field{94, 7, 1});
-        toggle("rsto", "OSC RST", ImVec2(tx, fy + Theme::px(168.0f)), Field{95, 7, 1});
+        const float ty = a.y + gap * 1.5f, down = (rowH - fs * 2.2f - gap) / 4.0f, tw = Theme::px(112.0f);
+        const struct { const char *id, *label; Field f; } modes[7] = {{"sync", "SYNC", {89, 7, 1}}, {"am", "AM", {88, 7, 1}}, {"mono", "MONO", {93, 7, 1}}, {"cycle", "CYCLE", {101, 7, 1}},
+                                                                      {"rstv", "VC RST", {92, 7, 1}}, {"rste", "ENV RST", {94, 7, 1}}, {"rsto", "OSC RST", {95, 7, 1}}};
+        for (int i = 0; i < 7; ++i) toggle(modes[i].id, modes[i].label, ImVec2(tx + static_cast<float>(i % 2) * tw, ty + static_cast<float>(i / 2) * down), modes[i].f);
     }
     // the bottom row: an envelope (chosen) and an LFO (chosen)
     const float by = top + rowH + gap;
@@ -279,20 +294,21 @@ void ChipView::drawEsq(chip::Chip& machine, const chip::Chip::PanelText& text, I
         for (int e = 0; e < 4; ++e) {
             char n[8];
             std::snprintf(n, sizeof n, "ENV %d", e + 1);
-            ImGui::SetCursorScreenPos(ImVec2(a.x + gap + e * Theme::px(92.0f), a.y + gap));
             ImGui::PushID(100 + e);
-            if (widgets::button("env", n, ImVec2(Theme::px(86.0f), Theme::px(30.0f)), esqEnv == e)) esqEnv = e;
+            if (px.button("env", n, a.x + gap + e * Theme::px(92.0f), a.y + gap, Theme::px(86.0f), Theme::px(30.0f), hue, esqEnv == e, dot)) esqEnv = e;
             ImGui::PopID();
         }
         const int b = 6 + 10 * esqEnv;
         float x = a.x + gap * 2.0f;
         const float fy = a.y + gap * 2.0f + Theme::px(30.0f) + fs + 4.0f;
         ImGui::PushID(200 + esqEnv);
+        slotW = Theme::px(44.0f);
         static const char* levels[3] = {"L1", "L2", "L3"};
         static const char* times[4] = {"T1", "T2", "T3", "T4"};
         for (int i = 0; i < 3; ++i) x += fader(levels[i], levels[i], ImVec2(x, fy), fh, Field{b + i, 1, 7, true}, -63, 63);
         for (int i = 0; i < 4; ++i) x += fader(times[i], times[i], ImVec2(x, fy), fh, Field{b + 3 + i, 0, 6}, 0, 63);
         x += gap * 2.0f;
+        slotW = Theme::px(104.0f);
         x += fader("vel", "VEL LVL", ImVec2(x, fy), fh, Field{b + 7, 2, 6}, 0, 63);
         x += fader("vatk", "VEL ATK", ImVec2(x, fy), fh, Field{b + 8, 0, 6}, 0, 63);
         x += fader("kbd", "KBD DCY", ImVec2(x, fy), fh, Field{b + 9, 0, 6}, 0, 63);
@@ -300,7 +316,7 @@ void ChipView::drawEsq(chip::Chip& machine, const chip::Chip::PanelText& text, I
         // the envelope's shape: L1 at T1, L2 at T2, L3 held, released over T4
         const ImVec2 g0(x + gap * 2.0f, fy), g1(z.x - gap, fy + fh);
         if (g1.x - g0.x > Theme::px(80.0f)) {
-            d->AddRectFilled(g0, g1, IM_COL32(6, 18, 20, 255), Theme::px(4.0f));
+            d->AddRectFilled(g0, g1, bed);
             const auto lv = [&](int i) { return g1.y - (g1.y - g0.y) * (Field{b + i, 1, 7, true}.get(prog) + 63) / 126.0f; };
             const float span = g1.x - g0.x, unit = span / (63.0f * 4.0f + 40.0f);
             const float zero = g1.y - (g1.y - g0.y) * 0.5f;
@@ -312,8 +328,8 @@ void ChipView::drawEsq(chip::Chip& machine, const chip::Chip::PanelText& text, I
             pts[4] = ImVec2(px, lv(2));
             px += (Field{b + 6, 0, 6}.get(prog) + 2) * unit;
             pts[5] = ImVec2(px, zero);
-            d->AddLine(ImVec2(g0.x, zero), ImVec2(g1.x, zero), IM_COL32(30, 70, 72, 255), 1.0f);
-            d->AddPolyline(pts, 6, cyan, 2.0f);
+            d->AddLine(ImVec2(g0.x, zero), ImVec2(g1.x, zero), N::tint(cyan, 0.3f), 1.0f);
+            neon.path(pts, 6, cyan, 2.0f, 6.0f);
         }
     }
     {
@@ -322,20 +338,20 @@ void ChipView::drawEsq(chip::Chip& machine, const chip::Chip::PanelText& text, I
         for (int l = 0; l < 3; ++l) {
             char n[8];
             std::snprintf(n, sizeof n, "LFO %d", l + 1);
-            ImGui::SetCursorScreenPos(ImVec2(a.x + gap + l * Theme::px(92.0f), a.y + gap));
             ImGui::PushID(300 + l);
-            if (widgets::button("lfo", n, ImVec2(Theme::px(86.0f), Theme::px(30.0f)), esqLfo == l)) esqLfo = l;
+            if (px.button("lfo", n, a.x + gap + l * Theme::px(92.0f), a.y + gap, Theme::px(86.0f), Theme::px(30.0f), hue, esqLfo == l, dot)) esqLfo = l;
             ImGui::PopID();
         }
         const int b = 46 + 4 * esqLfo;
         float x = a.x + gap * 2.0f;
         const float fy = a.y + gap * 2.0f + Theme::px(30.0f) + fs + 4.0f;
         ImGui::PushID(400 + esqLfo);
+        slotW = Theme::px(68.0f);
         x += fader("freq", "FREQ", ImVec2(x, fy), fh, Field{b, 0, 6}, 0, 63);
         x += fader("l1", "L1", ImVec2(x, fy), fh, Field{b + 1, 0, 6}, 0, 63);
         x += fader("l2", "L2", ImVec2(x, fy), fh, Field{b + 2, 0, 6}, 0, 63);
         x += fader("delay", "DELAY", ImVec2(x, fy), fh, Field{b + 3, 0, 6}, 0, 63);
-        display("wave", ImVec2(x + gap, fy), Theme::px(90.0f), Field{b, 6, 2}, 4, lfoWaves);
+        display("wave", ImVec2(x + gap, fy), Theme::px(108.0f), Field{b, 6, 2}, 4, lfoWaves);
         toggle("reset", "RESET", ImVec2(x + gap, fy + Theme::px(48.0f)), Field{b + 3, 7, 1});
         toggle("human", "HUMAN", ImVec2(x + gap, fy + Theme::px(104.0f)), Field{b + 3, 6, 1});
         ImGui::PopID();

@@ -35,7 +35,7 @@ A new sequencer plays nothing: its target is OFF. To hear it:
 3. Switch the sequencer on with its own start button.
 4. Press play in the top bar.
 
-The list has the synths that are there now: the ODDY voices, the Evolvers, the 303s, the CHIP slots, the
+The list has the synths that are there now: the ODDY voices, the Evolvers, the 303s, the chips, the
 three drones, the synths loaded on the [ACID](acid.md) and [POLY](poly.md) pages, the SLICER, the
 [99€ rack](rack99.md) and insert effects that take notes. If a synth is missing from the list, load it first.
 

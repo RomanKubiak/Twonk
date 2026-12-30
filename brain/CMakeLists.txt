@@ -133,6 +133,7 @@ add_executable(twonk
     src/CHIP/ChipCasio.cpp
     src/CHIP/ChipEditors.cpp
     src/CHIP/ChipEsq1.cpp
+    src/CHIP/ChipPanels.cpp
     src/CHIP/ChipEsqEditor.cpp
     src/CHIP/ChipGameSfx.cpp
     src/CHIP/ChipPsg.cpp
