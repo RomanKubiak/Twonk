@@ -28,6 +28,7 @@ Type typeOf(const std::string& t)
     if (t == "rpn") return Type::rpn;
     if (t == "program") return Type::program;
     if (t == "pitchbend") return Type::pitchbend;
+    if (t == "pressure") return Type::pressure;
     if (t == "sysex") return Type::sysex;
     return Type::none;
 }
@@ -67,7 +68,13 @@ int uiBind(lua_State* L) { const char* n = luaL_checkstring(L, 1); const char* p
 int uiColour(lua_State* L) { const char* n = luaL_checkstring(L, 1); const char* c = luaL_checkstring(L, 2); hostOf(L)->colour(n, c); return 0; }
 int uiDisplay(lua_State* L) { const lua_Integer line = luaL_checkinteger(L, 1); const char* t = luaL_checkstring(L, 2); hostOf(L)->display(static_cast<int>(line), t); return 0; }
 int uiPage(lua_State* L) { const char* n = luaL_checkstring(L, 1); hostOf(L)->page(n); return 0; }
-int uiChannel(lua_State* L) { lua_pushinteger(L, hostOf(L)->channel()); return 1; }
+int uiChannel(lua_State* L)
+{
+    HookHost* host = hostOf(L);
+    if (lua_gettop(L) >= 1) host->setChannel(static_cast<int>(std::clamp<lua_Integer>(luaL_checkinteger(L, 1), 1, 16)));
+    lua_pushinteger(L, host->channel());
+    return 1;
+}
 int uiClock(lua_State* L) { const bool on = lua_toboolean(L, 1); hostOf(L)->clock(on); return 0; }
 int uiTicks(lua_State* L) { lua_pushinteger(L, static_cast<lua_Integer>(hostOf(L)->ticks())); return 1; }
 int uiInstance(lua_State* L)
@@ -100,7 +107,7 @@ int paramList(lua_State* L)
     const auto* d = static_cast<const Device*>(lua_touserdata(L, -1));
     lua_pop(L, 1);
     if (!d) return luaL_error(L, "no device");
-    static const char* types[] = {"cc", "cc14", "nrpn", "rpn", "program", "pitchbend", "sysex", "none"};
+    static const char* types[] = {"cc", "cc14", "nrpn", "rpn", "program", "pitchbend", "pressure", "sysex", "none"};
     lua_createtable(L, static_cast<int>(d->params.size()), 0);
     for (std::size_t i = 0; i < d->params.size(); ++i) {
         const Param& p = d->params[i];
@@ -384,6 +391,7 @@ bool Device::messages(int index, int value, int channel, std::vector<std::vector
     }
     case Type::program: out.push_back(programChange(v, channel)); return true;
     case Type::pitchbend: out.push_back({static_cast<unsigned char>(0xE0 | ch), b(v), b(v >> 7)}); return true;
+    case Type::pressure: out.push_back({static_cast<unsigned char>(0xD0 | ch), b(v)}); return true;
     case Type::sysex: {
         if (p.scriptRef >= 0 && lua) {   // built by the file's code
             arm(lua);

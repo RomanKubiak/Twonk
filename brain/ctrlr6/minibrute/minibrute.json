@@ -1,0 +1,5472 @@
+{
+ "format": "ctrlr6",
+ "version": 1,
+ "device": {
+  "id": "minibrute",
+  "name": "MiniBrute",
+  "manufacturer": "Arturia",
+  "model": "MiniBrute, MiniBrute SE",
+  "channel": 1,
+  "programs": 0,
+  "port": "minibrute"
+ },
+ "midi": {
+  "parameters": [
+   {
+    "id": "note_priority",
+    "name": "Note Priority",
+    "type": "sysex",
+    "min": 0,
+    "max": 2,
+    "default": 0,
+    "group": "SETTINGS",
+    "options": [
+     "LAST",
+     "LOW",
+     "HIGH"
+    ],
+    "script": "return {0xB0 | channel, 111, ({20, 62, 106})[value + 1]}"
+   },
+   {
+    "id": "legato",
+    "name": "Envelope Legato",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 0,
+    "group": "SETTINGS",
+    "options": [
+     "OFF",
+     "ON"
+    ],
+    "script": "return {0xB0 | channel, 109, ({0, 127})[value + 1]}"
+   },
+   {
+    "id": "lfo_retrig",
+    "name": "LFO Key Retrigger",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 0,
+    "group": "SETTINGS",
+    "options": [
+     "OFF",
+     "ON"
+    ],
+    "script": "return {0xB0 | channel, 110, ({0, 127})[value + 1]}"
+   },
+   {
+    "id": "velocity_curve",
+    "name": "Velocity Curve",
+    "type": "sysex",
+    "min": 0,
+    "max": 2,
+    "default": 0,
+    "group": "SETTINGS",
+    "options": [
+     "LINEAR",
+     "LOG",
+     "ANTI-LOG"
+    ],
+    "script": "return {0xB0 | channel, 112, ({20, 62, 106})[value + 1]}"
+   },
+   {
+    "id": "aftertouch_curve",
+    "name": "Aftertouch Curve",
+    "type": "sysex",
+    "min": 0,
+    "max": 2,
+    "default": 2,
+    "group": "SETTINGS",
+    "options": [
+     "EXPONENTIAL",
+     "LOG",
+     "LINEAR"
+    ],
+    "script": "return {0xB0 | channel, 116, ({20, 62, 106})[value + 1]}"
+   },
+   {
+    "id": "audio_threshold",
+    "name": "Audio In Threshold",
+    "type": "sysex",
+    "min": 0,
+    "max": 2,
+    "default": 1,
+    "group": "SETTINGS",
+    "options": [
+     "LOW",
+     "MEDIUM",
+     "HIGH"
+    ],
+    "script": "return {0xB0 | channel, 115, ({20, 62, 106})[value + 1]}"
+   },
+   {
+    "id": "sync",
+    "name": "Sync Source",
+    "type": "sysex",
+    "min": 0,
+    "max": 2,
+    "default": 0,
+    "group": "SETTINGS",
+    "options": [
+     "AUTO",
+     "INTERNAL",
+     "EXTERNAL"
+    ],
+    "script": "return {0xB0 | channel, 108, ({20, 62, 106})[value + 1]}"
+   },
+   {
+    "id": "arp_hold",
+    "name": "Arpeggiator Hold Order",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 0,
+    "group": "SETTINGS",
+    "options": [
+     "BY PITCH",
+     "AS PLAYED"
+    ],
+    "script": "return {0xB0 | channel, 117, ({0, 127})[value + 1]}"
+   },
+   {
+    "id": "local",
+    "name": "Local Keyboard",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "group": "SETTINGS",
+    "options": [
+     "OFF",
+     "ON"
+    ],
+    "script": "return {0xB0 | channel, 122, ({0, 127})[value + 1]}"
+   },
+   {
+    "id": "send_channel",
+    "name": "Send Channel",
+    "type": "cc",
+    "min": 1,
+    "max": 16,
+    "default": 1,
+    "group": "SETTINGS",
+    "number": 103
+   },
+   {
+    "id": "seq_retrig",
+    "name": "Seq Retrigger",
+    "type": "sysex",
+    "min": 0,
+    "max": 2,
+    "default": 0,
+    "group": "SE SEQUENCER",
+    "options": [
+     "RESET",
+     "LEGATO",
+     "NONE"
+    ],
+    "script": "return {0xB0 | channel, 104, ({20, 62, 106})[value + 1]}"
+   },
+   {
+    "id": "seq_play",
+    "name": "Seq Play",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 0,
+    "group": "SE SEQUENCER",
+    "options": [
+     "HOLD",
+     "NOTE ON"
+    ],
+    "script": "return {0xB0 | channel, 105, ({0, 127})[value + 1]}"
+   },
+   {
+    "id": "seq_next",
+    "name": "Next Sequence",
+    "type": "sysex",
+    "min": 0,
+    "max": 2,
+    "default": 0,
+    "group": "SE SEQUENCER",
+    "options": [
+     "AT THE END",
+     "AT ONCE, RESET",
+     "AT ONCE, GO ON"
+    ],
+    "script": "return {0xB0 | channel, 106, ({20, 62, 106})[value + 1]}"
+   },
+   {
+    "id": "seq_step",
+    "name": "Step Size",
+    "type": "sysex",
+    "min": 0,
+    "max": 3,
+    "default": 2,
+    "group": "SE SEQUENCER",
+    "options": [
+     "1/4",
+     "1/8",
+     "1/16",
+     "1/32"
+    ],
+    "script": "return {0xB0 | channel, 107, ({15, 45, 75, 110})[value + 1]}"
+   },
+   {
+    "id": "seq_gate",
+    "name": "Gate Length",
+    "type": "sysex",
+    "min": 0,
+    "max": 2,
+    "default": 1,
+    "group": "SE SEQUENCER",
+    "options": [
+     "SHORT",
+     "MEDIUM",
+     "LONG"
+    ],
+    "script": "return {0xB0 | channel, 113, ({20, 62, 106})[value + 1]}"
+   },
+   {
+    "id": "seq_advance",
+    "name": "Step On",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 0,
+    "group": "SE SEQUENCER",
+    "options": [
+     "CLOCK",
+     "GATE / TAP"
+    ],
+    "script": "return {0xB0 | channel, 114, ({0, 127})[value + 1]}"
+   },
+   {
+    "id": "bend",
+    "name": "Pitch Bend",
+    "type": "pitchbend",
+    "min": 0,
+    "max": 16383,
+    "default": 8192,
+    "group": "PLAY",
+    "center": 8192
+   },
+   {
+    "id": "mod_wheel",
+    "name": "Mod Wheel",
+    "type": "cc",
+    "min": 0,
+    "max": 127,
+    "default": 0,
+    "group": "PLAY",
+    "number": 1
+   },
+   {
+    "id": "aftertouch",
+    "name": "Aftertouch",
+    "type": "pressure",
+    "min": 0,
+    "max": 127,
+    "default": 0,
+    "group": "PLAY"
+   },
+   {
+    "id": "sub_wave",
+    "name": "Sub Wave",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 0,
+    "group": "FRONT PANEL",
+    "options": [
+     "SQUARE",
+     "SINE"
+    ],
+    "script": "return {{}}"
+   },
+   {
+    "id": "sub_octave",
+    "name": "Sub Octave",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 0,
+    "group": "FRONT PANEL",
+    "options": [
+     "-1",
+     "-2"
+    ],
+    "script": "return {{}}"
+   },
+   {
+    "id": "filter_mode",
+    "name": "Filter Mode",
+    "type": "sysex",
+    "min": 0,
+    "max": 3,
+    "default": 0,
+    "group": "FRONT PANEL",
+    "options": [
+     "LP",
+     "BP",
+     "HP",
+     "NOTCH"
+    ],
+    "script": "return {{}}"
+   },
+   {
+    "id": "env_speed",
+    "name": "Env Speed",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 0,
+    "group": "FRONT PANEL",
+    "options": [
+     "FAST",
+     "SLOW"
+    ],
+    "script": "return {{}}"
+   },
+   {
+    "id": "lfo_wave",
+    "name": "LFO Wave",
+    "type": "sysex",
+    "min": 0,
+    "max": 5,
+    "default": 0,
+    "group": "FRONT PANEL",
+    "options": [
+     "SINE",
+     "TRIANGLE",
+     "SAW",
+     "SQUARE",
+     "S & H",
+     "GLIDING"
+    ],
+    "script": "return {{}}"
+   },
+   {
+    "id": "lfo_clock",
+    "name": "LFO Clock",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 0,
+    "group": "FRONT PANEL",
+    "options": [
+     "FREE",
+     "ARPEG/SEQ"
+    ],
+    "script": "return {{}}"
+   },
+   {
+    "id": "vib_wave",
+    "name": "Vibrato Wave",
+    "type": "sysex",
+    "min": 0,
+    "max": 2,
+    "default": 1,
+    "group": "FRONT PANEL",
+    "options": [
+     "TRILL UP",
+     "SINE",
+     "TRILL DOWN"
+    ],
+    "script": "return {{}}"
+   },
+   {
+    "id": "wheel_to",
+    "name": "Mod Wheel To",
+    "type": "sysex",
+    "min": 0,
+    "max": 2,
+    "default": 1,
+    "group": "FRONT PANEL",
+    "options": [
+     "CUTOFF",
+     "VIBRATO",
+     "LFO AMT"
+    ],
+    "script": "return {{}}"
+   },
+   {
+    "id": "touch_to",
+    "name": "Aftertouch To",
+    "type": "sysex",
+    "min": 0,
+    "max": 2,
+    "default": 1,
+    "group": "FRONT PANEL",
+    "options": [
+     "CUTOFF",
+     "OFF",
+     "VIBRATO"
+    ],
+    "script": "return {{}}"
+   },
+   {
+    "id": "arp",
+    "name": "Arpeggiator",
+    "type": "sysex",
+    "min": 0,
+    "max": 2,
+    "default": 2,
+    "group": "FRONT PANEL",
+    "options": [
+     "HOLD",
+     "ON",
+     "OFF"
+    ],
+    "script": "return {{}}"
+   },
+   {
+    "id": "arp_octaves",
+    "name": "Arp Octaves",
+    "type": "sysex",
+    "min": 0,
+    "max": 3,
+    "default": 0,
+    "group": "FRONT PANEL",
+    "options": [
+     "1",
+     "2",
+     "3",
+     "4"
+    ],
+    "script": "return {{}}"
+   },
+   {
+    "id": "arp_mode",
+    "name": "Arp Mode",
+    "type": "sysex",
+    "min": 0,
+    "max": 3,
+    "default": 0,
+    "group": "FRONT PANEL",
+    "options": [
+     "UP",
+     "DOWN",
+     "UP/DOWN",
+     "RANDOM"
+    ],
+    "script": "return {{}}"
+   },
+   {
+    "id": "arp_step",
+    "name": "Arp Step",
+    "type": "sysex",
+    "min": 0,
+    "max": 5,
+    "default": 0,
+    "group": "FRONT PANEL",
+    "options": [
+     "1/4",
+     "1/8",
+     "1/16",
+     "1/4T",
+     "1/8T",
+     "1/16T"
+    ],
+    "script": "return {{}}"
+   },
+   {
+    "id": "arp_swing",
+    "name": "Arp Swing",
+    "type": "sysex",
+    "min": 0,
+    "max": 5,
+    "default": 0,
+    "group": "FRONT PANEL",
+    "options": [
+     "1 (50%)",
+     "2",
+     "3",
+     "4",
+     "5",
+     "6 (75%)"
+    ],
+    "script": "return {{}}"
+   },
+   {
+    "id": "seq",
+    "name": "Sequencer",
+    "type": "sysex",
+    "min": 0,
+    "max": 2,
+    "default": 1,
+    "group": "FRONT PANEL",
+    "options": [
+     "PLAY",
+     "OFF",
+     "RECORD"
+    ],
+    "script": "return {{}}"
+   },
+   {
+    "id": "seq_pattern",
+    "name": "Seq Pattern",
+    "type": "sysex",
+    "min": 0,
+    "max": 5,
+    "default": 0,
+    "group": "FRONT PANEL",
+    "options": [
+     "1",
+     "2",
+     "3",
+     "4",
+     "5",
+     "6"
+    ],
+    "script": "return {{}}"
+   },
+   {
+    "id": "seq_mode",
+    "name": "Seq Mode",
+    "type": "sysex",
+    "min": 0,
+    "max": 5,
+    "default": 0,
+    "group": "FRONT PANEL",
+    "options": [
+     "FORWARD",
+     "REVERSE",
+     "ALTERNATE",
+     "OCTAVE UP",
+     "OCTAVE DOWN",
+     "RANDOM"
+    ],
+    "script": "return {{}}"
+   },
+   {
+    "id": "seq_swing",
+    "name": "Seq Swing",
+    "type": "sysex",
+    "min": 0,
+    "max": 3,
+    "default": 0,
+    "group": "FRONT PANEL",
+    "options": [
+     "1 (50%)",
+     "2",
+     "3",
+     "4 (75%)"
+    ],
+    "script": "return {{}}"
+   },
+   {
+    "id": "seq_length",
+    "name": "Seq Gate Length",
+    "type": "sysex",
+    "min": 0,
+    "max": 3,
+    "default": 1,
+    "group": "FRONT PANEL",
+    "options": [
+     "SHORT",
+     "MEDIUM",
+     "LONG",
+     "HOLD"
+    ],
+    "script": "return {{}}"
+   },
+   {
+    "id": "octave",
+    "name": "Octave",
+    "type": "sysex",
+    "min": 0,
+    "max": 4,
+    "default": 2,
+    "group": "FRONT PANEL",
+    "options": [
+     "-2",
+     "-1",
+     "0",
+     "+1",
+     "+2"
+    ],
+    "script": "return {{}}"
+   },
+   {
+    "id": "gate_source",
+    "name": "Gate Source",
+    "type": "sysex",
+    "min": 0,
+    "max": 2,
+    "default": 0,
+    "group": "FRONT PANEL",
+    "options": [
+     "KBD",
+     "AUDIO IN",
+     "HOLD"
+    ],
+    "script": "return {{}}"
+   },
+   {
+    "id": "ultrasaw_rate",
+    "name": "Ultrasaw Rate",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 0,
+    "group": "FRONT PANEL",
+    "display": "return string.format('%.1f', value / 10)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "ultrasaw_amt",
+    "name": "Ultrasaw Amount",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 0,
+    "group": "FRONT PANEL",
+    "display": "return string.format('%.1f', value / 10)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "metalizer",
+    "name": "Metalizer",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 0,
+    "group": "FRONT PANEL",
+    "display": "return string.format('%.1f', value / 10)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "sub_level",
+    "name": "Sub Level",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 0,
+    "group": "FRONT PANEL",
+    "display": "return string.format('%.1f', value / 10)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "saw_level",
+    "name": "Saw Level",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 0,
+    "group": "FRONT PANEL",
+    "display": "return string.format('%.1f', value / 10)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "square_level",
+    "name": "Square Level",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 100,
+    "group": "FRONT PANEL",
+    "display": "return string.format('%.1f', value / 10)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "tri_level",
+    "name": "Triangle Level",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 0,
+    "group": "FRONT PANEL",
+    "display": "return string.format('%.1f', value / 10)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "noise_level",
+    "name": "Noise Level",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 0,
+    "group": "FRONT PANEL",
+    "display": "return string.format('%.1f', value / 10)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "audio_level",
+    "name": "Audio In Level",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 0,
+    "group": "FRONT PANEL",
+    "display": "return string.format('%.1f', value / 10)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "cutoff",
+    "name": "Cutoff",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 100,
+    "group": "FRONT PANEL",
+    "display": "return string.format('%.1f', value / 10)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "resonance",
+    "name": "Resonance",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 0,
+    "group": "FRONT PANEL",
+    "display": "return string.format('%.1f', value / 10)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "f_attack",
+    "name": "Filter Attack",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 0,
+    "group": "FRONT PANEL",
+    "display": "return string.format('%.1f', value / 10)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "f_decay",
+    "name": "Filter Decay",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 0,
+    "group": "FRONT PANEL",
+    "display": "return string.format('%.1f', value / 10)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "f_sustain",
+    "name": "Filter Sustain",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 0,
+    "group": "FRONT PANEL",
+    "display": "return string.format('%.1f', value / 10)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "f_release",
+    "name": "Filter Release",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 0,
+    "group": "FRONT PANEL",
+    "display": "return string.format('%.1f', value / 10)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "a_attack",
+    "name": "Amp Attack",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 0,
+    "group": "FRONT PANEL",
+    "display": "return string.format('%.1f', value / 10)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "a_decay",
+    "name": "Amp Decay",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 0,
+    "group": "FRONT PANEL",
+    "display": "return string.format('%.1f', value / 10)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "a_sustain",
+    "name": "Amp Sustain",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 100,
+    "group": "FRONT PANEL",
+    "display": "return string.format('%.1f', value / 10)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "a_release",
+    "name": "Amp Release",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 0,
+    "group": "FRONT PANEL",
+    "display": "return string.format('%.1f', value / 10)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "lfo_rate",
+    "name": "LFO Rate",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 0,
+    "group": "FRONT PANEL",
+    "display": "return string.format('%.1f', value / 10)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "vib_rate",
+    "name": "Vibrato Rate",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 0,
+    "group": "FRONT PANEL",
+    "display": "return string.format('%.1f', value / 10)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "bend_range",
+    "name": "Bend Range",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 0,
+    "group": "FRONT PANEL",
+    "display": "return string.format('%.1f', value / 10)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "glide",
+    "name": "Glide",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 0,
+    "group": "FRONT PANEL",
+    "display": "return string.format('%.1f', value / 10)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "brute",
+    "name": "Brute Factor",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 0,
+    "group": "FRONT PANEL",
+    "display": "return string.format('%.1f', value / 10)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "volume",
+    "name": "Master Volume",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 50,
+    "group": "FRONT PANEL",
+    "display": "return string.format('%.1f', value / 10)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "pw_env",
+    "name": "PW Env Amount",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 50,
+    "group": "FRONT PANEL",
+    "display": "return string.format('%+.1f', (value - 50) / 5)",
+    "center": 50,
+    "script": "return {{}}"
+   },
+   {
+    "id": "metal_env",
+    "name": "Metalizer Env Amount",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 50,
+    "group": "FRONT PANEL",
+    "display": "return string.format('%+.1f', (value - 50) / 5)",
+    "center": 50,
+    "script": "return {{}}"
+   },
+   {
+    "id": "f_env",
+    "name": "Filter Env Amount",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 50,
+    "group": "FRONT PANEL",
+    "display": "return string.format('%+.1f', (value - 50) / 5)",
+    "center": 50,
+    "script": "return {{}}"
+   },
+   {
+    "id": "lfo_pwm",
+    "name": "LFO to PWM & Metal",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 50,
+    "group": "FRONT PANEL",
+    "display": "return string.format('%+.1f', (value - 50) / 5)",
+    "center": 50,
+    "script": "return {{}}"
+   },
+   {
+    "id": "lfo_pitch",
+    "name": "LFO to Pitch",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 50,
+    "group": "FRONT PANEL",
+    "display": "return string.format('%+.1f', (value - 50) / 5)",
+    "center": 50,
+    "script": "return {{}}"
+   },
+   {
+    "id": "lfo_filter",
+    "name": "LFO to Filter",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 50,
+    "group": "FRONT PANEL",
+    "display": "return string.format('%+.1f', (value - 50) / 5)",
+    "center": 50,
+    "script": "return {{}}"
+   },
+   {
+    "id": "lfo_amp",
+    "name": "LFO to Amp",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 50,
+    "group": "FRONT PANEL",
+    "display": "return string.format('%+.1f', (value - 50) / 5)",
+    "center": 50,
+    "script": "return {{}}"
+   },
+   {
+    "id": "fine_tune",
+    "name": "Fine Tune",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 50,
+    "group": "FRONT PANEL",
+    "display": "return string.format('%+.1f', (value - 50) / 5)",
+    "center": 50,
+    "script": "return {{}}"
+   },
+   {
+    "id": "pulse_width",
+    "name": "Pulse Width",
+    "type": "sysex",
+    "min": 50,
+    "max": 90,
+    "default": 50,
+    "group": "FRONT PANEL",
+    "display": "return value .. ' %'",
+    "script": "return {{}}"
+   },
+   {
+    "id": "kbd_track",
+    "name": "Kbd Tracking",
+    "type": "sysex",
+    "min": 0,
+    "max": 200,
+    "default": 0,
+    "group": "FRONT PANEL",
+    "display": "return value .. ' %'",
+    "script": "return {{}}"
+   },
+   {
+    "id": "tempo",
+    "name": "Tempo",
+    "type": "sysex",
+    "min": 30,
+    "max": 260,
+    "default": 120,
+    "group": "FRONT PANEL",
+    "display": "return value .. ' BPM'",
+    "script": "return {{}}"
+   },
+   {
+    "id": "pattern_length",
+    "name": "Pattern Length",
+    "type": "sysex",
+    "min": 1,
+    "max": 64,
+    "default": 16,
+    "group": "SE PATTERN",
+    "display": "return value .. (value == 1 and ' STEP' or ' STEPS')",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_1",
+    "name": "Step 1",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_2",
+    "name": "Step 2",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_3",
+    "name": "Step 3",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_4",
+    "name": "Step 4",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_5",
+    "name": "Step 5",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_6",
+    "name": "Step 6",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_7",
+    "name": "Step 7",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_8",
+    "name": "Step 8",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_9",
+    "name": "Step 9",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_10",
+    "name": "Step 10",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_11",
+    "name": "Step 11",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_12",
+    "name": "Step 12",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_13",
+    "name": "Step 13",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_14",
+    "name": "Step 14",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_15",
+    "name": "Step 15",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_16",
+    "name": "Step 16",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_17",
+    "name": "Step 17",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_18",
+    "name": "Step 18",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_19",
+    "name": "Step 19",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_20",
+    "name": "Step 20",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_21",
+    "name": "Step 21",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_22",
+    "name": "Step 22",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_23",
+    "name": "Step 23",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_24",
+    "name": "Step 24",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_25",
+    "name": "Step 25",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_26",
+    "name": "Step 26",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_27",
+    "name": "Step 27",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_28",
+    "name": "Step 28",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_29",
+    "name": "Step 29",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_30",
+    "name": "Step 30",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_31",
+    "name": "Step 31",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_32",
+    "name": "Step 32",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_33",
+    "name": "Step 33",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_34",
+    "name": "Step 34",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_35",
+    "name": "Step 35",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_36",
+    "name": "Step 36",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_37",
+    "name": "Step 37",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_38",
+    "name": "Step 38",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_39",
+    "name": "Step 39",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_40",
+    "name": "Step 40",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_41",
+    "name": "Step 41",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_42",
+    "name": "Step 42",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_43",
+    "name": "Step 43",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_44",
+    "name": "Step 44",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_45",
+    "name": "Step 45",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_46",
+    "name": "Step 46",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_47",
+    "name": "Step 47",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_48",
+    "name": "Step 48",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_49",
+    "name": "Step 49",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_50",
+    "name": "Step 50",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_51",
+    "name": "Step 51",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_52",
+    "name": "Step 52",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_53",
+    "name": "Step 53",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_54",
+    "name": "Step 54",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_55",
+    "name": "Step 55",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_56",
+    "name": "Step 56",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_57",
+    "name": "Step 57",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_58",
+    "name": "Step 58",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_59",
+    "name": "Step 59",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_60",
+    "name": "Step 60",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_61",
+    "name": "Step 61",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_62",
+    "name": "Step 62",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_63",
+    "name": "Step 63",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   },
+   {
+    "id": "step_64",
+    "name": "Step 64",
+    "type": "sysex",
+    "min": 0,
+    "max": 126,
+    "default": 48,
+    "group": "SE PATTERN",
+    "display": "return noteName(value)",
+    "script": "return {{}}"
+   }
+  ]
+ },
+ "vars": {
+  "view": 0,
+  "model": 0,
+  "rx": 1,
+  "arm": 0,
+  "pattern": 1
+ },
+ "ui": {
+  "targets": [
+   {
+    "name": "desktop",
+    "width": 1920,
+    "height": 1080,
+    "capabilities": [
+     "mouse",
+     "keyboard",
+     "hover"
+    ]
+   },
+   {
+    "name": "touch",
+    "width": 1280,
+    "height": 800,
+    "capabilities": [
+     "touch",
+     "multitouch"
+    ]
+   }
+  ],
+  "resources": {
+   "icon": "icon.svg"
+  },
+  "pages": [
+   {
+    "name": "PANEL",
+    "layout": "absolute",
+    "design": [
+     1900,
+     860
+    ],
+    "cell": [
+     84,
+     104
+    ],
+    "background": "#131417",
+    "theme": {
+     "box": "#1d1f24",
+     "edge": "#565c68",
+     "print": "#f0f2f5",
+     "dim": "#9aa2b0",
+     "accent": "#5fb4ff",
+     "lcd": "#0d2b44",
+     "lcdInk": "#c4e8ff"
+    },
+    "elements": [
+     {
+      "type": "text",
+      "rect": [
+       20,
+       12,
+       210,
+       38
+      ],
+      "text": "MINIBRUTE",
+      "size": 32,
+      "colour": "print",
+      "align": "left"
+     },
+     {
+      "type": "text",
+      "rect": [
+       222,
+       12,
+       40,
+       38
+      ],
+      "text": "",
+      "size": 32,
+      "colour": "accent",
+      "align": "left",
+      "id": "logo2"
+     },
+     {
+      "type": "key",
+      "pos": [
+       300,
+       34
+      ],
+      "label": "Settings",
+      "var": "view",
+      "value": 0
+     },
+     {
+      "type": "key",
+      "pos": [
+       440,
+       34
+      ],
+      "label": "Front Panel",
+      "var": "view",
+      "value": 1
+     },
+     {
+      "type": "key",
+      "pos": [
+       580,
+       34
+      ],
+      "label": "SE Patterns",
+      "var": "view",
+      "value": 2
+     },
+     {
+      "type": "key",
+      "pos": [
+       760,
+       22
+      ],
+      "label": "MiniBrute",
+      "var": "model",
+      "value": 0
+     },
+     {
+      "type": "key",
+      "pos": [
+       760,
+       48
+      ],
+      "label": "MiniBrute SE",
+      "var": "model",
+      "value": 1
+     },
+     {
+      "type": "display",
+      "rect": [
+       960,
+       12,
+       918,
+       48
+      ]
+     },
+     {
+      "type": "section",
+      "rect": [
+       14,
+       74,
+       1120,
+       200
+      ],
+      "title": "SETTINGS   -   AT ONCE, AND FORGOTTEN WHEN IT IS SWITCHED OFF",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "choice",
+      "rect": [
+       30,
+       122,
+       204,
+       38
+      ],
+      "param": "note_priority",
+      "label": "NOTE PRIORITY",
+      "id": "c_note_priority",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "choice",
+      "rect": [
+       250,
+       122,
+       204,
+       38
+      ],
+      "param": "legato",
+      "label": "ENVELOPE LEGATO",
+      "id": "c_legato",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "choice",
+      "rect": [
+       470,
+       122,
+       204,
+       38
+      ],
+      "param": "lfo_retrig",
+      "label": "LFO KEY RETRIGGER",
+      "id": "c_lfo_retrig",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "choice",
+      "rect": [
+       690,
+       122,
+       204,
+       38
+      ],
+      "param": "sync",
+      "label": "SYNC",
+      "id": "c_sync",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "choice",
+      "rect": [
+       910,
+       122,
+       204,
+       38
+      ],
+      "param": "arp_hold",
+      "label": "ARPEGGIATOR HOLD",
+      "id": "c_arp_hold",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "choice",
+      "rect": [
+       30,
+       196,
+       204,
+       38
+      ],
+      "param": "velocity_curve",
+      "label": "VELOCITY CURVE",
+      "id": "c_velocity_curve",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "choice",
+      "rect": [
+       250,
+       196,
+       204,
+       38
+      ],
+      "param": "aftertouch_curve",
+      "label": "AFTERTOUCH CURVE",
+      "id": "c_aftertouch_curve",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "choice",
+      "rect": [
+       470,
+       196,
+       204,
+       38
+      ],
+      "param": "audio_threshold",
+      "label": "AUDIO IN THRESHOLD",
+      "id": "c_audio_threshold",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "choice",
+      "rect": [
+       690,
+       196,
+       204,
+       38
+      ],
+      "param": "local",
+      "label": "LOCAL KEYBOARD",
+      "id": "c_local",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "choice",
+      "rect": [
+       910,
+       196,
+       204,
+       38
+      ],
+      "param": "send_channel",
+      "label": "SENDS ON CHANNEL",
+      "id": "c_send_channel",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "section",
+      "rect": [
+       14,
+       284,
+       1120,
+       104
+      ],
+      "title": "LISTENS ON CHANNEL   -   THIS PANEL GOES ALONG",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "key",
+      "pos": [
+       44,
+       324
+      ],
+      "label": "1",
+      "var": "rx",
+      "value": 1,
+      "tap": "midi.send{0xB0 | (ui.channel() - 1), 102, 1}\nui.set('rx', 1)\nui.channel(1)",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "key",
+      "pos": [
+       166,
+       324
+      ],
+      "label": "2",
+      "var": "rx",
+      "value": 2,
+      "tap": "midi.send{0xB0 | (ui.channel() - 1), 102, 2}\nui.set('rx', 2)\nui.channel(2)",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "key",
+      "pos": [
+       288,
+       324
+      ],
+      "label": "3",
+      "var": "rx",
+      "value": 3,
+      "tap": "midi.send{0xB0 | (ui.channel() - 1), 102, 3}\nui.set('rx', 3)\nui.channel(3)",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "key",
+      "pos": [
+       410,
+       324
+      ],
+      "label": "4",
+      "var": "rx",
+      "value": 4,
+      "tap": "midi.send{0xB0 | (ui.channel() - 1), 102, 4}\nui.set('rx', 4)\nui.channel(4)",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "key",
+      "pos": [
+       532,
+       324
+      ],
+      "label": "5",
+      "var": "rx",
+      "value": 5,
+      "tap": "midi.send{0xB0 | (ui.channel() - 1), 102, 5}\nui.set('rx', 5)\nui.channel(5)",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "key",
+      "pos": [
+       654,
+       324
+      ],
+      "label": "6",
+      "var": "rx",
+      "value": 6,
+      "tap": "midi.send{0xB0 | (ui.channel() - 1), 102, 6}\nui.set('rx', 6)\nui.channel(6)",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "key",
+      "pos": [
+       776,
+       324
+      ],
+      "label": "7",
+      "var": "rx",
+      "value": 7,
+      "tap": "midi.send{0xB0 | (ui.channel() - 1), 102, 7}\nui.set('rx', 7)\nui.channel(7)",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "key",
+      "pos": [
+       898,
+       324
+      ],
+      "label": "8",
+      "var": "rx",
+      "value": 8,
+      "tap": "midi.send{0xB0 | (ui.channel() - 1), 102, 8}\nui.set('rx', 8)\nui.channel(8)",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "key",
+      "pos": [
+       1020,
+       324
+      ],
+      "label": "9",
+      "var": "rx",
+      "value": 9,
+      "tap": "midi.send{0xB0 | (ui.channel() - 1), 102, 9}\nui.set('rx', 9)\nui.channel(9)",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "key",
+      "pos": [
+       44,
+       362
+      ],
+      "label": "10",
+      "var": "rx",
+      "value": 10,
+      "tap": "midi.send{0xB0 | (ui.channel() - 1), 102, 10}\nui.set('rx', 10)\nui.channel(10)",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "key",
+      "pos": [
+       166,
+       362
+      ],
+      "label": "11",
+      "var": "rx",
+      "value": 11,
+      "tap": "midi.send{0xB0 | (ui.channel() - 1), 102, 11}\nui.set('rx', 11)\nui.channel(11)",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "key",
+      "pos": [
+       288,
+       362
+      ],
+      "label": "12",
+      "var": "rx",
+      "value": 12,
+      "tap": "midi.send{0xB0 | (ui.channel() - 1), 102, 12}\nui.set('rx', 12)\nui.channel(12)",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "key",
+      "pos": [
+       410,
+       362
+      ],
+      "label": "13",
+      "var": "rx",
+      "value": 13,
+      "tap": "midi.send{0xB0 | (ui.channel() - 1), 102, 13}\nui.set('rx', 13)\nui.channel(13)",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "key",
+      "pos": [
+       532,
+       362
+      ],
+      "label": "14",
+      "var": "rx",
+      "value": 14,
+      "tap": "midi.send{0xB0 | (ui.channel() - 1), 102, 14}\nui.set('rx', 14)\nui.channel(14)",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "key",
+      "pos": [
+       654,
+       362
+      ],
+      "label": "15",
+      "var": "rx",
+      "value": 15,
+      "tap": "midi.send{0xB0 | (ui.channel() - 1), 102, 15}\nui.set('rx', 15)\nui.channel(15)",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "key",
+      "pos": [
+       776,
+       362
+      ],
+      "label": "16",
+      "var": "rx",
+      "value": 16,
+      "tap": "midi.send{0xB0 | (ui.channel() - 1), 102, 16}\nui.set('rx', 16)\nui.channel(16)",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "key",
+      "pos": [
+       898,
+       362
+      ],
+      "label": "All",
+      "var": "rx",
+      "value": 17,
+      "tap": "midi.send{0xB0 | (ui.channel() - 1), 102, 17}\nui.set('rx', 17)",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "section",
+      "rect": [
+       14,
+       398,
+       1120,
+       166
+      ],
+      "title": "SEQUENCER   -   MINIBRUTE SE",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "choice",
+      "rect": [
+       30,
+       446,
+       204,
+       38
+      ],
+      "param": "seq_step",
+      "label": "STEP SIZE",
+      "id": "c_seq_step",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "choice",
+      "rect": [
+       250,
+       446,
+       204,
+       38
+      ],
+      "param": "seq_gate",
+      "label": "GATE LENGTH",
+      "id": "c_seq_gate",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "choice",
+      "rect": [
+       470,
+       446,
+       204,
+       38
+      ],
+      "param": "seq_play",
+      "label": "PLAY",
+      "id": "c_seq_play",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "choice",
+      "rect": [
+       690,
+       446,
+       204,
+       38
+      ],
+      "param": "seq_retrig",
+      "label": "RETRIGGER",
+      "id": "c_seq_retrig",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "choice",
+      "rect": [
+       910,
+       446,
+       204,
+       38
+      ],
+      "param": "seq_next",
+      "label": "NEXT SEQUENCE",
+      "id": "c_seq_next",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "choice",
+      "rect": [
+       30,
+       520,
+       204,
+       38
+      ],
+      "param": "seq_advance",
+      "label": "STEP ON",
+      "id": "c_seq_advance",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "section",
+      "rect": [
+       1144,
+       74,
+       742,
+       200
+      ],
+      "title": "PLAY",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "pos": [
+       1190,
+       118
+      ],
+      "param": "bend",
+      "label": "BEND",
+      "style": "white",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "pos": [
+       1320,
+       118
+      ],
+      "param": "mod_wheel",
+      "label": "MOD WHEEL",
+      "style": "blue",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "pos": [
+       1450,
+       118
+      ],
+      "param": "aftertouch",
+      "label": "AFTERTOUCH",
+      "style": "blue",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "text",
+      "rect": [
+       1590,
+       130,
+       290,
+       17
+      ],
+      "text": "FROM ITS OWN KEYS TOO,",
+      "size": 11,
+      "colour": "dim",
+      "align": "left",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "text",
+      "rect": [
+       1590,
+       148,
+       290,
+       17
+      ],
+      "text": "WHEN MIDI IN IS SET",
+      "size": 11,
+      "colour": "dim",
+      "align": "left",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "section",
+      "rect": [
+       1144,
+       284,
+       742,
+       104
+      ],
+      "title": "ITS MEMORY",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "key",
+      "pos": [
+       1176,
+       324
+      ],
+      "label": "Read",
+      "tap": "disarm()\ntalk('read')",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "key",
+      "pos": [
+       1300,
+       324
+      ],
+      "label": "Store",
+      "lit": "return ui.get('arm') == 1",
+      "tap": "twice(1, 'store five settings in the synth', 'store')",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "text",
+      "rect": [
+       1440,
+       312,
+       440,
+       17
+      ],
+      "text": "FIVE SETTINGS: BOTH CHANNELS, NOTE PRIORITY,",
+      "size": 11,
+      "colour": "dim",
+      "align": "left",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "text",
+      "rect": [
+       1440,
+       330,
+       440,
+       17
+      ],
+      "text": "LFO RETRIGGER, VELOCITY CURVE",
+      "size": 11,
+      "colour": "dim",
+      "align": "left",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "text",
+      "rect": [
+       1160,
+       356,
+       700,
+       19
+      ],
+      "text": "TAP READ: WHO IS THERE?",
+      "size": 13,
+      "colour": "accent",
+      "align": "left",
+      "id": "firmware",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "section",
+      "rect": [
+       1144,
+       398,
+       742,
+       166
+      ],
+      "title": "MINIBRUTE OR SE   -   THE SAME SYNTH INSIDE",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "key",
+      "pos": [
+       1176,
+       444
+      ],
+      "label": "Turn it into an SE: sequencer",
+      "lit": "return ui.get('arm') == 2",
+      "tap": "twice(2, 'make it an SE', 'se')",
+      "size": 18,
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "key",
+      "pos": [
+       1176,
+       484
+      ],
+      "label": "Back to the original: arpeggiator",
+      "lit": "return ui.get('arm') == 3",
+      "tap": "twice(3, 'make it the original', 'original')",
+      "size": 18,
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "text",
+      "rect": [
+       1160,
+       522,
+       700,
+       17
+      ],
+      "text": "KEPT IN THE SYNTH. NEEDS FIRMWARE 1.0.3.23 OR LATER; THE PRINT ON ITS PANEL STAYS",
+      "size": 11,
+      "colour": "dim",
+      "align": "left",
+      "when": {
+       "var": "view",
+       "in": [
+        0
+       ]
+      }
+     },
+     {
+      "type": "section",
+      "rect": [
+       14,
+       74,
+       392,
+       242
+      ],
+      "title": "OSCILLATOR",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "pos": [
+       26,
+       100
+      ],
+      "param": "ultrasaw_rate",
+      "label": "US RATE",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "pos": [
+       118,
+       100
+      ],
+      "param": "ultrasaw_amt",
+      "label": "US AMOUNT",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "pos": [
+       210,
+       100
+      ],
+      "param": "pulse_width",
+      "label": "PULSE WIDTH",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "pos": [
+       302,
+       100
+      ],
+      "param": "pw_env",
+      "label": "PW ENV",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "pos": [
+       26,
+       206
+      ],
+      "param": "metalizer",
+      "label": "METALIZER",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "pos": [
+       118,
+       206
+      ],
+      "param": "metal_env",
+      "label": "METAL ENV",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "pos": [
+       210,
+       206
+      ],
+      "param": "fine_tune",
+      "label": "FINE TUNE",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "pos": [
+       302,
+       206
+      ],
+      "param": "glide",
+      "label": "GLIDE",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "section",
+      "rect": [
+       416,
+       74,
+       420,
+       242
+      ],
+      "title": "MIX",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "slider",
+      "rect": [
+       422,
+       98,
+       42,
+       212
+      ],
+      "param": "sub_level",
+      "cap": "grey",
+      "label": "SUB",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "slider",
+      "rect": [
+       464,
+       98,
+       42,
+       212
+      ],
+      "param": "saw_level",
+      "cap": "grey",
+      "label": "SAW",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "slider",
+      "rect": [
+       506,
+       98,
+       42,
+       212
+      ],
+      "param": "square_level",
+      "cap": "grey",
+      "label": "SQUARE",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "slider",
+      "rect": [
+       548,
+       98,
+       42,
+       212
+      ],
+      "param": "tri_level",
+      "cap": "grey",
+      "label": "TRI",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "slider",
+      "rect": [
+       590,
+       98,
+       42,
+       212
+      ],
+      "param": "noise_level",
+      "cap": "grey",
+      "label": "NOISE",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "slider",
+      "rect": [
+       632,
+       98,
+       42,
+       212
+      ],
+      "param": "audio_level",
+      "cap": "grey",
+      "label": "AUDIO",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "choice",
+      "rect": [
+       684,
+       130,
+       142,
+       38
+      ],
+      "param": "sub_wave",
+      "label": "SUB WAVE",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "choice",
+      "rect": [
+       684,
+       200,
+       142,
+       38
+      ],
+      "param": "sub_octave",
+      "label": "SUB OCTAVE",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "section",
+      "rect": [
+       846,
+       74,
+       560,
+       242
+      ],
+      "title": "FILTER",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "pos": [
+       856,
+       100
+      ],
+      "param": "cutoff",
+      "label": "CUTOFF",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "pos": [
+       942,
+       100
+      ],
+      "param": "resonance",
+      "label": "RESONANCE",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "pos": [
+       856,
+       206
+      ],
+      "param": "f_env",
+      "label": "ENV AMT",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "pos": [
+       942,
+       206
+      ],
+      "param": "kbd_track",
+      "label": "KBD TRACK",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "choice",
+      "rect": [
+       1036,
+       130,
+       128,
+       38
+      ],
+      "param": "filter_mode",
+      "label": "MODE",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "choice",
+      "rect": [
+       1036,
+       200,
+       128,
+       38
+      ],
+      "param": "env_speed",
+      "label": "ENV SPEED (BOTH)",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "section",
+      "rect": [
+       1416,
+       74,
+       240,
+       242
+      ],
+      "title": "AMPLIFIER",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "slider",
+      "rect": [
+       1182,
+       98,
+       52,
+       212
+      ],
+      "param": "f_attack",
+      "cap": "blue",
+      "label": "A",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "slider",
+      "rect": [
+       1428,
+       98,
+       52,
+       212
+      ],
+      "param": "a_attack",
+      "cap": "blue",
+      "label": "A",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "slider",
+      "rect": [
+       1236,
+       98,
+       52,
+       212
+      ],
+      "param": "f_decay",
+      "cap": "blue",
+      "label": "D",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "slider",
+      "rect": [
+       1482,
+       98,
+       52,
+       212
+      ],
+      "param": "a_decay",
+      "cap": "blue",
+      "label": "D",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "slider",
+      "rect": [
+       1290,
+       98,
+       52,
+       212
+      ],
+      "param": "f_sustain",
+      "cap": "blue",
+      "label": "S",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "slider",
+      "rect": [
+       1536,
+       98,
+       52,
+       212
+      ],
+      "param": "a_sustain",
+      "cap": "blue",
+      "label": "S",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "slider",
+      "rect": [
+       1344,
+       98,
+       52,
+       212
+      ],
+      "param": "f_release",
+      "cap": "blue",
+      "label": "R",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "slider",
+      "rect": [
+       1590,
+       98,
+       52,
+       212
+      ],
+      "param": "a_release",
+      "cap": "blue",
+      "label": "R",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "section",
+      "rect": [
+       1666,
+       74,
+       220,
+       242
+      ],
+      "title": "OUTPUT",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "pos": [
+       1684,
+       100
+      ],
+      "param": "brute",
+      "label": "BRUTE",
+      "style": "red",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "pos": [
+       1784,
+       100
+      ],
+      "param": "volume",
+      "label": "VOLUME",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "choice",
+      "rect": [
+       1684,
+       236,
+       184,
+       38
+      ],
+      "param": "gate_source",
+      "label": "GATE SOURCE (REAR)",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "section",
+      "rect": [
+       14,
+       326,
+       560,
+       238
+      ],
+      "title": "LFO",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "pos": [
+       30,
+       352
+      ],
+      "param": "lfo_rate",
+      "label": "RATE",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "pos": [
+       136,
+       352
+      ],
+      "param": "lfo_pwm",
+      "label": "PWM & METAL",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "pos": [
+       242,
+       352
+      ],
+      "param": "lfo_pitch",
+      "label": "PITCH",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "pos": [
+       348,
+       352
+      ],
+      "param": "lfo_filter",
+      "label": "FILTER",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "pos": [
+       454,
+       352
+      ],
+      "param": "lfo_amp",
+      "label": "AMP",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "choice",
+      "rect": [
+       30,
+       496,
+       250,
+       38
+      ],
+      "param": "lfo_wave",
+      "label": "WAVE",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "choice",
+      "rect": [
+       300,
+       496,
+       250,
+       38
+      ],
+      "param": "lfo_clock",
+      "label": "CLOCK",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "section",
+      "rect": [
+       584,
+       326,
+       200,
+       238
+      ],
+      "title": "VIBRATO",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "pos": [
+       646,
+       352
+      ],
+      "param": "vib_rate",
+      "label": "RATE",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "choice",
+      "rect": [
+       600,
+       496,
+       168,
+       38
+      ],
+      "param": "vib_wave",
+      "label": "WAVE",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "section",
+      "rect": [
+       794,
+       326,
+       330,
+       238
+      ],
+      "title": "CONTROLS",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "pos": [
+       812,
+       352
+      ],
+      "param": "bend_range",
+      "label": "BEND RANGE",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "choice",
+      "rect": [
+       930,
+       384,
+       176,
+       38
+      ],
+      "param": "octave",
+      "label": "OCTAVE",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "choice",
+      "rect": [
+       812,
+       496,
+       140,
+       38
+      ],
+      "param": "wheel_to",
+      "label": "MOD WHEEL",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "choice",
+      "rect": [
+       966,
+       496,
+       140,
+       38
+      ],
+      "param": "touch_to",
+      "label": "AFTERTOUCH",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "section",
+      "rect": [
+       1134,
+       326,
+       752,
+       238
+      ],
+      "title": "ARPEGGIATOR / SEQUENCER",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "pos": [
+       1150,
+       352
+      ],
+      "param": "tempo",
+      "label": "TEMPO",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "choice",
+      "rect": [
+       1270,
+       384,
+       190,
+       38
+      ],
+      "param": "arp",
+      "label": "ARPEGGIATOR",
+      "id": "arpseq1",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "choice",
+      "rect": [
+       1476,
+       384,
+       190,
+       38
+      ],
+      "param": "arp_octaves",
+      "label": "OCTAVES",
+      "id": "arpseq2",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "choice",
+      "rect": [
+       1682,
+       384,
+       190,
+       38
+      ],
+      "param": "arp_mode",
+      "label": "MODE",
+      "id": "arpseq3",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "choice",
+      "rect": [
+       1270,
+       496,
+       190,
+       38
+      ],
+      "param": "arp_step",
+      "label": "STEP",
+      "id": "arpseq4",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "choice",
+      "rect": [
+       1476,
+       496,
+       190,
+       38
+      ],
+      "param": "arp_swing",
+      "label": "SWING",
+      "id": "arpseq5",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "text",
+      "rect": [
+       1300,
+       336,
+       570,
+       17
+      ],
+      "text": "THESE SEND NOTHING: A NOTE OF WHERE THE KNOBS ARE. SAVE KEEPS IT",
+      "size": 11,
+      "colour": "dim",
+      "align": "left",
+      "when": {
+       "var": "view",
+       "in": [
+        1
+       ]
+      }
+     },
+     {
+      "type": "section",
+      "rect": [
+       14,
+       74,
+       1872,
+       60
+      ],
+      "title": "",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "text",
+      "rect": [
+       30,
+       95,
+       100,
+       19
+      ],
+      "text": "PATTERN",
+      "size": 13,
+      "colour": "print",
+      "align": "left",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "key",
+      "pos": [
+       140,
+       104
+      ],
+      "label": "1",
+      "var": "pattern",
+      "value": 1,
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "key",
+      "pos": [
+       220,
+       104
+      ],
+      "label": "2",
+      "var": "pattern",
+      "value": 2,
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "key",
+      "pos": [
+       300,
+       104
+      ],
+      "label": "3",
+      "var": "pattern",
+      "value": 3,
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "key",
+      "pos": [
+       380,
+       104
+      ],
+      "label": "4",
+      "var": "pattern",
+      "value": 4,
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "key",
+      "pos": [
+       460,
+       104
+      ],
+      "label": "5",
+      "var": "pattern",
+      "value": 5,
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "key",
+      "pos": [
+       540,
+       104
+      ],
+      "label": "6",
+      "var": "pattern",
+      "value": 6,
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "key",
+      "pos": [
+       650,
+       104
+      ],
+      "label": "Read it",
+      "tap": "disarm()\ntalk('pread')",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "key",
+      "pos": [
+       780,
+       104
+      ],
+      "label": "Store it",
+      "lit": "return ui.get('arm') == 4",
+      "tap": "twice(4, 'write over pattern ' .. ui.get('pattern'), 'pstore')",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "choice",
+      "rect": [
+       990,
+       90,
+       160,
+       38
+      ],
+      "param": "pattern_length",
+      "label": "",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "text",
+      "rect": [
+       920,
+       95,
+       70,
+       19
+      ],
+      "text": "LENGTH",
+      "size": 13,
+      "colour": "print",
+      "align": "left",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "key",
+      "pos": [
+       1190,
+       104
+      ],
+      "label": "All rests",
+      "tap": "disarm()\nfor i = 1, 64 do param.set('step_' .. i, 0) end",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "key",
+      "pos": [
+       1330,
+       104
+      ],
+      "label": "Octave -",
+      "tap": "disarm()\nfor i = 1, 64 do local v = param.get('step_' .. i) if v > 12 then param.set('step_' .. i, v - 12) end end",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "key",
+      "pos": [
+       1470,
+       104
+      ],
+      "label": "Octave +",
+      "tap": "disarm()\nfor i = 1, 64 do local v = param.get('step_' .. i) if v > 0 and v <= 114 then param.set('step_' .. i, v + 12) end end",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "text",
+      "rect": [
+       1600,
+       95,
+       280,
+       17
+      ],
+      "text": "FULLY LEFT: A REST",
+      "size": 11,
+      "colour": "dim",
+      "align": "left",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "section",
+      "rect": [
+       14,
+       140,
+       1872,
+       102
+      ],
+      "title": "",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       18.0,
+       149,
+       116,
+       84
+      ],
+      "param": "step_1",
+      "label": "1",
+      "id": "step1",
+      "style": "blue",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       134.5,
+       149,
+       116,
+       84
+      ],
+      "param": "step_2",
+      "label": "2",
+      "id": "step2",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       251.0,
+       149,
+       116,
+       84
+      ],
+      "param": "step_3",
+      "label": "3",
+      "id": "step3",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       367.5,
+       149,
+       116,
+       84
+      ],
+      "param": "step_4",
+      "label": "4",
+      "id": "step4",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       484.0,
+       149,
+       116,
+       84
+      ],
+      "param": "step_5",
+      "label": "5",
+      "id": "step5",
+      "style": "blue",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       600.5,
+       149,
+       116,
+       84
+      ],
+      "param": "step_6",
+      "label": "6",
+      "id": "step6",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       717.0,
+       149,
+       116,
+       84
+      ],
+      "param": "step_7",
+      "label": "7",
+      "id": "step7",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       833.5,
+       149,
+       116,
+       84
+      ],
+      "param": "step_8",
+      "label": "8",
+      "id": "step8",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       950.0,
+       149,
+       116,
+       84
+      ],
+      "param": "step_9",
+      "label": "9",
+      "id": "step9",
+      "style": "blue",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       1066.5,
+       149,
+       116,
+       84
+      ],
+      "param": "step_10",
+      "label": "10",
+      "id": "step10",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       1183.0,
+       149,
+       116,
+       84
+      ],
+      "param": "step_11",
+      "label": "11",
+      "id": "step11",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       1299.5,
+       149,
+       116,
+       84
+      ],
+      "param": "step_12",
+      "label": "12",
+      "id": "step12",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       1416.0,
+       149,
+       116,
+       84
+      ],
+      "param": "step_13",
+      "label": "13",
+      "id": "step13",
+      "style": "blue",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       1532.5,
+       149,
+       116,
+       84
+      ],
+      "param": "step_14",
+      "label": "14",
+      "id": "step14",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       1649.0,
+       149,
+       116,
+       84
+      ],
+      "param": "step_15",
+      "label": "15",
+      "id": "step15",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       1765.5,
+       149,
+       116,
+       84
+      ],
+      "param": "step_16",
+      "label": "16",
+      "id": "step16",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "section",
+      "rect": [
+       14,
+       247,
+       1872,
+       102
+      ],
+      "title": "",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       18.0,
+       256,
+       116,
+       84
+      ],
+      "param": "step_17",
+      "label": "17",
+      "id": "step17",
+      "style": "blue",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       134.5,
+       256,
+       116,
+       84
+      ],
+      "param": "step_18",
+      "label": "18",
+      "id": "step18",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       251.0,
+       256,
+       116,
+       84
+      ],
+      "param": "step_19",
+      "label": "19",
+      "id": "step19",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       367.5,
+       256,
+       116,
+       84
+      ],
+      "param": "step_20",
+      "label": "20",
+      "id": "step20",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       484.0,
+       256,
+       116,
+       84
+      ],
+      "param": "step_21",
+      "label": "21",
+      "id": "step21",
+      "style": "blue",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       600.5,
+       256,
+       116,
+       84
+      ],
+      "param": "step_22",
+      "label": "22",
+      "id": "step22",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       717.0,
+       256,
+       116,
+       84
+      ],
+      "param": "step_23",
+      "label": "23",
+      "id": "step23",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       833.5,
+       256,
+       116,
+       84
+      ],
+      "param": "step_24",
+      "label": "24",
+      "id": "step24",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       950.0,
+       256,
+       116,
+       84
+      ],
+      "param": "step_25",
+      "label": "25",
+      "id": "step25",
+      "style": "blue",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       1066.5,
+       256,
+       116,
+       84
+      ],
+      "param": "step_26",
+      "label": "26",
+      "id": "step26",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       1183.0,
+       256,
+       116,
+       84
+      ],
+      "param": "step_27",
+      "label": "27",
+      "id": "step27",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       1299.5,
+       256,
+       116,
+       84
+      ],
+      "param": "step_28",
+      "label": "28",
+      "id": "step28",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       1416.0,
+       256,
+       116,
+       84
+      ],
+      "param": "step_29",
+      "label": "29",
+      "id": "step29",
+      "style": "blue",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       1532.5,
+       256,
+       116,
+       84
+      ],
+      "param": "step_30",
+      "label": "30",
+      "id": "step30",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       1649.0,
+       256,
+       116,
+       84
+      ],
+      "param": "step_31",
+      "label": "31",
+      "id": "step31",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       1765.5,
+       256,
+       116,
+       84
+      ],
+      "param": "step_32",
+      "label": "32",
+      "id": "step32",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "section",
+      "rect": [
+       14,
+       354,
+       1872,
+       102
+      ],
+      "title": "",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       18.0,
+       363,
+       116,
+       84
+      ],
+      "param": "step_33",
+      "label": "33",
+      "id": "step33",
+      "style": "blue",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       134.5,
+       363,
+       116,
+       84
+      ],
+      "param": "step_34",
+      "label": "34",
+      "id": "step34",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       251.0,
+       363,
+       116,
+       84
+      ],
+      "param": "step_35",
+      "label": "35",
+      "id": "step35",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       367.5,
+       363,
+       116,
+       84
+      ],
+      "param": "step_36",
+      "label": "36",
+      "id": "step36",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       484.0,
+       363,
+       116,
+       84
+      ],
+      "param": "step_37",
+      "label": "37",
+      "id": "step37",
+      "style": "blue",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       600.5,
+       363,
+       116,
+       84
+      ],
+      "param": "step_38",
+      "label": "38",
+      "id": "step38",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       717.0,
+       363,
+       116,
+       84
+      ],
+      "param": "step_39",
+      "label": "39",
+      "id": "step39",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       833.5,
+       363,
+       116,
+       84
+      ],
+      "param": "step_40",
+      "label": "40",
+      "id": "step40",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       950.0,
+       363,
+       116,
+       84
+      ],
+      "param": "step_41",
+      "label": "41",
+      "id": "step41",
+      "style": "blue",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       1066.5,
+       363,
+       116,
+       84
+      ],
+      "param": "step_42",
+      "label": "42",
+      "id": "step42",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       1183.0,
+       363,
+       116,
+       84
+      ],
+      "param": "step_43",
+      "label": "43",
+      "id": "step43",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       1299.5,
+       363,
+       116,
+       84
+      ],
+      "param": "step_44",
+      "label": "44",
+      "id": "step44",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       1416.0,
+       363,
+       116,
+       84
+      ],
+      "param": "step_45",
+      "label": "45",
+      "id": "step45",
+      "style": "blue",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       1532.5,
+       363,
+       116,
+       84
+      ],
+      "param": "step_46",
+      "label": "46",
+      "id": "step46",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       1649.0,
+       363,
+       116,
+       84
+      ],
+      "param": "step_47",
+      "label": "47",
+      "id": "step47",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       1765.5,
+       363,
+       116,
+       84
+      ],
+      "param": "step_48",
+      "label": "48",
+      "id": "step48",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "section",
+      "rect": [
+       14,
+       461,
+       1872,
+       102
+      ],
+      "title": "",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       18.0,
+       470,
+       116,
+       84
+      ],
+      "param": "step_49",
+      "label": "49",
+      "id": "step49",
+      "style": "blue",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       134.5,
+       470,
+       116,
+       84
+      ],
+      "param": "step_50",
+      "label": "50",
+      "id": "step50",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       251.0,
+       470,
+       116,
+       84
+      ],
+      "param": "step_51",
+      "label": "51",
+      "id": "step51",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       367.5,
+       470,
+       116,
+       84
+      ],
+      "param": "step_52",
+      "label": "52",
+      "id": "step52",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       484.0,
+       470,
+       116,
+       84
+      ],
+      "param": "step_53",
+      "label": "53",
+      "id": "step53",
+      "style": "blue",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       600.5,
+       470,
+       116,
+       84
+      ],
+      "param": "step_54",
+      "label": "54",
+      "id": "step54",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       717.0,
+       470,
+       116,
+       84
+      ],
+      "param": "step_55",
+      "label": "55",
+      "id": "step55",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       833.5,
+       470,
+       116,
+       84
+      ],
+      "param": "step_56",
+      "label": "56",
+      "id": "step56",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       950.0,
+       470,
+       116,
+       84
+      ],
+      "param": "step_57",
+      "label": "57",
+      "id": "step57",
+      "style": "blue",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       1066.5,
+       470,
+       116,
+       84
+      ],
+      "param": "step_58",
+      "label": "58",
+      "id": "step58",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       1183.0,
+       470,
+       116,
+       84
+      ],
+      "param": "step_59",
+      "label": "59",
+      "id": "step59",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       1299.5,
+       470,
+       116,
+       84
+      ],
+      "param": "step_60",
+      "label": "60",
+      "id": "step60",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       1416.0,
+       470,
+       116,
+       84
+      ],
+      "param": "step_61",
+      "label": "61",
+      "id": "step61",
+      "style": "blue",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       1532.5,
+       470,
+       116,
+       84
+      ],
+      "param": "step_62",
+      "label": "62",
+      "id": "step62",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       1649.0,
+       470,
+       116,
+       84
+      ],
+      "param": "step_63",
+      "label": "63",
+      "id": "step63",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "knob",
+      "rect": [
+       1765.5,
+       470,
+       116,
+       84
+      ],
+      "param": "step_64",
+      "label": "64",
+      "id": "step64",
+      "style": "black",
+      "when": {
+       "var": "view",
+       "in": [
+        2
+       ]
+      }
+     },
+     {
+      "type": "keyboard",
+      "rect": [
+       14,
+       574,
+       1872,
+       278
+      ],
+      "wheels": true
+     }
+    ]
+   }
+  ]
+ },
+ "looks": [
+  {
+   "name": "BRUTE",
+   "ink": "#f0f2f5",
+   "panelBackground": "#131417",
+   "accent": "#5fb4ff"
+  },
+  {
+   "name": "NEON",
+   "background": "#07060f",
+   "ink": "#e8f6ff",
+   "panelBackground": "#07060f",
+   "accent": "#ff2bd6",
+   "theme": {
+    "box": "#0e0b1e",
+    "edge": "#7a2bff",
+    "print": "#e8f6ff",
+    "dim": "#8f86c8",
+    "accent": "#ff2bd6",
+    "lcd": "#0a0718",
+    "lcdInk": "#25f4ee"
+   }
+  }
+ ],
+ "hooks": {
+  "lib": "local names = {'C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'}\nfunction noteName(n) return n == 0 and 'REST' or names[n % 12 + 1] .. tostring(n // 12 - 1) end\n-- the settings written to its memory: the numbers and values every source gives alike\nSTORED = {{0x05, 'rx'}, {0x07, 'send_channel'}, {0x0B, 'note_priority'}, {0x0F, 'lfo_retrig'}, {0x11, 'velocity_curve'}}\nLAST = {rx = 16, send_channel = 15, note_priority = 2, lfo_retrig = 1, velocity_curve = 2}\nS = {}   -- each instance's talk with its synth: count, known (it said it is a MiniBrute), job\nfunction st()\n  local k = ui.instance()\n  if not S[k] then S[k] = {count = 0} end\n  return S[k]\nend\nfunction count()\n  local s = st()\n  s.count = (s.count + 1) & 0x7F\n  return s.count\nend\nfunction arturia(...) midi.send{0xF0, 0x00, 0x20, 0x6B, 0x04, 0x01, count(), ...} end\nfunction say(t) ui.display(2, t) end\n\nfunction settingOf(id)\n  if id == 'rx' then return ui.get('rx') - 1 end\n  return param.get(id) - (id == 'send_channel' and 1 or 0)\nend\nfunction takeSetting(id, v)\n  if v > LAST[id] then return end\n  if id == 'rx' then\n    ui.set('rx', v + 1)\n    if v < 16 then ui.channel(v + 1) end\n  else\n    param.update(id, v + (id == 'send_channel' and 1 or 0))\n  end\nend\n\n-- the pattern on the wire: a rest is 7F, 0 the end\nfunction wireStep(i)\n  if i > param.get('pattern_length') then return 0 end\n  local v = param.get('step_' .. i)\n  return v == 0 and 0x7F or v\nend\nfunction writePattern(p)\n  local n = param.get('pattern_length')\n  for from = 0, n > 32 and 32 or 0, 32 do\n    local m = {0xF0, 0x00, 0x20, 0x6B, 0x04, 0x01, count(), 0x23, 0x3A, p, from, math.min(32, n - from)}\n    for i = 1, 32 do m[#m + 1] = wireStep(from + i) end\n    m[#m + 1] = 0xF7\n    midi.send(m)\n  end\nend\nfunction dimSteps()\n  local n = param.get('pattern_length')\n  for i = 1, 64 do ui.dim('step' .. i, i > n) end\nend\n\n-- one question at a time: the next goes out when the answer is in\nfunction ask()\n  local j = st().job\n  if j.kind == 'read' or j.kind == 'store' then\n    local e = STORED[j.at]\n    if j.kind == 'store' then arturia(0x01, e[1], settingOf(e[2]), 0xF7) end\n    arturia(0x00, e[1] + 1, 0xF7)\n  else\n    arturia(0x03, 0x3B, j.pattern, (j.at - 1) * 32, 0x20, 0xF7)\n  end\nend\nfunction begin(kind)\n  local s = st()\n  s.job = {kind = kind, at = 1, bad = 0, pattern = ui.get('pattern') - 1, got = {}}\n  ui.set('arm', 0)\n  if kind == 'pstore' then writePattern(s.job.pattern) end\n  say(({read = 'Reading its settings ...', store = 'Storing the settings ...', pread = 'Reading pattern ', pstore = 'Storing pattern '})[kind]\n      .. ((kind == 'pread' or kind == 'pstore') and (ui.get('pattern') .. ' ...') or ''))\n  ask()\nend\n-- its own messages go to nothing but a MiniBrute: first it is asked who it is\nfunction talk(kind)\n  local s = st()\n  s.job, s.waiting = nil, kind\n  s.known = false\n  say('No answer yet: MIDI IN and MIDI OUT both set to it?')\n  midi.send{0xF0, 0x7E, 0x7F, 0x06, 0x01, 0xF7}\nend\n-- a key that writes: the first tap arms it, the second does it\nfunction twice(n, what, kind)\n  if ui.get('arm') ~= n then\n    ui.set('arm', n)\n    say('Tap again to ' .. what)\n  else\n    ui.set('arm', 0)\n    talk(kind)\n  end\nend\nfunction disarm() ui.set('arm', 0) end\n\nfunction answered(b)\n  local s = st()\n  if b[2] == 0x7E and b[4] == 0x06 and b[5] == 0x02 and #b >= 17 then\n    if b[6] ~= 0x00 or b[7] ~= 0x20 or b[8] ~= 0x6B then return end\n    s.known = b[9] == 0x04 and b[10] == 0x00 and b[11] == 0x01\n    local version = b[13] .. '.' .. b[14] .. '.' .. b[15] .. '.' .. b[16]\n    ui.label('firmware', s.known and ('MINIBRUTE, FIRMWARE ' .. version) or 'NOT A MINIBRUTE')\n    local w = s.waiting\n    s.waiting = nil\n    if not s.known then say('That is another Arturia: nothing sent') return end\n    if w == 'se' then midi.send{0xF0, 0x00, 0x20, 0x6B, 0x04, 0x01, 0x75, 0x01, 0x3E, 0x01, 0xF7}\n    elseif w == 'original' then midi.send{0xF0, 0x00, 0x20, 0x6B, 0x04, 0x01, 0x46, 0x01, 0x3E, 0x00, 0xF7}\n    elseif w then begin(w) return end\n    if w == 'se' or w == 'original' then\n      ui.set('model', w == 'se' and 1 or 0)\n      say('Sent. Switch the MiniBrute off and on')\n    end\n    return\n  end\n  if b[2] ~= 0x00 or b[3] ~= 0x20 or b[4] ~= 0x6B or b[5] ~= 0x04 or not s.job then return end\n  local j = s.job\n  if (j.kind == 'read' or j.kind == 'store') and b[8] == 0x01 and #b >= 11 then\n    local e = STORED[j.at]\n    if b[9] ~= e[1] then return end\n    if j.kind == 'read' then takeSetting(e[2], b[10])\n    elseif b[10] ~= settingOf(e[2]) then j.bad = j.bad + 1 end\n    j.at = j.at + 1\n    if j.at <= #STORED then ask() return end\n    s.job = nil\n    if j.kind == 'read' then say('Read: channels, priority, LFO retrigger, velocity')\n    elseif j.bad == 0 then say('Stored, and read back the same')\n    else say(j.bad .. ' of ' .. #STORED .. ' read back different') end\n  elseif (j.kind == 'pread' or j.kind == 'pstore') and b[8] == 0x23 and b[9] == 0x3A and #b >= 45 then\n    if b[10] ~= j.pattern or b[11] ~= (j.at - 1) * 32 then return end\n    for i = 1, 32 do j.got[(j.at - 1) * 32 + i] = b[12 + i] end\n    j.at = j.at + 1\n    if j.at <= 2 then ask() return end\n    s.job = nil\n    local n = 0\n    while n < 64 and j.got[n + 1] ~= 0 do n = n + 1 end\n    if j.kind == 'pread' then\n      if n == 0 then say('Pattern ' .. (j.pattern + 1) .. ' is empty') return end\n      param.update('pattern_length', n)\n      for i = 1, n do param.update('step_' .. i, j.got[i] == 0x7F and 0 or j.got[i]) end\n      dimSteps()\n      say('Pattern ' .. (j.pattern + 1) .. ': ' .. n .. ' steps')\n    else\n      local same = n == param.get('pattern_length')\n      for i = 1, n do same = same and j.got[i] == wireStep(i) end\n      say(same and 'Stored, and read back the same' or 'It read back different')\n    end\n  end\nend\n\nfunction layout()\n  local se = ui.get('model') == 1\n  for _, id in ipairs(SEQ_ONLY) do ui.dim(id, not se) end\n  ui.dim('c_arp_hold', se)\n  ui.label('logo2', se and 'SE' or '')\nend\nSEQ_ONLY = {'c_seq_retrig', 'c_seq_play', 'c_seq_next', 'c_seq_step', 'c_seq_gate', 'c_seq_advance'}\nfunction bindArp()\n  local se = ui.get('model') == 1\n  ui.bind('arpseq1', se and 'seq' or 'arp')\n  ui.label('arpseq1', se and 'SEQUENCER' or 'ARPEGGIATOR')\n  ui.bind('arpseq2', se and 'seq_pattern' or 'arp_octaves')\n  ui.label('arpseq2', se and 'PATTERN' or 'OCTAVES')\n  ui.bind('arpseq3', se and 'seq_mode' or 'arp_mode')\n  ui.label('arpseq3', se and 'MODE' or 'MODE')\n  ui.bind('arpseq4', se and 'seq_length' or 'arp_step')\n  ui.label('arpseq4', se and 'GATE LENGTH' or 'STEP')\n  ui.bind('arpseq5', se and 'seq_swing' or 'arp_swing')\n  ui.label('arpseq5', se and 'SWING' or 'SWING')\nend\n",
+  "onLoad": "local s = st()\ns.job, s.waiting, s.known = nil, nil, false\nui.set('arm', 0)\nlayout()\ndimSteps()\nbindArp()",
+  "onSysex": "answered(bytes)",
+  "onVar": {
+   "model": "layout()\nbindArp()",
+   "view": "disarm()",
+   "pattern": "disarm()"
+  },
+  "onParam": {
+   "pattern_length": "dimSteps()"
+  }
+ },
+ "presets": [
+  {
+   "name": "BASIC PATCH",
+   "whole": false,
+   "values": {
+    "sub_wave": 0,
+    "sub_octave": 0,
+    "filter_mode": 0,
+    "env_speed": 0,
+    "lfo_wave": 0,
+    "lfo_clock": 0,
+    "vib_wave": 1,
+    "wheel_to": 1,
+    "touch_to": 1,
+    "arp": 2,
+    "arp_octaves": 0,
+    "arp_mode": 0,
+    "arp_step": 0,
+    "arp_swing": 0,
+    "seq": 1,
+    "seq_pattern": 0,
+    "seq_mode": 0,
+    "seq_swing": 0,
+    "seq_length": 1,
+    "octave": 2,
+    "gate_source": 0,
+    "ultrasaw_rate": 0,
+    "ultrasaw_amt": 0,
+    "metalizer": 0,
+    "sub_level": 0,
+    "saw_level": 0,
+    "square_level": 100,
+    "tri_level": 0,
+    "noise_level": 0,
+    "audio_level": 0,
+    "cutoff": 100,
+    "resonance": 0,
+    "f_attack": 0,
+    "f_decay": 0,
+    "f_sustain": 0,
+    "f_release": 0,
+    "a_attack": 0,
+    "a_decay": 0,
+    "a_sustain": 100,
+    "a_release": 0,
+    "lfo_rate": 0,
+    "vib_rate": 0,
+    "bend_range": 0,
+    "glide": 0,
+    "brute": 0,
+    "volume": 50,
+    "pw_env": 50,
+    "metal_env": 50,
+    "f_env": 50,
+    "lfo_pwm": 50,
+    "lfo_pitch": 50,
+    "lfo_filter": 50,
+    "lfo_amp": 50,
+    "fine_tune": 50,
+    "pulse_width": 50,
+    "kbd_track": 0,
+    "tempo": 120
+   }
+  }
+ ]
+}

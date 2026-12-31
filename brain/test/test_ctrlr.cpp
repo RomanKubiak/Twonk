@@ -72,7 +72,9 @@ struct FakeHost : ctrlr::HookHost {
     void display(int line, const std::string& t) override { lines[line - 1] = t; }
     void page(const std::string&) override {}
     void send(const std::vector<unsigned char>& b) override { sent.push_back(b); }
-    int channel() override { return 1; }
+    int on = 1;   // the instance's channel
+    int channel() override { return on; }
+    void setChannel(int c) override { on = c; }
     bool clocked = false;
     void clock(bool on) override { clocked = on; }
     long long ticks() override { return clocked ? 0 : -1; }
@@ -445,6 +447,99 @@ int main()
         std::string why;
         m->run(m->onParam.at("cv4_cc"), host, 74, &why);
         CHECK((build(*m, "cv4", 64, 5) == Messages{{0xB4, 74, 64}}));
+        CHECK(why.empty());
+    } else {
+        std::printf("  %s\n", error.c_str());
+        CHECK(false);
+    }
+    // the MiniBrute: its settings by the controllers of Arturia's manual, its own SysEx only to a synth that said it is one
+    if (const auto mb = ctrlr::load("../ctrlr6/minibrute/minibrute.json", error)) {
+        CHECK((build(*mb, "note_priority", 2, 1) == Messages{{0xB0, 111, 106}}));   // 84 to 127 = High
+        CHECK((build(*mb, "aftertouch_curve", 0, 3) == Messages{{0xB2, 116, 20}}));  // 0 to 41 = Exponential
+        CHECK((build(*mb, "local", 1, 1) == Messages{{0xB0, 122, 127}}));
+        CHECK((build(*mb, "send_channel", 16, 1) == Messages{{0xB0, 103, 16}}));
+        CHECK((build(*mb, "seq_step", 1, 1) == Messages{{0xB0, 107, 45}}));   // 30 to 59 = 1/8
+        CHECK((build(*mb, "aftertouch", 77, 2) == Messages{{0xD1, 77}}));
+        CHECK((build(*mb, "cutoff", 70, 1).empty() && build(*mb, "step_9", 60, 1).empty()));   // the sheet and the pattern: never by themselves
+        FakeHost host(*mb);
+        std::string why;
+        const auto lua = [&](int ref, int v = 0) { mb->run(ref, host, v, &why); };
+        const auto key = [&](const char* label) {   // tap the key with this name
+            for (const ctrlr::Element& e : mb->pages[0].elements)
+                if (e.type == "key" && e.label == label) { lua(e.tapRef); return; }
+            CHECK(!"no such key");
+        };
+        const auto in = [&](const Bytes& b) { mb->run(mb->onSysex, host, b, &why); };
+        const Bytes who{0xF0, 0x7E, 0x7F, 0x06, 0x01, 0xF7}, mini{0xF0, 0x7E, 0x01, 0x06, 0x02, 0x00, 0x20, 0x6B, 0x04, 0x00, 0x01, 0x01, 0x01, 0x00, 0x03, 0x02, 0xF7};
+        lua(mb->onLoad);
+        CHECK(host.sent.empty());   // nothing goes out by itself
+        key("5");   // the channel it listens on: told on the old one, then the panel goes there
+        CHECK((host.sent == Messages{{0xB0, 102, 5}}) && host.on == 5 && host.vars["rx"] == 5);
+        key("All");
+        CHECK((host.sent.back() == Bytes{0xB4, 102, 17}) && host.on == 5);
+        host.sent.clear();
+        // reading: who is it, then one question after the other
+        key("Read");
+        CHECK((host.sent == Messages{who}));
+        Bytes micro = mini;
+        micro[10] = 0x02;   // a MicroBrute: nothing of ours goes to it
+        in(micro);
+        CHECK(host.sent.size() == 1);
+        key("Read");
+        host.sent.clear();
+        in(mini);
+        const auto reply = [&](int number, int value) {
+            in({0xF0, 0x00, 0x20, 0x6B, 0x04, 0x01, 0x00, 0x01, static_cast<unsigned char>(number), static_cast<unsigned char>(value), 0, 0, 0, 0, 0, 0, 0, 0, 0xF7});
+        };
+        const int numbers[] = {0x05, 0x07, 0x0B, 0x0F, 0x11}, values[] = {2, 9, 1, 1, 2};
+        for (int i = 0; i < 5; ++i) {
+            CHECK(host.sent.size() == static_cast<std::size_t>(i + 1));
+            CHECK(host.sent.back().size() == 10 && host.sent.back()[7] == 0x00 && host.sent.back()[8] == numbers[i] + 1);
+            reply(numbers[i], values[i]);
+        }
+        CHECK(host.sent.size() == 5 && host.on == 3 && host.vars["rx"] == 3 && host.updated["send_channel"] == 10 && host.updated["note_priority"] == 1);
+        CHECK(host.updated["lfo_retrig"] == 1 && host.updated["velocity_curve"] == 2);
+        // storing takes two taps, and each setting is read back
+        host.sent.clear();
+        key("Store");
+        CHECK(host.sent.empty() && host.vars["arm"] == 1);
+        key("Store");
+        CHECK((host.sent == Messages{who}));
+        in(mini);
+        CHECK(host.sent.size() == 3 && host.sent[1].size() == 11 && host.sent[1][7] == 0x01 && host.sent[1][8] == 0x05 && host.sent[1][9] == 2);
+        for (int i = 0; i < 5; ++i) reply(numbers[i], values[i]);
+        CHECK(host.sent.size() == 11 && host.lines[1] == "Stored, and read back the same");
+        // a pattern of the SE: 36 steps go as 32 and 4, a rest as 7F, zeros after the end
+        host.values["pattern_length"] = 36;
+        host.values["step_2"] = 0;
+        host.values["step_36"] = 60;
+        host.setVar("pattern", 5);
+        host.sent.clear();
+        key("Store it");
+        key("Store it");
+        in(mini);
+        CHECK(host.sent.size() == 4);
+        const Bytes a = host.sent[1], b = host.sent[2];
+        CHECK(a.size() == 45 && a[7] == 0x23 && a[8] == 0x3A && a[9] == 4 && a[10] == 0 && a[11] == 32 && a[12] == 48 && a[13] == 0x7F && a[44] == 0xF7);
+        CHECK(b.size() == 45 && b[10] == 32 && b[11] == 4 && b[15] == 60 && b[16] == 0 && b[43] == 0);
+        CHECK((Bytes(host.sent[3].begin() + 7, host.sent[3].end()) == Bytes{0x03, 0x3B, 4, 0, 32, 0xF7}));
+        in(a), in(b);   // it answers with what it holds
+        CHECK(host.lines[1] == "Stored, and read back the same");
+        key("Read it");
+        in(mini);
+        in(a), in(b);
+        CHECK(host.updated["pattern_length"] == 36 && host.updated["step_2"] == 0 && host.updated["step_36"] == 60);
+        // the change to an SE: two taps, then the very message Arturia gave
+        host.sent.clear();
+        key("Turn it into an SE: sequencer");
+        host.setVar("view", 1);   // looking elsewhere disarms it
+        key("Turn it into an SE: sequencer");
+        CHECK(host.sent.empty());
+        key("Turn it into an SE: sequencer");
+        in(mini);
+        CHECK((host.sent.back() == Bytes{0xF0, 0x00, 0x20, 0x6B, 0x04, 0x01, 0x75, 0x01, 0x3E, 0x01, 0xF7}) && host.vars["model"] == 1);
+        CHECK(host.binds["arpseq1"] == "seq");
+        if (!why.empty()) std::printf("  minibrute: %s\n", why.c_str());
         CHECK(why.empty());
     } else {
         std::printf("  %s\n", error.c_str());

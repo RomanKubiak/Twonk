@@ -815,6 +815,10 @@ public:
     }
     void send(const std::vector<unsigned char>& bytes) override { view.hub.send(in().destination, bytes); }
     int channel() override { return in().channel; }
+    void setChannel(int channel) override
+    {
+        if (in().channel != channel) in().channel = channel, view.touched();
+    }
     void clock(bool on) override
     {
         if (in().clock != on) in().clock = on, view.touched();
@@ -1579,6 +1583,14 @@ void CtrlrView::receive(int index, const std::vector<unsigned char>& m, Origin o
             if (info.type == ctrlr::Type::cc && info.number == cc) received(index, p, v, origin);
             else if (info.type == ctrlr::Type::cc14 && info.number == cc) received(index, p, (v << 7) | (now & 127), origin);
             else if (info.type == ctrlr::Type::cc14 && info.number + 32 == cc) received(index, p, (now & ~127) | v, origin);
+        });
+    } else if ((status & 0xF0) == 0xD0 && m.size() >= 2 && origin == Origin::device) {   // its own keys; a controller's are played to it (LivePlay)
+        each([&](int p, const ctrlr::Param& info) {
+            if (info.type == ctrlr::Type::pressure) received(index, p, m[1], origin);
+        });
+    } else if ((status & 0xF0) == 0xE0 && m.size() >= 3 && origin == Origin::device) {
+        each([&](int p, const ctrlr::Param& info) {
+            if (info.type == ctrlr::Type::pitchbend) received(index, p, (m[2] << 7) | m[1], origin);
         });
     } else if ((status & 0xF0) == 0xC0 && m.size() >= 2) {
         if (in.program && in.program->intValue() != m[1]) {

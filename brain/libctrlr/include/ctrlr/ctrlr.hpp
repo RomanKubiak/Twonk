@@ -43,7 +43,8 @@ struct lua_State;
 ///                   "banks" (0: none), "bankCc" (the controller that selects one, 0 - banks-1; default 0) },
 ///       "midi": {
 ///         "parameters": [
-///           { "id", "name", "type": "cc" | "cc14" | "nrpn" | "rpn" | "program" | "pitchbend" | "sysex",
+///           { "id", "name", "type": "cc" | "cc14" | "nrpn" | "rpn" | "program" | "pitchbend" |
+///                                      "pressure" (channel aftertouch) | "sysex",
 ///             "number", "min", "max", "default", "options": [names], "center": (shown relative to it),
 ///             "sysex": [tokens]         - a static message, or
 ///             "script": "lua code"      - a Lua body returning the bytes (or a list of messages) } ]
@@ -103,7 +104,7 @@ struct lua_State;
 /// when a var changes and "onParam" when a parameter does (each with `value`), and a key's
 /// "tap" and "lit". They reach the panel through:
 ///   ui.get(var), ui.set(var, v), ui.show(id, bool), ui.label(id, text), ui.bind(id, param),
-///   ui.colour(id, "#rrggbb"), ui.display(line, text), ui.page(name), ui.channel(),
+///   ui.colour(id, "#rrggbb"), ui.display(line, text), ui.page(name), ui.channel([n]),
 ///   ui.clock(on), ui.ticks(), ui.instance(),
 ///   ui.dim(id, bool), ui.look(), param.get(id), param.set(id, v), midi.send{bytes}
 ///
@@ -145,6 +146,7 @@ public:
     virtual void page(const std::string& name) = 0;   ///< go to the page called so; nothing when there is none
     virtual void send(const std::vector<unsigned char>& bytes) = 0;   ///< bytes to the instance's MIDI OUT, as they are
     virtual int channel() = 0;   ///< 1-16
+    virtual void setChannel(int) {}   ///< move the instance to another, 1-16: the device was just told to listen there
     virtual void clock(bool on) = 0;            ///< send MIDI clock to the instance's MIDI OUT, or stop
     virtual long long ticks() = 0;              ///< clock ticks it has had since START, -1 when it gets none
     virtual std::string instance() = 0;         ///< the instance's key ("evolver_2"), to keep state apart
@@ -154,7 +156,7 @@ public:
 
 /// @brief The MIDI message a parameter is sent as; none: it sends nothing (a parameter someone else owns, see
 ///        @ref loadPanel).
-enum class Type { cc, cc14, nrpn, rpn, program, pitchbend, sysex, none };
+enum class Type { cc, cc14, nrpn, rpn, program, pitchbend, pressure, sysex, none };
 
 /// @brief One parameter of the device and the message that sets it.
 struct CTRLR_API Param {

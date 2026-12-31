@@ -48,6 +48,7 @@ If a port is missing, switch it on in CONFIG > MIDI ([config.md](config.md)).
 | XIAO SYNTH | a small General MIDI synth board | sound, effects, equaliser, layers and drums; ten presets |
 | BASS STATION RACK | Novation | filter, two envelopes, mod wheel and breath |
 | D STATION | Novation, the DrumStation | the 808 and 909 sounds one by one; the group's title plays it |
+| MINIBRUTE | Arturia MiniBrute and MiniBrute SE | its settings, channels, the SE's patterns, and a sheet for the front panel |
 | MCV4 | Doepfer MIDI-to-CV converter | its set-up, and bend, controllers, sustain |
 | DARK ENERGY II | Doepfer | its set-up, its arpeggiator, and a sheet for the front panel |
 | A-190-5 | Doepfer four-voice MIDI-to-CV module | a sheet for its set-up, and the third CV of each voice |
@@ -59,7 +60,7 @@ Some of the Doepfers can only be set up by hand:
 
 - **MCV4 and Dark Energy II.** Hold LEARN on the device for about a second, then change *one* setting on the screen.
   Repeat for the next.
-- **Sheets.** The Dark Energy's own knobs and the A-190-5's menu cannot be reached over MIDI. On the screen they
+- **Sheets.** The Dark Energy's and the MiniBrute's own knobs and the A-190-5's menu cannot be reached over MIDI. On the screen they
   are a note to yourself: write down where the knobs are, and SAVE keeps it as a preset.
 
 ## The ODDY
@@ -128,6 +129,74 @@ its own destination: it need not be a pitch.
 | BPM, Clock Divide | its tempo and step length, if it does not follow Twonk |
 
 If the sequencer does not start, look at Trigger Select under MISC PARAMS.
+
+## The MiniBrute
+
+![The MiniBrute's settings](images/ctrlr-minibrute.png)
+
+Its sound is analogue: **no knob or slider on it can be moved over MIDI.** What it does take is all here: notes,
+the wheels, aftertouch, the tempo, and the settings that Arturia's own editor has. Three keys choose the page, and
+*MiniBrute* or *MiniBrute SE* says which one you have.
+
+Set MIDI OUT *and* MIDI IN to it. It needs both to answer.
+
+### Settings
+
+They work at once, and the MiniBrute forgets them when it is switched off.
+
+| Control | What it does |
+|---|---|
+| NOTE PRIORITY | which of several held keys sounds: the last, the lowest, the highest |
+| ENVELOPE LEGATO | ON: a note tied to the one before does not start the envelopes again |
+| LFO KEY RETRIGGER | ON: the LFO starts over with each key |
+| SYNC | its arpeggiator or sequencer follows MIDI clock, its own tempo, or whichever there is |
+| ARPEGGIATOR HOLD | in HOLD, notes are played by pitch or in the order you played them, up to 16 |
+| VELOCITY CURVE, AFTERTOUCH CURVE | how its keys answer your hand |
+| AUDIO IN THRESHOLD | how loud the audio input must be to start a note |
+| LOCAL KEYBOARD | OFF: its keys only send MIDI |
+| SENDS ON CHANNEL | the channel of its own keys |
+| LISTENS ON CHANNEL | the channel it answers to. The panel moves to it too |
+| SEQUENCER | MiniBrute SE only: step size, gate length, how it starts, restarts and changes pattern |
+
+**Read** gets five of them from the synth: both channels, note priority, LFO retrigger and velocity curve. **Store**
+writes these five into it, so that they are still there after switching it off. It takes two taps, then the panel reads
+them back and says whether they are right. The others can only be stored with Arturia's own software.
+
+Tap *Read* before SEND ALL: otherwise SEND ALL replaces what you had with what the screen shows.
+
+### Front Panel
+
+![The MiniBrute's front panel](images/ctrlr-minibrute-front.png)
+
+The MiniBrute has no memories. This page is where you write a sound down: set the knobs on the screen as they are on
+the synth, and SAVE. To get the sound back, LOAD it and set the synth by the picture. BASIC PATCH is the first sound in
+its manual, a good place to start.
+
+### SE Patterns
+
+![The SE's patterns](images/ctrlr-minibrute-patterns.png)
+
+The six patterns of the MiniBrute SE, up to 64 steps each. A step turned fully left is a rest.
+
+| Control | What it does |
+|---|---|
+| 1 to 6 | which pattern in the synth is meant |
+| Read it | gets it from the synth |
+| Store it | writes the steps you see over it: two taps |
+| LENGTH | the number of steps |
+| All rests, Octave -, Octave + | for the whole pattern |
+
+SAVE keeps the pattern as a preset of the panel, so you can have as many as you like.
+
+### Turning one into the other
+
+A MiniBrute and a MiniBrute SE are the same inside. *Turn it into an SE* gives an original the step sequencer in place of its
+arpeggiator, *Back to the original* takes it back. Two taps, then switch the synth off and on. It needs firmware 1.0.3.23 or
+later; *Read* shows the version it reports. The arpeggiator's knobs then do what the SE's do, whatever is printed beside them.
+
+*Read*, *Store* and these two first ask the synth who it is, and nothing is sent if the answer is not a MiniBrute.
+Arturia has not published these messages: they were found out by others, and have not been tried from Twonk on a real
+MiniBrute yet. The settings above them are Arturia's own.
 
 ## Typical uses
 

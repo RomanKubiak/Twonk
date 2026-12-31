@@ -60,6 +60,9 @@ loop|The LOOP page: a loop in the editor|brain/src/LOOP||--view LOOP --loop-demo
 loop-slicer|The SLICER|brain/src/LOOP brain/src/LOOP/SLICER|TWONK_SLICER_DEMO=1|--view LOOP --loop-demo
 ctrlr|The CTRLR page|brain/src/CTRLR|TWONK_CTRLR_DEVICE=oddy|--view CTRLR
 ctrlr-evolver|The Evolver's editor|brain/src/CTRLR limbs/evolver|TWONK_CTRLR_DEVICE=evolver|--view CTRLR
+ctrlr-minibrute|The MiniBrute's settings|brain/src/CTRLR|TWONK_CTRLR_DEVICE=minibrute|--view CTRLR
+ctrlr-minibrute-front|The MiniBrute's front panel|brain/src/CTRLR|TWONK_CTRLR_DEVICE=minibrute TWONK_CTRLR_VARS=view=1|--view CTRLR
+ctrlr-minibrute-patterns|The MiniBrute SE's patterns|brain/src/CTRLR|TWONK_CTRLR_DEVICE=minibrute TWONK_CTRLR_VARS=view=2,model=1 TWONK_CTRLR_LOOK=1|--view CTRLR
 mod|The MOD page: LFOs, envelopes, routes|brain/src/MOD||--view MOD
 drone|The DRONE page|brain/src/DRONE||--view DRONE
 drone-swarm|The SWARM|brain/src/DRONE|TWONK_DRONE_SWARM=1|--view DRONE
