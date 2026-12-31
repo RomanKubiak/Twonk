@@ -67,7 +67,7 @@
 namespace cell {
 
 constexpr std::uint32_t magic = 0x4C4C4543;   ///< "CELL"
-constexpr std::uint32_t abiVersion = 21;      ///< Bumped when this layout changes.
+constexpr std::uint32_t abiVersion = 22;      ///< Bumped when this layout changes.
 
 constexpr std::size_t cacheLine = 64;   ///< Cortex-A72, A76 and A55 alike.
 
@@ -80,7 +80,7 @@ constexpr int maxChannels = 4;      ///< In: the slot's pair (0-1), and a sidech
 constexpr int maxChannelsOut = 12;  ///< Out: the slot's pair (0-1), and (ABI 15) a drum machine's single outputs.
 constexpr int maxFrames = 2048;   ///< The longest block a slot carries; longer blocks pass dry.
 constexpr int pipelineDepth = 3;  ///< Slots per lane: the one the cell may still be on, the one the core reads, the one it writes.
-constexpr int maxTraces = 4;       ///< (ABI 18) Waveforms a cell can show its panel (@ref Trace).
+constexpr int maxTraces = 6;       ///< (ABI 22: 6, ABI 18 4) Waveforms a cell can show its panel (@ref Trace).
 constexpr int tracePoints = 512;   ///< Numbers in one.
 constexpr int maxOptions = 8;   ///< Names an option parameter can have.
 constexpr int midiSlots = 256;    ///< A power of two.
@@ -258,6 +258,9 @@ struct Trace {
     alignas(cacheLine) std::atomic<std::uint32_t> seq;   ///< Odd while it is written; 0: nothing yet.
     std::atomic<std::uint32_t> count;   ///< How many of @c points are filled.
     std::atomic<float> points[tracePoints];   ///< The numbers; what they mean is between the cell and its panel.
+    /// (ABI 22) The core's: moves each time the panel asks for the trace. A cell to which its picture is work leaves it
+    /// while this stands still: nobody looks.
+    alignas(cacheLine) std::atomic<std::uint32_t> asked;
 
     /// @brief The cell's side: @p n numbers from @p from, up to @ref tracePoints. Never waits.
     void write(const float* from, int n)

@@ -69,6 +69,7 @@ const std::array<TypeInfo, typeCount>& types()
         t[choruz].name = "CHORUZ";
         t[fcomp].name = "FCOMP";
         t[pulteq].name = "PULTEQ";
+        t[openfilter].name = "OPENFILTER";
         return t;
     }();
     return list;

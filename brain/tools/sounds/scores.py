@@ -109,6 +109,7 @@ def effect(cell, heading, title, line, dry, folder, name, *more, lead=1.0, tail=
 effect('filter', 'FILTER', 'FILTER', 'the ladder, its cutoff turned up and down', 'riff', 'FILTER', 'Ladder Squelch', 'set cutoff 0.2', 'ramp 8 cutoff 0.75', 'ramp 16 cutoff 0.25')
 effect('eq', 'EQ', 'EQ', 'Small Speaker', 'mix', 'EQ', 'Small Speaker')
 effect('pulteq', 'PULTEQ', 'PULTEQ', 'The Low Trick', 'mix', 'PULTEQ', 'The Low Trick')
+effect('openfilter', 'OPENFILTER', 'OPENFILTER', '303 Vowel', 'riff', 'OPENFILTER', '303 Vowel')
 effect('sher', 'SHER', 'SHER', 'Break Pump', 'kit', 'SHER', 'BREAK PUMP')
 effect('comp', 'COMP', 'COMP', 'Pumping', 'kit', 'COMP', 'Pumping')
 effect('stardust_lpd', 'STARDUST', 'STARDUST', 'Crushed Bands', 'mix', 'STARDUST_LPD', 'Crushed Bands')

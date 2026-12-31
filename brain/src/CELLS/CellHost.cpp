@@ -558,7 +558,9 @@ int CellHost::takeMeters(int instance, float* out, int capacity)
 int CellHost::trace(int instance, int index, float* out, int capacity) const
 {
     if (!live() || instance < 0 || instance >= instances() || index < 0 || index >= cell::maxTraces) return 0;
-    return impl->shm->instance[instance].trace[index].read(out, capacity);
+    cell::Trace& t = impl->shm->instance[instance].trace[index];
+    t.asked.store(t.asked.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);   // somebody looks
+    return t.read(out, capacity);
 }
 
 bool CellHost::sendMidi(int instance, const cell::MidiEvent& event)

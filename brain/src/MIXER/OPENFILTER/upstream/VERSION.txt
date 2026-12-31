@@ -1,0 +1,6 @@
+OpenFilter, https://github.com/asantamarian/openfilter
+commit ca74aad146c9539980cf4766d7baf19ed27d58a5, 2026-11-20 (0.1.2)
+src/dsp; AGPL-3.0-or-later (LICENSE).
+Changed for Twonk, 2026-12-31: kernel/ChannelFilter has processPair(), two filters in one loop, and Engine.cpp's
+processLaneA() and processLaneB() call it. What comes out is the same. In Engine.cpp workerLoop()
+looks less often for work while there is none. Everything else is as it came.

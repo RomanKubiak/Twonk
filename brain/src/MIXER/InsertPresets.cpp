@@ -44,6 +44,7 @@ int InsertPresets::categoryOf(int type)
     case fx::ladder:
     case fx::eq:
     case fx::pulteq:
+    case fx::openfilter:
     case fx::sher: return 0;
     case fx::comp:
     case fx::tube2k2m:

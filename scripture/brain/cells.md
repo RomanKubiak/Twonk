@@ -30,6 +30,7 @@ GPL-3.0, like the geonkick drum cell),
 [choruz](cells/choruz.md), the CHORUZ (a chorus, ensemble and flanger steered by loudness and note over cables pulled on its panel, after GreasyCratez' Choruz; MIT),
 [fcomp](cells/fcomp.md), the FCOMP (fourteen compressors, after Sean Funk's FCompressor; GPL-3.0),
 [pulteq](cells/pulteq.md), the PULTEQ (a Pultec's equalizer with a tube behind it, after consint's Pult-EQ; GPL-3.0),
+[openfilter](cells/openfilter.md), the OPENFILTER (sixteen bands dragged on their curve, each of which can move with the music, after OpenFilter; AGPL-3.0),
 [metasonix](cells/metasonix.md), the METASONIX (the TX-1, TX-2, TM-1 and TM-7 tube units as circuits solved sample by sample, checked against ngspice, each front drawn after its photograph),
 [comp3630](cells/comp3630.md), the 3630, and [bbe362](cells/bbe362.md), the BBE 362 (the Alesis compressor and the Sonic Maximizer, lemus's circuits, their fronts in GLITCH's pixels; AGPL-3.0),
 [lex224](cells/lex224.md), the LEX 224 (Lexicon's 224 and 224XL reverberators, their 28 programs on Cineol-X's engine, a git submodule as it has no licence; built only when the units' ROMs are in the source tree),
@@ -77,7 +78,7 @@ strips would be too many.
 are registered). When a slot's effect becomes a cell effect (CellRack's table: the insert type, its program and
 the key in its values' ids, `fx::ladder` -> filter, "ld" (the key the LADDER had, so its sessions' values still land); `fx::eq` -> eq, "eq"; `fx::comp` -> comp, "cp";
 `fx::drive` -> drive, "dr"; `fx::reverb` -> plate, "pl"; `fx::stardust` -> stardust_lpd, "sd"; `fx::alienator` -> alienator, "al"; `fx::vacmod` -> vacmod, "vm"; `fx::tube2k2m` -> tube2k2m, "tb";
-`fx::spring` -> spring, "sp"; `fx::bbd` -> bbd, "bb"; `fx::drop` -> drop, "dp"; `fx::grains` -> grains, "gr"; `fx::tresonator` -> tresonator, "tr"; `fx::glitch` -> glitch, "gl"; `fx::openrig` -> openrig, "or"; `fx::sher` -> sher, "sh"; `fx::tuner` -> tuner, "tn"; `fx::resonator` -> resonator, "rs"; `fx::comb` -> comb, "cb"; `fx::ps101` -> ps101, "ps"; `fx::metasonix` -> metasonix, "ms"; `fx::comp3630` -> comp3630, "a3"; `fx::bbe362` -> bbe362, "be"; `fx::quadraverb` -> quadraverb, "qv"; `fx::jd990` -> jd990, "jd"; `fx::lex224` -> lex224, "lx"; `fx::delay` -> delay, "dd"; `fx::riot` -> riot, "ri"; `fx::endless` -> endless, "en"; `fx::choruz` -> choruz, "cz"; `fx::fcomp` -> fcomp, "fc"; `fx::pulteq` -> pulteq, "pu") it:
+`fx::spring` -> spring, "sp"; `fx::bbd` -> bbd, "bb"; `fx::drop` -> drop, "dp"; `fx::grains` -> grains, "gr"; `fx::tresonator` -> tresonator, "tr"; `fx::glitch` -> glitch, "gl"; `fx::openrig` -> openrig, "or"; `fx::sher` -> sher, "sh"; `fx::tuner` -> tuner, "tn"; `fx::resonator` -> resonator, "rs"; `fx::comb` -> comb, "cb"; `fx::ps101` -> ps101, "ps"; `fx::metasonix` -> metasonix, "ms"; `fx::comp3630` -> comp3630, "a3"; `fx::bbe362` -> bbe362, "be"; `fx::quadraverb` -> quadraverb, "qv"; `fx::jd990` -> jd990, "jd"; `fx::lex224` -> lex224, "lx"; `fx::delay` -> delay, "dd"; `fx::riot` -> riot, "ri"; `fx::endless` -> endless, "en"; `fx::choruz` -> choruz, "cz"; `fx::fcomp` -> fcomp, "fc"; `fx::pulteq` -> pulteq, "pu"; `fx::openfilter` -> openfilter, "of") it:
 
 1. reads the panel sections of the cell's program file (see Panels, below);
 2. starts the cell (a `CellHost`) and puts it where the audio thread finds it: an array of
@@ -628,7 +629,7 @@ and calls:
 | `param.at(id)` | where a value stands: as set, or for one that follows the cell's program and is let go (its minimum), what the program has |
 | `param.list()`, `param.info(id)` | the ids; {label, group, kind, widget, min, max, default, follows, options, and controller: the control change that turns it, in a cell that says `midiKnobs`} |
 | `meter.get(id)` | the latest reading |
-| `trace.get(n, t)` | (ABI 18) waveform `n` (1 to 4) of the cell's, up to 512 numbers it writes with `io.traces[n - 1].write(points, count)`; nil before the first. `t`, optional, is the table it gave last time, filled again and returned |
+| `trace.get(n, t)` | (ABI 18) waveform `n` (1 to 6, 4 before ABI 22) of the cell's, up to 512 numbers it writes with `io.traces[n - 1].write(points, count)`; nil before the first. Each call moves the trace's `asked` (ABI 22): a cell to which a picture is work makes it only while that moves. `t`, optional, is the table it gave last time, filled again and returned |
 | `ui.show(id, on)`, `ui.dim(id, on)`, `ui.label(id, text)` | a control (by parameter id), panel (by title) or element (by id) hidden, greyed, renamed |
 | `ui.get(var)`, `ui.set(var, v)`, `ui.page(name or n)` | the panel's vars, its page |
 | `core.get(id)`, `core.set(id, v)` | any parameter of the core read; only the slot's own (`<slot>.*`: its cell values) set |

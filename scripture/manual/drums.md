@@ -339,10 +339,6 @@ The names of the tracks stay those of the first kit, whatever you load.
 
 ![The MACHINA](images/machina.png)
 
-[![Listen: MACHINA, the kit TRX ROOM; the sample rate falls at the end](sounds/drums-machina.avif)](sounds/drums-machina.webm)
-
-[![Listen: MACHINA, eight of its kits](sounds/drums-machina-kits.avif)](sounds/drums-machina-kits.webm)
-
 Sixteen tracks, each with one of 24 synthesised drums in three families: TRX, analogue style (cyan); EFM, frequency modulation (pink); GND, the bare
 elements (yellow). It needs no files.
 
@@ -365,6 +361,10 @@ elements (yellow). It needs no files.
 | **HAND DRUMS** | congas, claves and shakers |
 
 ![MACHINA's kits](images/machina-kits.png)
+
+[![Listen: MACHINA, the kit TRX ROOM; the sample rate falls at the end](sounds/drums-machina.avif)](sounds/drums-machina.webm)
+
+[![Listen: MACHINA, eight of its kits](sounds/drums-machina-kits.avif)](sounds/drums-machina-kits.webm)
 
 Every kit has the bass drum on 1, the snare on 2, the hats on 5 and 6 and the toms on 9 to 11, so change kits while a pattern plays.
 

@@ -746,7 +746,7 @@ int main(int, char** argv)
     // somewhere in the full view (the FILTER's with the model it goes with)
     {
         std::vector<const char*> racks = {"bbd", "filter", "spring", "stardust_rack", "tube2k2m", "drive", "openrig", "vacmod", "ps101", "drop", "grains", "eq", "comp", "plate",
-                                          "alienator", "tresonator", "glitch", "sher", "tuner", "resonator", "comb", "delay", "riot", "endless", "choruz", "fcomp", "pulteq", "metasonix", "comp3630", "bbe362"};
+                                          "alienator", "tresonator", "glitch", "sher", "tuner", "resonator", "comb", "delay", "riot", "endless", "choruz", "fcomp", "pulteq", "openfilter", "metasonix", "comp3630", "bbe362"};
         if (std::ifstream("./quadraverb_test")) racks.push_back("quadraverb");
         if (std::ifstream("./lex224_test")) racks.push_back("lex224");
         if (only) racks.erase(std::remove_if(racks.begin(), racks.end(), [&](const char* r) { return std::strcmp(r, only) != 0; }), racks.end());
@@ -782,6 +782,17 @@ int main(int, char** argv)
                     ui.draw("", 1692, 762, p), ui.draw("", 1692, 762, {});
                     host.values[eq] = d->params[eq].def;
                 }
+                if (name == "openfilter") {   // each of its pages, for each band
+                    const int band = ui.find("band");
+                    for (const float page : {599.0f, 653.0f, 707.0f})
+                        for (int b = 1; b <= 16; ++b) {
+                            host.values[band] = static_cast<float>(b);
+                            CellUi::Pointer p;
+                            p.inside = p.down = p.pressed = true, p.x = 60, p.y = page;
+                            ui.draw("", 1692, 762, p), ui.draw("", 1692, 762, {});
+                        }
+                    host.values[band] = 1.0f;
+                }
                 if (name != "quadraverb" && name != "glitch" && name != "lex224")   // behind QUADRAVERB's and LEX224's keys and GLITCH's pads: their own tests
                     for (unsigned i = 0; i < d->paramCount; ++i)
                         if (!host.read.count(static_cast<int>(i)) && std::string(d->params[i].id) != "strike") std::printf("  %s: %s is not in the full view\n", d->name, d->params[i].id), ++failures;
@@ -810,6 +821,38 @@ int main(int, char** argv)
                 if (!ui.error().empty()) std::printf("  %s: %s\n", d->name, ui.error().c_str());
                 CHECK(ui.error().empty());
             });
+    }
+
+    // OPENFILTER's curve under a finger: a tap makes a band there, a drag moves it, a second finger makes it narrower or
+    // wider, two quick taps take it away; at the left end it is a cut
+    if (!only || std::strcmp(only, "openfilter") == 0) {
+        cellui::Sections s;
+        CHECK(cellui::readSections("./openfilter_test", s, error));
+        const std::unique_ptr<cell::Descriptor> d = described("./openfilter_test");
+        FakeHost host;
+        for (unsigned i = 0; i < d->paramCount; ++i) host.values[static_cast<int>(i)] = d->params[i].def;
+        CellUi ui(*d, s, host, d->name);
+        ui.tick();
+        const auto value = [&](const char* id) { return host.values[ui.find(id)]; };
+        CellUi::Pointer p;
+        const auto draw = [&](int frames) { for (int i = 0; i < frames; ++i) ui.draw("", 1734, 762, p), p.pressed = false; };
+        const auto down = [&](float x, float y) { p = {}, p.inside = p.down = p.pressed = true, p.x = x, p.y = y, draw(2); };
+        const auto up = [&](int frames) { p = {}, draw(frames); };
+        down(867, 226), up(40);   // the middle, 80 units of 16 to a dB up
+        CHECK(value("b1.on") == 1.0f && std::fabs(value("b1.freq") - 0.5f) < 1e-3f && std::fabs(value("b1.gain") - 5.0f) < 1e-3f);
+        down(867, 226), p.x = 1035.6f, p.y = 306, draw(2);
+        CHECK(value("b2.on") == 0.0f && std::fabs(value("b1.freq") - 0.6f) < 1e-3f && std::fabs(value("b1.gain")) < 1e-3f);
+        const float before = value("b1.q");
+        p.others = {{1235.6f, 306.0f}}, draw(1), p.others = {{1435.6f, 306.0f}}, draw(1);
+        CHECK(value("b1.q") < before - 0.1f && std::fabs(value("b1.freq") - 0.6f) < 1e-3f);
+        p.others.clear(), draw(3);
+        CHECK(std::fabs(value("b1.freq") - 0.6f) < 1e-3f);
+        up(40), down(40, 200), up(40);
+        CHECK(value("b2.on") == 1.0f && value("b2.shape") == 3.0f && value("b2.gain") == 0.0f && value("band") == 2.0f);
+        down(1035.6f, 306), up(3);
+        CHECK(value("b1.on") == 1.0f && value("band") == 1.0f);
+        down(1035.6f, 306), up(3);
+        CHECK(value("b1.on") == 0.0f && value("b1.q") == d->params[ui.find("b1.q")].def && value("b2.on") == 1.0f && ui.error().empty());
     }
 
     // MACHINA: the kit's name opens the list of kits; each of them sets a drum on all sixteen tracks, within its values, and

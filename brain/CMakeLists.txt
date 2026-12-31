@@ -589,6 +589,16 @@ target_link_libraries(fcomp PRIVATE fcdsp)
 # PULTEQ: the Pultec EQP-1A, after consint's Pult-EQ (GPL-3.0); Pultec.hpp is made by Faust, by hand (src/MIXER/PULTEQ/faust.sh)
 twonk_cell(pulteq SOURCES src/MIXER/PULTEQ/main.cpp RACK LUA src/MIXER/PULTEQ/panel.lua PRESETS src/MIXER/PULTEQ/presets.txt)
 set_target_properties(pulteq PROPERTIES CXX_STANDARD 20)
+# OPENFILTER: sixteen bands that can move, after OpenFilter (AGPL-3.0-or-later): its engine (src/MIXER/OPENFILTER/README.md)
+file(GLOB_RECURSE OFDSP_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/MIXER/OPENFILTER/upstream/dsp/*.cpp)
+add_library(ofdsp STATIC ${OFDSP_SOURCES})
+set_target_properties(ofdsp PROPERTIES CXX_STANDARD 20)
+target_include_directories(ofdsp SYSTEM PUBLIC ${CMAKE_SOURCE_DIR}/src/MIXER/OPENFILTER/upstream)
+target_compile_options(ofdsp PRIVATE -O3 -w -fno-math-errno -fno-trapping-math -fcx-limited-range)   # complex products without the look for infinities
+twonk_cell(openfilter SOURCES src/MIXER/OPENFILTER/main.cpp RACK LUA src/MIXER/OPENFILTER/panel.lua PRESETS src/MIXER/OPENFILTER/presets.txt)
+set_target_properties(openfilter PROPERTIES CXX_STANDARD 20)
+target_compile_options(openfilter PRIVATE -O3 -fno-math-errno -fno-trapping-math -fcx-limited-range)
+target_link_libraries(openfilter PRIVATE ofdsp)
 # PS-101: the Eventide Instant Phaser, from its manual and schematic; its rack face in Lua
 twonk_cell(ps101 SOURCES src/MIXER/PS101/main.cpp RACK LUA src/MIXER/PS101/panel.lua PRESETS src/MIXER/PS101/presets.txt)
 # METASONIX: the TX-1, TX-2, TM-1 and TM-7 tube units as netlists solved sample by sample; -O3, which

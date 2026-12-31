@@ -7,7 +7,7 @@ of them. How they sit in a strip is in [MIX](mix.md#the-effects-of-a-strip).
 
 | Category | Effects |
 |---|---|
-| FILTER | [FILTER](#filter), [EQ](#eq), [PULTEQ](#pulteq), [SHER](#sher) |
+| FILTER | [FILTER](#filter), [EQ](#eq), [PULTEQ](#pulteq), [OPENFILTER](#openfilter), [SHER](#sher) |
 | DYNAMICS | [COMP](#comp), [STARDUST](#stardust), [2K2M](#2k2m), [3630](#3630), [BBE 362](#bbe-362), [RIOT](#riot), [ENDLESS](#endless), [FCOMP](#fcomp) |
 | DRIVE | [DRIVE](#drive), [OPENRIG](#openrig), [METASONIX](#metasonix) |
 | MODULATION | [VACMOD](#vacmod), [PS-101](#ps-101), [CHORUZ](#choruz) |
@@ -56,7 +56,7 @@ These are in most effects and mean the same everywhere, so the tables leave them
 
 ### Listening to another track
 
-COMP, 2K2M, 3630, RIOT, FCOMP, SHER, PS-101, CHORUZ and METASONIX can follow another track. Patch it on
+COMP, 2K2M, 3630, RIOT, FCOMP, OPENFILTER, SHER, PS-101, CHORUZ and METASONIX can follow another track. Patch it on
 [ROUTING](mix.md#sidechains).
 
 ### If it gets too much
@@ -131,6 +131,68 @@ it further than you would another.
 preset *The Low Trick*. *Vocal Air* opens a voice, *Wide Air* brightens only the sides of a mix.
 
 More: [pulteq](../brain/cells/pulteq.md).
+
+## OPENFILTER
+
+![OPENFILTER](images/fx-openfilter.png)
+
+[![Listen: OPENFILTER, 303 Vowel](sounds/fx-openfilter.avif)](sounds/fx-openfilter.webm)
+
+The equalizer for exact work: up to sixteen bands, put on the curve with a finger, with the sound drawn behind it. Each band can also
+move with the music: down when its part gets too loud, up when it is too quiet. The white line is what the filters really do, and it
+moves with them. The violet hill is the sound that comes out, the thin line the sound that goes in.
+
+**On the curve**
+
+| Do this | And |
+|---|---|
+| tap an empty place | a band is made there. At the far left or right it is a cut, next to that a shelf, else a bell |
+| drag a band | its frequency and its gain. Cuts and others without a gain get their Q instead |
+| hold it and put a second finger down | fingers apart makes it wide, together narrow |
+| two quick taps on it | takes it away |
+| tap **12 DB** in the corner | shows 6, 12 or 30 dB up and down |
+
+The row under the curve has the sixteen bands. Tap one to have it in hand; the knobs below are then its own.
+
+| Control | What it does |
+|---|---|
+| the ten shapes | bell, shelves, cuts, notch, band pass, tilts, and all pass, which turns the phase only |
+| **FREQ**, **GAIN**, **Q** | where, how much, how narrow |
+| **SLOPE** | how steep a cut or shelf is. WALL is for cuts |
+| **STEREO** to **SIDE** | the band works on both sides, on one, on the middle or on what differs between left and right |
+| **ON**, **LISTEN**, **REMOVE** | off and on again; hear only the band's part of the sound; take it away |
+
+**DYNAMICS** makes the band in hand move:
+
+| Control | What it does |
+|---|---|
+| **STILL**, **DYNAMIC**, **SPECTRAL** | as it is set; the whole band moves; each pitch in it by itself, which finds the ones that ring |
+| **RANGE** | how far it goes at most. The shaded hill shows it. Without a RANGE nothing moves |
+| **THRESHOLD** | from how loud on. AUTO counts from how loud it is on the whole, FIXED in dB |
+| **RATIO**, **KNEE**, **ATTACK**, **RELEASE** | as on a compressor |
+| **ABOVE**, **BELOW** | moves when it is too loud, or when it is too quiet |
+| **OWN**, **SIDECHAIN** | goes by its own sound or by another track |
+| **LEVEL**, **RESONANCE** | SPECTRAL only: by how loud a pitch is, or by how far it sticks out of what is round it |
+
+**UNIT** is for all of it:
+
+| Control | What it does |
+|---|---|
+| **QUALITY** | ZERO DELAY for playing. NATURAL is truer in the top octave, LINEAR leaves the phase alone. Both come later: the display at the top right says by how much, and what it costs |
+| **LINEAR: HOW FINE** | finer lows, and later |
+| **LOOKAHEAD** | the dynamics act before the sound comes. As much later |
+| **AUTO LEVEL** | keeps it about as loud: by the curve, or by listening |
+| **SCALE** | all gains together. 0 % is flat, below that upside down |
+| **BALANCE**, **INVERT** | left against right; the polarity turned over |
+| **DELTA** | hear only what the equalizer changes |
+
+For a kick that has to come through a pad: put it on the pad, take the preset *Kick Digs The Pad*, and patch the kick as its
+sidechain. *De-Ess* tames an S, *303 Tamed* a sharp resonance.
+
+SPECTRAL and LINEAR come tens of milliseconds late and use the most processor time. Use them on tracks that play along, not on what you
+play live.
+
+More: [openfilter](../brain/cells/openfilter.md).
 
 ## SHER
 

@@ -18,7 +18,7 @@ TESTS = test_locks test_xypad test_clockin test_keyarp test_recorder test_keytri
         test_drone test_swarmatron test_proone test_proone_board test_mc202 test_wasp test_pif test_lama test_polyseq test_ton4ble test_additive test_schaltwerk \
         test_2k2m test_spring test_hive test_alienator test_mididecode test_videofx test_cell test_cellui \
         test_cellrack test_alienator_cell test_vacmod_cell test_2k2m_cell test_spring_cell test_bbd \
-        test_inserts_cell test_screens test_synth_cell test_roll test_drop test_grains test_tresonator test_glitch test_openrig test_sher test_tuner test_resonator test_comb test_delay test_riot test_endless test_choruz test_fcomp test_pulteq test_insert_sounds test_slicer test_ps101 test_filter test_metasonix test_lemus test_arcade test_machina test_machina_cell
+        test_inserts_cell test_screens test_synth_cell test_roll test_drop test_grains test_tresonator test_glitch test_openrig test_sher test_tuner test_resonator test_comb test_delay test_riot test_endless test_choruz test_fcomp test_pulteq test_openfilter test_insert_sounds test_slicer test_ps101 test_filter test_metasonix test_lemus test_arcade test_machina test_machina_cell
 
 # These need a ROM that is not in the repository (ROMS.md): left out without it.
 LX_BANKS = $(and $(wildcard ../src/MIXER/LEX224/upstream/native-hall/desktop/runtime.hpp),$(wildcard ../src/MIXER/LEX224/rom/lex224.bank),$(wildcard ../src/MIXER/LEX224/rom/lex224xl.bank))
@@ -366,7 +366,7 @@ comb_test: ../src/MIXER/COMB/main.cpp ../src/MIXER/COMB/upstream/CombFilterDSP.h
 	$(CC) -c -o sections_cb.o $(RACK_DEFS) -DCELL_UI_LUA='"$(abspath ../src/MIXER/COMB/panel.lua)"' -DCELL_PRESETS='"$(abspath ../src/MIXER/COMB/presets.txt)"' ../src/CELLS/runtime/Sections.S
 	$(PROGRAM) $(CXXFLAGS) -O2 -I../src -I../src/CELLS -I../src/CELLS/runtime -I../src/MIXER/COMB/upstream -o $@ ../src/MIXER/COMB/main.cpp ../src/CELLS/runtime/Cell.cpp sections_cb.o -lpthread
 # every insert's own presets, played
-SOUND_CELLS = $(foreach c,riot endless choruz fcomp pulteq filter eq comp drive plate stardust_lpd alienator vacmod tube2k2m drop grains tresonator glitch openrig tuner spring bbd delay ps101 comb resonator metasonix comp3630 bbe362,$(c)_test)
+SOUND_CELLS = $(foreach c,riot endless choruz fcomp pulteq openfilter filter eq comp drive plate stardust_lpd alienator vacmod tube2k2m drop grains tresonator glitch openrig tuner spring bbd delay ps101 comb resonator metasonix comp3630 bbe362,$(c)_test)
 test_insert_sounds: test_insert_sounds.cpp ../src/CELLS/CellHost.cpp ../src/CELLS/CellHost.hpp ../src/CELLS/cell/Abi.hpp $(wildcard ../src/*/*/presets.txt) $(SOUND_CELLS)
 	$(PROGRAM) $(CXXFLAGS) -O2 $(SAN) $(INC) -o $@ test_insert_sounds.cpp ../src/CELLS/CellHost.cpp -lpthread
 
@@ -411,6 +411,20 @@ pulteq_test: $(PQ)/main.cpp $(PQ)/Engine.hpp $(PQ)/Pultec.hpp $(PQ)/Faust.hpp ..
 	$(PROGRAM) $(CXXFLAGS) -std=c++20 -O2 -I../src -I../src/CELLS -I../src/CELLS/runtime -o $@ $(PQ)/main.cpp ../src/CELLS/runtime/Cell.cpp sections_rack_pulteq.o -lpthread
 test_pulteq: test_pulteq.cpp CellRig.hpp ../src/CELLS/CellHost.cpp ../src/CELLS/CellHost.hpp ../src/CELLS/cell/Abi.hpp pulteq_test
 	$(PROGRAM) $(CXXFLAGS) -O2 $(SAN) $(INC) -o $@ test_pulteq.cpp ../src/CELLS/CellHost.cpp -lpthread
+# OPENFILTER: OpenFilter's engine
+OF = ../src/MIXER/OPENFILTER
+OF_SRC = $(wildcard $(OF)/upstream/dsp/*.cpp $(OF)/upstream/dsp/*/*.cpp)
+OF_HDR = $(wildcard $(OF)/upstream/dsp/*.h $(OF)/upstream/dsp/*/*.h)
+OF_OBJ = $(patsubst $(OF)/upstream/%.cpp,ofdspobj/%.o,$(OF_SRC))
+ofdspobj/%.o: $(OF)/upstream/%.cpp $(OF_HDR)
+	@mkdir -p $(@D)
+	$(CXX) -std=c++20 -O3 -w -fno-math-errno -fno-trapping-math -fcx-limited-range -c -o $@ $<
+ofdsp.a: $(OF_OBJ)
+	rm -f $@ && $(AR) rcs $@ $^
+openfilter_test: $(OF)/main.cpp $(OF)/Picture.hpp $(OF)/presets.txt $(OF_HDR) $(CELL_DEPS) sections_rack_openfilter.o ofdsp.a
+	$(PROGRAM) $(CXXFLAGS) -std=c++20 -O2 -isystem $(OF)/upstream -I../src -I../src/CELLS -I../src/CELLS/runtime -o $@ $(OF)/main.cpp ../src/CELLS/runtime/Cell.cpp sections_rack_openfilter.o ofdsp.a -lpthread
+test_openfilter: test_openfilter.cpp CellRig.hpp ../src/CELLS/CellHost.cpp ../src/CELLS/CellHost.hpp ../src/CELLS/cell/Abi.hpp openfilter_test ofdsp.a
+	$(PROGRAM) $(CXXFLAGS) -std=c++20 -O2 $(SAN) $(INC) -isystem $(OF)/upstream -o $@ test_openfilter.cpp ../src/CELLS/CellHost.cpp ofdsp.a -lpthread
 ps101_test: ../src/MIXER/PS101/main.cpp $(CELL_DEPS) sections_rack_ps101.o
 	$(PROGRAM) $(CXXFLAGS) -O2 -I../src -I../src/CELLS -I../src/CELLS/runtime -o $@ ../src/MIXER/PS101/main.cpp ../src/CELLS/runtime/Cell.cpp sections_rack_ps101.o -lpthread
 test_ps101: test_ps101.cpp ../src/CELLS/CellHost.cpp ../src/CELLS/CellHost.hpp ../src/CELLS/cell/Abi.hpp ps101_test
@@ -621,16 +635,16 @@ test_comb: test_comb.cpp ../src/MIXER/COMB/upstream/CombFilterDSP.hpp ../src/CEL
 # the panels: the sections read back, the made panel, the Lua's hooks and drawing
 CELLUI_SRC = ../src/CELLS/CellUi.cpp ../src/CORE/Png.cpp ../libctrlr/src/ctrlr.cpp
 CELLUI_INC = -DCTRLR_STATIC -I../libctrlr/include -isystem $(CHIP_TP)/json -isystem $(CHIP_TP)/lua
-test_cellui: test_cellui.cpp machina_test valve_test pro600_test dexed_test modular_test $(CELLUI_SRC) ../src/CELLS/CellUi.hpp ../libctrlr/include/ctrlr/ctrlr.hpp lua.a stardust_lpd_test alienator_test tresonator_test glitch_test openrig_test sher_test tuner_test resonator_test comb_test delay_test riot_test endless_test choruz_test fcomp_test pulteq_test ps101_test metasonix_test tube2k2m_test comp3630_test bbe362_test bbd_test filter_test spring_test stardust_rack_test drive_test vacmod_test drop_test grains_test eq_test comp_test plate_test $(if $(QV_ROM),quadraverb_test) $(if $(LX_BANKS),lex224_test) $(if $(JD_ROM),jd990_test) $(if $(M1_HERE),korgm1_test) $(if $(VC_ROM),virusc_test)
+test_cellui: test_cellui.cpp machina_test valve_test pro600_test dexed_test modular_test $(CELLUI_SRC) ../src/CELLS/CellUi.hpp ../libctrlr/include/ctrlr/ctrlr.hpp lua.a stardust_lpd_test alienator_test tresonator_test glitch_test openrig_test sher_test tuner_test resonator_test comb_test delay_test riot_test endless_test choruz_test fcomp_test pulteq_test openfilter_test ps101_test metasonix_test tube2k2m_test comp3630_test bbe362_test bbd_test filter_test spring_test stardust_rack_test drive_test vacmod_test drop_test grains_test eq_test comp_test plate_test $(if $(QV_ROM),quadraverb_test) $(if $(LX_BANKS),lex224_test) $(if $(JD_ROM),jd990_test) $(if $(M1_HERE),korgm1_test) $(if $(VC_ROM),virusc_test)
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) $(CELLUI_INC) -I../src/CELLS/runtime -isystem ../src/99E/MODULAR/fv1/upstream -o $@ test_cellui.cpp $(CELLUI_SRC) ../src/CELLS/runtime/Cell.cpp lua.a -lpthread
 
 # the rack finds the cell where the app would: cells/stardust_lpd (TWONK_CELLS=./cells)
 CELLRACK_SRC = ../src/CELLS/CellRack.cpp ../src/CELLS/SynthCell.cpp $(SYNTH_UNITS) ../src/LOOP/LoopCell.cpp ../src/MIXER/ChannelMixer.cpp ../src/MIXER/ExternalLoop.cpp ../src/AUDIO/LevelMeter.cpp ../src/CELLS/CellCatalog.cpp ../src/CELLS/CellHost.cpp ../src/CORE/Parameters.cpp ../src/MIXER/Effects.cpp ../src/MIXER/EQ/Equalizer.cpp ../src/MIXER/COMP/Compressor.cpp $(CELLUI_SRC)
-test_insert_presets: test_insert_presets.cpp ../src/MIXER/InsertPresets.cpp ../src/MIXER/InsertPresets.hpp $(CELLRACK_SRC) resonator_test comb_test filter_test glitch_test openrig_test delay_test riot_test endless_test choruz_test fcomp_test pulteq_test sher_test spring_test bbd_test ps101_test metasonix_test comp3630_test bbe362_test $(if $(QV_ROM),quadraverb_test) $(if $(LX_BANKS),lex224_test) $(if $(JD_ROM),jd990_test) $(if $(M1_HERE),korgm1_test) $(if $(VC_ROM),virusc_test) lua.a
+test_insert_presets: test_insert_presets.cpp ../src/MIXER/InsertPresets.cpp ../src/MIXER/InsertPresets.hpp $(CELLRACK_SRC) resonator_test comb_test filter_test glitch_test openrig_test delay_test riot_test endless_test choruz_test fcomp_test pulteq_test openfilter_test sher_test spring_test bbd_test ps101_test metasonix_test comp3630_test bbe362_test $(if $(QV_ROM),quadraverb_test) $(if $(LX_BANKS),lex224_test) $(if $(JD_ROM),jd990_test) $(if $(M1_HERE),korgm1_test) $(if $(VC_ROM),virusc_test) lua.a
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) $(CELLUI_INC) -o $@ test_insert_presets.cpp ../src/MIXER/InsertPresets.cpp $(CELLRACK_SRC) lua.a -lpthread
 
-test_cellrack: test_cellrack.cpp valve_test pro600_test dexed_test modular_test $(if $(JD_ROM),jd990_test) $(if $(M1_HERE),korgm1_test) $(if $(VC_ROM),virusc_test) $(CELLRACK_SRC) ../src/CELLS/CellMidi.hpp ../src/CELLS/CellRack.hpp ../src/CELLS/CellHost.hpp ../src/CELLS/CellUi.hpp ../src/CELLS/cell/Abi.hpp ../src/LOOP/LoopCell.hpp stardust_lpd_test alienator_test vacmod_test tube2k2m_test spring_test bbd_test drop_test grains_test tresonator_test glitch_test openrig_test sher_test tuner_test delay_test riot_test endless_test choruz_test fcomp_test pulteq_test $(INSERT_CELLS) lua.a
-	mkdir -p cells && cp stardust_lpd_test cells/stardust_lpd && cp alienator_test cells/alienator && cp vacmod_test cells/vacmod && cp tube2k2m_test cells/tube2k2m && cp spring_test cells/spring && cp bbd_test cells/bbd && cp drop_test cells/drop && cp grains_test cells/grains && cp tresonator_test cells/tresonator && cp glitch_test cells/glitch && cp openrig_test cells/openrig && cp sher_test cells/sher && cp tuner_test cells/tuner && cp delay_test cells/delay && cp riot_test cells/riot && cp endless_test cells/endless && cp choruz_test cells/choruz && cp fcomp_test cells/fcomp && cp pulteq_test cells/pulteq \
+test_cellrack: test_cellrack.cpp valve_test pro600_test dexed_test modular_test $(if $(JD_ROM),jd990_test) $(if $(M1_HERE),korgm1_test) $(if $(VC_ROM),virusc_test) $(CELLRACK_SRC) ../src/CELLS/CellMidi.hpp ../src/CELLS/CellRack.hpp ../src/CELLS/CellHost.hpp ../src/CELLS/CellUi.hpp ../src/CELLS/cell/Abi.hpp ../src/LOOP/LoopCell.hpp stardust_lpd_test alienator_test vacmod_test tube2k2m_test spring_test bbd_test drop_test grains_test tresonator_test glitch_test openrig_test sher_test tuner_test delay_test riot_test endless_test choruz_test fcomp_test pulteq_test openfilter_test $(INSERT_CELLS) lua.a
+	mkdir -p cells && cp stardust_lpd_test cells/stardust_lpd && cp alienator_test cells/alienator && cp vacmod_test cells/vacmod && cp tube2k2m_test cells/tube2k2m && cp spring_test cells/spring && cp bbd_test cells/bbd && cp drop_test cells/drop && cp grains_test cells/grains && cp tresonator_test cells/tresonator && cp glitch_test cells/glitch && cp openrig_test cells/openrig && cp sher_test cells/sher && cp tuner_test cells/tuner && cp delay_test cells/delay && cp riot_test cells/riot && cp endless_test cells/endless && cp choruz_test cells/choruz && cp fcomp_test cells/fcomp && cp pulteq_test cells/pulteq && cp openfilter_test cells/openfilter \
 	    && cp filter_test cells/filter && cp eq_test cells/eq && cp comp_test cells/comp && cp drive_test cells/drive && cp plate_test cells/plate
 	$(if $(JD_ROM),cp jd990_test cells/jd990,rm -f cells/jd990)
 	$(if $(M1_HERE),cp korgm1_test cells/korgm1,rm -f cells/korgm1)
@@ -765,7 +779,7 @@ test_ctrlr: test_ctrlr.cpp ../libctrlr/src/ctrlr.cpp ../libctrlr/include/ctrlr/c
 clean:
 	rm -rf cells synthcells seqcells obj jd_obj
 	rm -f stardust_rack_test sections_rack_*.o
-	rm -rf fcdspobj fcdsp.a fcomp_tables fcomp_tables.out fcomp_test test_fcomp sections_fc.o pulteq_test test_pulteq
+	rm -rf fcdspobj fcdsp.a fcomp_tables fcomp_tables.out fcomp_test test_fcomp sections_fc.o pulteq_test test_pulteq ofdspobj ofdsp.a openfilter_test test_openfilter
 	rm -f test_jd990 jd990_test jd990.a sections_jd.o rom_jd.o
 	rm -f test_tr707 tr707_test sections_t7.o rom_t7.o
 	rm -f test_hr16b hr16b_test sections_hr16b.o rom_hr16b.o test_r100 r100_test sections_r100.o rom_r100.o
