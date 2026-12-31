@@ -274,7 +274,8 @@ private:
     bool look(int some)
     {
         if (!traces) return false;
-        const std::uint32_t asks = traces[0].asked.load(std::memory_order_relaxed);
+        std::uint32_t asks = 0;   // of any: the panel asks for a curve only when there is a new one, for the spectrum always
+        for (int t = 0; t < cell::maxTraces; ++t) asks += traces[t].asked.load(std::memory_order_relaxed);
         if (asks != asked) asked = asks, lookedAt = now();
         if (!seen()) return false;
         const double t = now();

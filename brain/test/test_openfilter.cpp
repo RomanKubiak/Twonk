@@ -199,9 +199,21 @@ int main()
         for (int i = 0; i < 12; ++i) { Sound t(0.1); sine(t, 1000, 0.5); r.host.trace(0, 0, row.data(), cell::tracePoints), r.run(t), std::this_thread::sleep_for(std::chrono::milliseconds(25)); }
         CHECK(meters()[5] != before);
         CHECK(r.host.trace(0, 4, row.data(), cell::tracePoints) == 512);
-        const auto most = std::max_element(row.begin(), row.begin() + 256);
-        const double where = static_cast<double>(most - row.begin()) / 255.0;
+        const auto top = std::max_element(row.begin(), row.begin() + 256);
+        const float most[1] = {*top};
+        const double where = static_cast<double>(top - row.begin()) / 255.0;
         std::printf("the spectrum: %.1f dB at %.0f Hz\n", static_cast<double>(*most), 20.0 * std::pow(1000.0, where));
+        // the panel asks for nothing but the spectrum while the curve stands still: it goes on, for as long as that
+        std::vector<float> last(row);
+        int stood = 0;
+        for (int i = 0; i < 60; ++i) {
+            Sound t(0.05);
+            sine(t, i % 2 ? 3000 : 300, 0.5), r.run(t), std::this_thread::sleep_for(std::chrono::milliseconds(45));
+            CHECK(r.host.trace(0, 4, last.data(), cell::tracePoints) == 512);
+            stood = last == row ? stood + 1 : 0, row = last;
+            if (stood > 6) break;
+        }
+        CHECK(stood <= 6);
         CHECK(std::fabs(where - place(1000)) < 0.01 && near(static_cast<double>(*most), -6.0, 1.5));
     }
     { r.fresh(); for (int b = 1; b < 9; ++b) r.set("b" + std::to_string(b) + ".on", 1), r.set("b" + std::to_string(b) + ".gain", 20); Sound s(0.5); r.run(s); CHECK(peak(s.l, 0, 0.5) < 1e-6); }
