@@ -98,6 +98,8 @@ add_executable(twonk
     src/ACID/LAMA/Voices.cpp
     src/ACID/LAMA/Faces.cpp
     src/ACID/LAMA/LamaPanel.cpp
+    src/ACID/VCS3/Vcs3.cpp
+    src/ACID/VCS3/Vcs3Panel.cpp
     src/ACID/MC202/Mc202.cpp
     src/ACID/MC202/Mc202Panel.cpp
     src/ACID/PIF/Pif.cpp
@@ -485,6 +487,7 @@ twonk_cell(laika SOURCES src/ACID/LAIKA/main.cpp src/ACID/LAIKA/Laika.cpp src/NO
 file(GLOB LAMA_VOICES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/ACID/LAMA/voices/*.voice)   # carried in Voices.cpp by .incbin
 set_property(SOURCE src/ACID/LAMA/Voices.cpp APPEND PROPERTY OBJECT_DEPENDS "${LAMA_VOICES}")
 twonk_cell(lama SOURCES src/ACID/LAMA/main.cpp src/ACID/LAMA/Lama.cpp src/ACID/LAMA/Voices.cpp src/NOTES/StepSeq.cpp)
+twonk_cell(vcs3 SOURCES src/ACID/VCS3/main.cpp src/ACID/VCS3/Vcs3.cpp src/NOTES/StepSeq.cpp)
 # the LOOP page's SLICER (after INTERSECT, GPL-3.0): its kit in the shared memory, cell/Slicer.hpp
 twonk_cell(slicer SOURCES src/LOOP/SLICER/main.cpp)
 # the NOTES page's sequencers, as cells (src/CELLS/runtime/SeqProcessor.hpp): one process for each on the page.

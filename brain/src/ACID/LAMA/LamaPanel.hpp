@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Lama.hpp"
+#include "ACID/NeonSteps.hpp"
 #include "CELLS/SynthCell.hpp"
 #include "UI/Widgets/Keyboard.hpp"
 #include "UI/Widgets/Neon.hpp"
@@ -43,7 +44,6 @@ private:
     void knob(int control, float x, float y, float r, ImU32 colour, float room = 0.0f);
     void pick(int control, float x, float y, float w, float h, ImU32 colour);   ///< a switch: its name over it, a tap its next position
     void keyboard(float x, float y, float w, float h);
-    void sequencer(ImVec2 pos, ImVec2 size);
     void choosePreset(int k);
 
     Engine& engine;
@@ -54,8 +54,7 @@ private:
     int heldKey = -1;
     bool padHeld = false;
     int preset = 0;                      ///< the one last chosen
-    std::array<double, 16> jumped{};
-    int painting = -1;                   ///< the sequencer's page whose bars are drawn over
+    NeonSteps<Lama> lower;               ///< his sequencer
     // what the picture shows, a little behind what is sung
     float vowel = 0.5f, pitch = 48.0f, level = 0.0f, open = 0.0f, third = 0.0f;
     int trick = 0;

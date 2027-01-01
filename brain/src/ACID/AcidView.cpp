@@ -22,6 +22,7 @@ constexpr const char* what[synths::poly] = {
     "a Soviet toy transistor organ: one note, three registers",
     "an ARP Odyssey's sections built from the PIF's Soviet parts",
     "a singing monk with a vowel pad, on acid: filter, choir, glitch and echo",
+    "the EMS VCS3 of 1969: three oscillators and a board of pins that joins everything",
 };
 }
 
@@ -33,6 +34,7 @@ AcidView::AcidView(Tb303View& t, Engine& engine, Parameters& params) : tb303(t),
         wasps[k] = std::make_unique<WaspPanel>(engine, params, i);
         pifs[k] = std::make_unique<PifPanel>(engine, params, i);
         lamas[k] = std::make_unique<LamaPanel>(engine, params, i);
+        vcs3s[k] = std::make_unique<Vcs3Panel>(engine, params, i);
     }
     // open on it (screenshots): the parameters are not there yet
     if (std::getenv("TWONK_ACID_PROONE")) wanted = "PRO-ONE";
@@ -41,6 +43,8 @@ AcidView::AcidView(Tb303View& t, Engine& engine, Parameters& params) : tb303(t),
     if (std::getenv("TWONK_ACID_PIF")) wanted = "PIF";
     if (std::getenv("TWONK_ACID_LAIKA")) wanted = "LAIKA";
     if (std::getenv("TWONK_ACID_LAMA")) wanted = "ACID LAMA";
+    if (std::getenv("TWONK_ACID_VCS3")) wanted = "VCS3";
+    if (std::getenv("TWONK_VCS3_SEQ")) sequencer[synths::vcs3].fill(true);
     if (std::getenv("TWONK_LAMA_SEQ")) sequencer[synths::lama].fill(true);
     if (std::getenv("TWONK_PIF_SEQ")) sequencer[synths::pif].fill(true), sequencer[synths::laika].fill(true);
     if (std::getenv("TWONK_PROONE_SEQ")) sequencer[synths::proOne].fill(true);
@@ -107,7 +111,7 @@ void AcidView::draw(ImVec2 pos, ImVec2 size)
         for (int k = 0; k < synths::poly; ++k) {
             int n = 0;
             for (int i = 0; i < synths::each; ++i) n += synths::here(k, i) ? 1 : 0;
-            const char* const kind[synths::poly] = {"PRO-ONE", "WASP", russian ? "ПИФ" : "PIF", russian ? "ЛАЙКА" : "LAIKA", "ACID LAMA"};
+            const char* const kind[synths::poly] = {"PRO-ONE", "WASP", russian ? "ПИФ" : "PIF", russian ? "ЛАЙКА" : "LAIKA", "ACID LAMA", "VCS3"};
             kinds.push_back({kind[k], std::string(what[k]) + (n > 0 ? "  -  " + std::to_string(n) + " here" : "") + (n == synths::each ? ", as many as there can be" : ""), n < synths::each});
         }
         const std::string title = "ADD A SYNTH  -  up to " + std::to_string(synths::each) + " of each";
@@ -150,6 +154,10 @@ void AcidView::drawSynth(Which w, ImVec2 at, ImVec2 room)
     case synths::lama:
         if (seq) recordRow(owner, engine.lama(w.index), at, room);
         lamas[i]->draw(at, room, seq);
+        break;
+    case synths::vcs3:
+        if (seq) recordRow(owner, engine.vcs3(w.index), at, room);
+        vcs3s[i]->draw(at, room, seq);
         break;
     default:
         if (seq) w.kind == synths::laika ? recordRow(owner, engine.laika(w.index), at, room) : recordRow(owner, engine.pif(w.index), at, room);

@@ -58,6 +58,9 @@ public:
     /// @brief A round knob in dots, its name over it and @p text under it, @p v 0..1. @return whether it was turned; two taps
     ///        put it at @p def.
     bool knob(const char* id, const char* label, const std::string& text, float x, float y, float r, ImU32 c, float& v, float def, float room = 0.0f) const;   // room: how wide its words may be
+    /// @brief A knob's touches without its picture: drawn up or down over @p reach units (from one end to the other), the
+    ///        wheel, two taps for @p def. @p held: whether a finger is on it. @return whether it was turned.
+    bool turn(const char* id, float x, float y, float r, float& v, float def, float reach, bool& held) const;
     /// @brief A bar to draw along. @return whether it was moved.
     bool bar(const char* id, const std::string& label, float x, float y, float w, float h, ImU32 c, float& v) const;
     /// @brief Dark lines a pixel high, every fourth pixel, @p alpha dark (0..1): a tube's picture.

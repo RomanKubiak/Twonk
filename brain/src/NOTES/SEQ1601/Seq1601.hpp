@@ -55,13 +55,15 @@ public:
         moreSynths = fx1 + fxlines::count,                        ///< the ACID and POLY pages' synths past the first of each kind (Synths.hpp)
         rack1 = moreSynths + synths::more,                        ///< the 99€ page's modular rack, on its MIDI channel 1 (to 4)
         lama1 = rack1 + e99::channels,                            ///< the ACID page's Acid Lamas
-        targetCount = lama1 + synths::each
+        vcs31 = lama1 + synths::each,                             ///< and its VCS3s
+        targetCount = vcs31 + synths::each
     };
     /// @brief The target of a synth that comes and goes: @p kind a synths::Kind, @p index from 0.
     static constexpr int synthTarget(int kind, int index)
     {
         if (kind == synths::lama) return lama1 + index;
-        constexpr int first[synths::kinds] = {proOne1, wasp, pif, laika, lama1, poly};
+        if (kind == synths::vcs3) return vcs31 + index;
+        constexpr int first[synths::kinds] = {proOne1, wasp, pif, laika, lama1, vcs31, poly};
         return index > 0 ? moreSynths + synths::moreOf(kind, index) : first[kind];
     }
     /// @brief The other way round: which synth @p target is, kind -1 when it is none that comes and goes.

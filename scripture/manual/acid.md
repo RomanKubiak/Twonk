@@ -2,7 +2,7 @@
 
 [Manual](README.md) · before: [DRUMS](drums.md) · next: [POLY](poly.md)
 
-ACID is for one note at a time: basslines, leads, squelches. Four TB-303s and an MC-202 are always here. You can add five kinds of
+ACID is for one note at a time: basslines, leads, squelches. Four TB-303s and an MC-202 are always here. You can add six kinds of
 other synth, up to four of each. Every one has its own sequencer and its own strip on the [mixer](mix.md).
 
 ![Four 303s, each with its own pattern](images/acid.png)
@@ -300,6 +300,52 @@ Beside the name is what a note begins with: **VOWEL** (nothing), **LA**, **BA** 
 | **SPACE** | CHORUS, and ECHO with TIME, CLOCK and BACK (how often it comes back) |
 | **OUT** | VOLUME. The button says AWAKE or ASLEEP: that is the power switch |
 
+### VCS3
+
+![The VCS3, its pins lit by what goes through them](images/acid-vcs3.png)
+
+After the EMS synthesizer of 1969. Nothing in it is joined to anything until you put a **pin** in the board: each row is
+something that comes out, each column a place it can go. It makes basses and leads, and also wind, sirens and machines that play by
+themselves. There are 22 presets: `<` and `>` go through them, and a tap on the name puts a changed one back.
+
+A first sound of your own:
+
+1. Go to the last preset, **ALL PINS OUT**. It is silent.
+2. Tap the hole where row **OSC1 RAMP** meets column **H** (the filter).
+3. Pin **FILTER** to **B** (output 1). Now it drones.
+4. Pin **IN1 KEYS** to **I** (oscillator 1's frequency). Now the keys play it.
+5. Take the pin out of FILTER and B. Put one from **FILTER** to **D** (the envelope shaper) and one from **ENV SIGNL** to **B**. Now
+   each key starts and ends a note.
+
+| On the board | What it does |
+|---|---|
+| a tap on a hole | puts a pin in, or takes it out |
+| drawing a pin | moves it to another hole. Let go off the board to take it out |
+| **FULL**, **35 %**, **8 %** | which pin you put in: how much it lets through. Use the weak ones for vibrato |
+| a lit row | something is coming out of it. The light goes on up the column from each pin |
+
+| Part | What it does |
+|---|---|
+| **OSCILLATOR 1, 2, 3** | FREQ, SHAPE and a level for each of two waves. The third is slow and good for moving things. Tap the number under a FREQ dial to put it on the nearest note |
+| **FILTER / OSCILLATOR** | FREQ and RESPONSE. Far to the right it whistles by itself, and the keys can play that too: pin IN1 KEYS to N |
+| **RING MOD** | multiplies what is in E and F: bells and robots |
+| **ENVELOPE SHAPER** | ATTACK, ON, DECAY, and OFF: how long until it starts again by itself. At the end it is MANUAL and waits for a key |
+| **TRAPEZOID**, **SIGNAL** | the shaper as a voltage (row 11, for the filter for example) and the sound that went through it (row 12) |
+| **REVERBERATION** | a spring. MIX from dry to all spring |
+| **NOISE GENERATOR** | COLOUR from low to high |
+| **INPUT LEVEL** | 1 is the keys: IN TUNE at 5, other positions stretch the octaves. 2 is how hard you play |
+| **OUTPUT FILTER**, **MUTE** | tone and mute for the two outputs |
+| the meter | shows what is pinned to column A |
+| **ATTACK**, the stick | the red button starts the shaper. The stick moves what rows 15 and 16 are pinned to, as far as RANGE says |
+| **CH.1**, **CH.2** | level and place of the two outputs |
+| the top | OCTAVE, TRIGGER (whether a slide starts a new note), WHEEL TO, GLIDE, DRIFT (how far it goes out of tune), VOLUME |
+
+It may go on sounding when no key is held. That is how it is pinned: turn VOLUME down, tap MUTE or take the pin out of B and C.
+
+![The VCS3 over its sequencer](images/acid-vcs3-sequencer.png)
+
+[![Listen: VCS3, in circles, tin bells, a UFO](sounds/acid-vcs3.avif)](sounds/acid-vcs3.webm)
+
 ## The keyboard and its arpeggiator
 
 Under **KEYS** the synth has a keyboard, with `<` and `>` to move it. The row above is an arpeggiator. The same row is over the
@@ -317,8 +363,8 @@ other keyboards of the brain.
 
 ## The step sequencer
 
-The five synths to add share a sequencer: 16 steps with a knob each, and three pages (A, B, C) of those knobs. A page can play the pitch, or
-move any other knob of the synth. The LAMA draws his as bars, and his labels differ a little.
+The six synths to add share a sequencer: 16 steps with a knob each, and three pages (A, B, C) of those knobs. A page can play the pitch, or
+move any other knob of the synth. The LAMA and the VCS3 draw theirs as bars, and the labels differ a little.
 
 | Control | What it does |
 |---|---|
@@ -361,4 +407,4 @@ synth whose tab you see.
 
 More: [the 303s' patterns](../brain/tb303.md) · [arpeggiator](../brain/arp.md) · [recording](../brain/recording.md) ·
 [PRO-ONE](../brain/cells/proone.md) · [WASP](../brain/cells/wasp.md) · [PIF](../brain/cells/pif.md) ·
-[LAIKA](../brain/cells/laika.md) · [ACID LAMA](../brain/cells/lama.md)
+[LAIKA](../brain/cells/laika.md) · [ACID LAMA](../brain/cells/lama.md) · [VCS3](../brain/cells/vcs3.md)

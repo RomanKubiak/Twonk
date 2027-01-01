@@ -11,7 +11,7 @@
 //   set ID VALUE        at BEAT ID VALUE       ramp BEAT ID VALUE (from its last value or ramp, in a straight line)
 //   note BEAT LENGTH KEY VELOCITY [CHANNEL]      midi BEAT B0 B1 B2
 //   patch ID=VALUE ...  the modular's, as its patches.lua has them; a value that begins with a letter is a cable
-//   preset NAME         an acid lama's or a chip's       voice N NAME   drums: voice N plays that preset (or #M: model M as it starts); its KEY is N
+//   preset NAME         an acid lama's, a vcs3's or a chip's       voice N NAME   drums: voice N plays that preset (or #M: model M as it starts); its KEY is N
 //   step N KEY OCTAVE ACCENT SLIDE GATE          tb303's pattern
 #include "ACID/MC202/Mc202.hpp"
 #include "ACID/TB303/Tb303.hpp"
@@ -146,8 +146,8 @@ template <class S, class C> struct Acid final : Source {
     void note(int key, int velocity, int, unsigned) override { velocity ? synth.noteOn(key, velocity) : synth.noteOff(key); }
     void preset(const std::string& name) override
     {
-        if constexpr (std::is_same_v<S, Lama>) {
-            for (const Lama::Preset& p : Lama::presets())
+        if constexpr (std::is_same_v<S, Lama> || std::is_same_v<S, Vcs3>) {
+            for (const auto& p : S::presets())
                 if (name == p.name) {
                     for (const auto& [c, v] : p.values) synth.set(c, v);
                     return;
@@ -163,8 +163,8 @@ template <class S, class C> struct Acid final : Source {
             for (int k = 0; k < std::min(s.positions, 8); ++k) names += std::string(k ? " | " : "") + S::positionName(c, k);
             row(s.key, 0, s.positions ? static_cast<float>(s.positions - 1) : 1.0f, s.def, names);
         }
-        if constexpr (std::is_same_v<S, Lama>)
-            for (const Lama::Preset& p : Lama::presets()) std::printf("preset %s\n", p.name);
+        if constexpr (std::is_same_v<S, Lama> || std::is_same_v<S, Vcs3>)
+            for (const auto& p : S::presets()) std::printf("preset %s\n", p.name);
     }
     void render(float* l, float* r, const cell::Transport& t) override
     {
@@ -403,6 +403,7 @@ std::unique_ptr<Source> source(const std::string& kind, const std::string& name)
         if (name == "pif") return std::make_unique<Acid<Pif, SynthCell<Pif>>>("pif", false);
         if (name == "laika") return std::make_unique<Acid<Laika, SynthCell<Laika>>>("laika", false);
         if (name == "lama") return std::make_unique<Acid<Lama, SynthCell<Lama>>>("lama", false);
+        if (name == "vcs3") return std::make_unique<Acid<Vcs3, SynthCell<Vcs3>>>("vcs3", false);
     }
     fail("nothing called " + kind + " " + name);
 }

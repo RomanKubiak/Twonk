@@ -161,24 +161,31 @@ int Neon::stepper(const char* id, const std::string& word, float x, float y, flo
     return !tapped ? 0 : left ? -1 : 1;
 }
 
-bool Neon::knob(const char* id, const char* label, const std::string& text, float x, float y, float r, ImU32 c, float& v, float def, float room) const
+bool Neon::turn(const char* id, float x, float y, float r, float& v, float def, float reach, bool& held) const
 {
-    if (wide != 1.0f) return round(x).knob(id, label, text, x, y, r, c, v, def, room * wide);
-    if (room <= 0.0f) room = r * 3.2f;
     ImGui::SetCursorScreenPos(at(x - r * 1.25f, y - r * 1.25f));
     ImGui::InvisibleButton(id, ImVec2(px(r * 2.5f), px(r * 2.5f)));
     float dy = 0.0f;
     bool turned = false;
-    const bool held = ImGui::IsItemActive();
+    held = ImGui::IsItemActive();
     if (held) dy = ImGui::GetIO().MouseDelta.y;
     else if (const touch::Finger* f = touch::drag()) dy = f->delta.y;
     if (ImGui::IsItemHovered() && ImGui::GetIO().MouseWheel != 0.0f) dy = -ImGui::GetIO().MouseWheel * px(4.0f);
     if (dy != 0.0f) {
-        const float to = std::clamp(v - dy / std::max(1.0f, px(260.0f)), 0.0f, 1.0f);
+        const float to = std::clamp(v - dy / std::max(1.0f, px(reach)), 0.0f, 1.0f);
         turned = to != v;
         v = to;
     }
     if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && v != def) v = def, turned = true;
+    return turned;
+}
+
+bool Neon::knob(const char* id, const char* label, const std::string& text, float x, float y, float r, ImU32 c, float& v, float def, float room) const
+{
+    if (wide != 1.0f) return round(x).knob(id, label, text, x, y, r, c, v, def, room * wide);
+    if (room <= 0.0f) room = r * 3.2f;
+    bool held = false;
+    const bool turned = turn(id, x, y, r, v, def, 260.0f, held);
     // a ring of dots, lit as far as it is turned
     constexpr int dots = 15;
     for (int k = 0; k < dots; ++k) {

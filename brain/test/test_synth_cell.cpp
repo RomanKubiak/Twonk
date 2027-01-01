@@ -57,6 +57,7 @@ void bendOf(ProOne& s, float v) { s.bend.store(v); }
 void bendOf(Wasp& s, float v) { s.midiBend.store(v); }
 void bendOf(Laika& s, float v) { s.midiBend.store(v); }
 void bendOf(Lama& s, float v) { s.midiBend.store(v); }
+void bendOf(Vcs3& s, float v) { s.midiBend.store(v); }
 void bendOf(Pif&, float) {}
 
 template <class S, class C> void same(C& there, const char* who)
@@ -185,6 +186,8 @@ void memory()
     const unsigned version = p.memoryVersion();
     a = b, a1 = b1, a2 = b2;
     const int pid = p.cell()->pid();
+    ck(who, "it has a process to kill", pid > 1);
+    if (pid <= 1) return;   // 0 or -1 would be this test, or everything
     ::kill(pid, SIGKILL);
     waitFor(p, [&] { return !p.cell()->live(); }, 2000);
     ck(who, "silent while it is down", !block(p, n++, l.data(), r.data()));
@@ -206,6 +209,7 @@ int main()
     { SynthCell<Pif> s("pif", "pif"); same<Pif>(s, "pif"); }
     { SynthCell<Laika> s("laika", "laika"); same<Laika>(s, "laika"); }
     { SynthCell<Lama> s("lama", "lama"); same<Lama>(s, "lama"); }
+    { SynthCell<Vcs3> s("vcs3", "vcs3"); same<Vcs3>(s, "vcs3"); }
     memory();
     std::printf("%s\n", failures ? "FAILED" : "all ok");
     return failures ? 1 : 0;

@@ -6,6 +6,7 @@
 #include "PROONE/ProOnePanel.hpp"
 #include "CELLS/Synths.hpp"
 #include "TB303/Tb303View.hpp"
+#include "VCS3/Vcs3Panel.hpp"
 #include "UI/View.hpp"
 #include "WASP/WaspPanel.hpp"
 #include "UI/Widgets/DeviceTabs.hpp"
@@ -19,7 +20,7 @@
 /// @brief The ACID page: a tab for each instrument, and what is under it.
 
 /// @brief The ACID page: the four 303s on one page and the MC-202, which are always there, and as many
-///        Pro-Ones, Wasps, PIFs, Laikas and Acid Lamas as were added (Synths.hpp), a tab each.
+///        Pro-Ones, Wasps, PIFs, Laikas, Acid Lamas and VCS3s as were added (Synths.hpp), a tab each.
 class AcidView : public View {
 public:
     /// @brief Over the 303s' page, the engine and the parameters (none owned).
@@ -57,6 +58,7 @@ private:
     std::array<std::unique_ptr<WaspPanel>, synths::each> wasps;
     std::array<std::unique_ptr<PifPanel>, synths::each> pifs;   ///< the PIF's and the Laika's of each number
     std::array<std::unique_ptr<LamaPanel>, synths::each> lamas;
+    std::array<std::unique_ptr<Vcs3Panel>, synths::each> vcs3s;
     Which which;
     widgets::DeviceTabs tabs;
     std::string wanted;                 ///< a name to select at the first draw (screenshots)

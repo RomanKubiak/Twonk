@@ -168,6 +168,10 @@ example('acid-lama-singers', 'acid', 'ACID LAMA', 'THE SINGERS', 'soprano, tenor
         dict(label='TENOR ON THE FLOOR', seconds=3.6, score=['play acid lama', 'preset TENOR ON THE FLOOR'] + notes('A3 1, C4 .5, D4 .5, E4 3')),
         dict(label='BASEMENT GROWL', seconds=3.0, score=['play acid lama', 'preset BASEMENT GROWL'] + notes('E2 .5, E2 .5, G2 .5, E2 2.5')),
         dict(label='BURNING SCREAM', seconds=2.8, score=['play acid lama', 'preset BURNING SCREAM'] + notes('E3 1, G3 2.5')), cell='lama')
+example('acid-vcs3', 'acid', 'VCS3', 'VCS3', 'in circles, tin bells, a UFO', 138,
+        dict(label='RUNNING IN CIRCLES', seconds=5.2, score=['play acid vcs3', 'preset RUNNING IN CIRCLES'] + notes(','.join(['E3 .25, G3 .25, A3 .25, G3 .25, D4 .25, C4 .25, D4 .25, E4 .25'] * 6))),
+        dict(label='TIN BELLS', seconds=5.5, score=['play acid vcs3', 'preset TIN BELLS'] + notes('E4 1, B3 1, G4 1.5, D4 1, A3 1, E3 4')),
+        dict(label='UFO PARKING', seconds=5.5, score=['play acid vcs3', 'preset UFO PARKING', 'ramp 0 stickx .5', 'ramp 3 stickx .7', 'ramp 6 stickx .25', 'ramp 9 stickx .8', 'ramp 12 stickx .5'] + notes('- 1')), cell='vcs3')
 
 # ---- POLY ---------------------------------------------------------------------------------------------------------------
 

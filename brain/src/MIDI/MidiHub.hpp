@@ -57,13 +57,15 @@ public:
     static constexpr int moreSynthsOut = fxOut + fxlines::count;
     static constexpr int rackOut = moreSynthsOut + synths::more;   ///< The 99€ page's modular rack: every message, channels 1-16.
     static constexpr int lamaOut = rackOut + 1;   ///< The ACID page's Acid Lamas, one each.
+    static constexpr int vcs3Out = lamaOut + synths::each;   ///< Its VCS3s, one each.
     /// @brief How many destination numbers there are; the hub keeps a port for each.
-    static constexpr int allDestinations = lamaOut + synths::each;
+    static constexpr int allDestinations = vcs3Out + synths::each;
     /// @brief The destination of synth @p index (from 0) of @p kind (synths::Kind), of those that come and go.
     static constexpr int synthOut(int kind, int index)
     {
         if (kind == synths::lama) return lamaOut + index;
-        constexpr int first[synths::kinds] = {proOneOut, waspOut, pifOut, laikaOut, lamaOut, polyOut};
+        if (kind == synths::vcs3) return vcs3Out + index;
+        constexpr int first[synths::kinds] = {proOneOut, waspOut, pifOut, laikaOut, lamaOut, vcs3Out, polyOut};
         return index > 0 ? moreSynthsOut + synths::moreOf(kind, index) : first[kind];
     }
     /// @brief Which synth @p destination is, the other way round; kind -1 when it is none.

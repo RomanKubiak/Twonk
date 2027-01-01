@@ -652,6 +652,7 @@ void App::registerMixerParameters(int tracks)
         addSynth(synths::pif, i, Pif::controlCount, [](int c) -> const Pif::Spec& { return Pif::spec(c); });
         addSynth(synths::laika, i, Laika::controlCount, [](int c) -> const Laika::Spec& { return Laika::spec(c); });
         addSynth(synths::lama, i, Lama::controlCount, [](int c) -> const Lama::Spec& { return Lama::spec(c); });
+        addSynth(synths::vcs3, i, Vcs3::controlCount, [](int c) -> const Vcs3::Spec& { return Vcs3::spec(c); });
         // the Pro-One's memory: the sequencer's 40 notes (-1 a rest) and its two banks' lengths, as the factory left them
         const std::string p = synths::owner(synths::proOne, i);
         const auto role = ParamRole::synthParam;
@@ -1134,6 +1135,7 @@ void App::pushSynth(int kind, int index)
     case synths::wasp: push(engine.wasp(index)); break;
     case synths::pif: push(engine.pif(index)); break;
     case synths::lama: push(engine.lama(index)); break;
+    case synths::vcs3: push(engine.vcs3(index)); break;
     default: push(engine.laika(index)); break;
     }
 }

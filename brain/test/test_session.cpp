@@ -438,7 +438,7 @@ int main()
         s.apply(beforeMachina + std::to_string(preMachinaSlots + 1 + synths::each + drm::machina) + "\n");
         ck("...and the rack's, which was next, the rack's", route.intValue() == ChannelMixer::slotCount + 1 + synths::each + drm::machines);
 
-        // a file from before the Acid Lamas', the very last now: MACHINA's stay, what counts past the tracks moves
+        // a file from before the Acid Lamas': MACHINA's stay, what counts past the tracks moves
         const int preLama = ChannelMixer::synthTrack(synths::lama, 0);
         const int preLamaSlots = (preLama + ChannelMixer::busCount + 2) * ic + (ChannelMixer::busCount + 1 + preLama) * 2;
         const std::string beforeLama = "pool 96\nmixer " + std::to_string(preLama) + "\nparam mod.route.1.slot ";
@@ -450,6 +450,17 @@ int main()
         ck("...MACHINA's cell is still MACHINA's", route.intValue() == ChannelMixer::slotCount + 1 + synths::each + drm::machina);
         s.apply(beforeLama + std::to_string(preLamaSlots + 1 + synths::each + drm::machines) + "\n");
         ck("...and the rack's the rack's", route.intValue() == ChannelMixer::slotCount + 1 + synths::each + drm::machines);
+
+        // a file from before the VCS3s', the very last now: the same of the Lamas'
+        const int preVcs3 = ChannelMixer::synthTrack(synths::vcs3, 0);
+        const int preVcs3Slots = (preVcs3 + ChannelMixer::busCount + 2) * ic + (ChannelMixer::busCount + 1 + preVcs3) * 2;
+        const std::string beforeVcs3 = "pool 96\nmixer " + std::to_string(preVcs3) + "\nparam mod.route.1.slot ";
+        s.apply(beforeVcs3 + std::to_string((preVcs3 - 1) * ic + 4) + "\n");
+        ck("before the VCS3s: the last Acid Lama's slot stays", route.intValue() == (preVcs3 - 1) * ic + 4);
+        s.apply(beforeVcs3 + std::to_string(preVcs3 * ic + 2) + "\n");
+        ck("...the buses' move past them", route.intValue() == ChannelMixer::trackCount * ic + 2);
+        s.apply(beforeVcs3 + std::to_string(preVcs3Slots + 1 + synths::each + drm::machines) + "\n");
+        ck("...and the 99€ rack's is still the rack's", route.intValue() == ChannelMixer::slotCount + 1 + synths::each + drm::machines);
 
         // the POLY page's sequencer
         PolySeq::of(1).put(3, 60, 20, 90), PolySeq::of(1).put(3, 67, 20, 91);

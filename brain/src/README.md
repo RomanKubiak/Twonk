@@ -21,7 +21,7 @@ code of others, as it came. The built cell has the name in small letters: `build
 | [CELLS](CELLS/) | Cells, the plugins that are processes: host, catalog, rack, panels. [CELLS/cell](CELLS/cell/) is what a cell and the core agree on, [CELLS/runtime](CELLS/runtime/) what each cell is linked with and the two kits its panel is drawn with |
 | [DRUMS](DRUMS/) | DRUMS: the step sequencer, tracks, locks, groove, drum synths; a folder for each drum model and machine |
 | [SAMPLER](SAMPLER/) | Sample packs and their player |
-| [ACID](ACID/) | ACID: the page and its parts; a folder each for the TB-303, MC-202, Pro-One, Wasp, PIF, Laika, Lama |
+| [ACID](ACID/) | ACID: the page and its parts; a folder each for the TB-303, MC-202, Pro-One, Wasp, PIF, Laika, Lama, VCS3 |
 | [POLY](POLY/) | POLY: the page and its sequencer; a folder each for the M1, Virus C, VALVE, PRO-600, DEXED, JD-990 |
 | [99E](99E/) | 99€: the page of the modular rack; the rack and its modules are in [99E/MODULAR](99E/MODULAR/) |
 | [NOTES](NOTES/) | NOTES: the arpeggiator, the note recorder, where notes go; a folder each for the 1601, Schaltwerk, HIVE, Dark Time |

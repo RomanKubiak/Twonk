@@ -81,9 +81,11 @@ constexpr int preMachinesTrackCount = ChannelMixer::firstMachineTrack();
 /// @brief ... and of one from before the 99€ page's outputs, after those: the same.
 constexpr int preRackTrackCount = ChannelMixer::rackTrack(0);
 /// @brief ... and of one from before MACHINA's, after those: the same, and the rack's own slot came one earlier.
-constexpr int preMachinaTrackCount = ChannelMixer::trackCount - ChannelMixer::lamaTracks - ChannelMixer::lateMachineTracks;
-/// @brief ... and of one from before the Acid Lamas', the very last: only the effect slots past the tracks moved.
-constexpr int preLamaTrackCount = ChannelMixer::trackCount - ChannelMixer::lamaTracks;
+constexpr int preMachinaTrackCount = ChannelMixer::trackCount - ChannelMixer::vcs3Tracks - ChannelMixer::lamaTracks - ChannelMixer::lateMachineTracks;
+/// @brief ... and of one from before the Acid Lamas', after those: only the effect slots past the tracks moved.
+constexpr int preLamaTrackCount = ChannelMixer::trackCount - ChannelMixer::vcs3Tracks - ChannelMixer::lamaTracks;
+/// @brief ... and of one from before the VCS3s', the very last: the same.
+constexpr int preVcs3TrackCount = ChannelMixer::trackCount - ChannelMixer::vcs3Tracks;
 /// @brief A file without a "mixer" record is from before the twonk mixer's tracks, the last
 ///        ones. The numbers that count past the tracks (the effect slots) were lower by them.
 ///        One that counts as many less as the PIF and the Laika is from before those, which went
@@ -762,7 +764,7 @@ void Session::apply(const std::string& body)
     else if (mixerTracks == preGroupTrackCount || mixerTracks == preSlicerTrackCount)   // from before the groups or the SLICER
         growMixer(false, mixerTracks, false, true);
     else if (mixerTracks == preGameTrackCount || mixerTracks == prePolyTrackCount || mixerTracks == preSynthsTrackCount ||
-             mixerTracks == preMachinesTrackCount || mixerTracks == preRackTrackCount || mixerTracks == preMachinaTrackCount || mixerTracks == preLamaTrackCount)   // from before the GAME, the POLY page, the further synths, the drum machines, the 99€ page, MACHINA or the Acid Lamas
+             mixerTracks == preMachinesTrackCount || mixerTracks == preRackTrackCount || mixerTracks == preMachinaTrackCount || mixerTracks == preLamaTrackCount || mixerTracks == preVcs3TrackCount)   // from before the GAME, the POLY page, the further synths, the drum machines, the 99€ page, MACHINA, the Acid Lamas or the VCS3s
         growMixer(false, mixerTracks, false, false);
     if (drumTabs)
         drumTabs->prune(sequencer);

@@ -190,6 +190,7 @@ public:
     SynthCell<Pif>& pif(int index);
     SynthCell<Laika>& laika(int index);
     SynthCell<Lama>& lama(int index);
+    SynthCell<Vcs3>& vcs3(int index);
     /// @}
     class NoteSampler& noteSampler();   ///< the sounds linked to the piano roll's notes, on the racks' mixer tracks
     SlicerCell& slicerCell();    ///< the LOOP page's SLICER, its cell (mixer track ChannelMixer::slicerTrack)

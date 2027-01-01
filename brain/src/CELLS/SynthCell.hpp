@@ -5,6 +5,7 @@
 #include "ACID/LAMA/Lama.hpp"
 #include "ACID/PIF/Pif.hpp"
 #include "ACID/PROONE/ProOne.hpp"
+#include "ACID/VCS3/Vcs3.hpp"
 #include "ACID/WASP/Wasp.hpp"
 #include "cell/Instrument.hpp"
 
@@ -18,7 +19,7 @@
 
 /// @file SynthCell.hpp
 /// @brief The core's stand-ins for the synths that run as cells (the Pro-One, the Wasp, the PIF,
-///        the Laika and the Lama): the synth's own calls, and behind them a process.
+///        the Laika, the Lama and the VCS3): the synth's own calls, and behind them a process.
 
 /// @brief One instrument cell: started while it is on, stopped a few seconds after it is off and
 ///        silent.
