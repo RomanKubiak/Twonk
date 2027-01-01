@@ -837,6 +837,28 @@ if(KORGM1_OK)
     set_source_files_properties(src/POLY/KORGM1/Rom.S PROPERTIES COMPILE_OPTIONS "-Wa,-I${M1}/rom;-Wa,-I${M1_OUT}" OBJECT_DEPENDS "${M1_ROMS};${M1_OUT}/m1_ram.bin")
 endif()
 
+# PPG: a PPG Wave 2.3, its own software on a 6809 with the voice boards modelled behind it
+set(PPG_ROM_OK ON)
+foreach(rom w23_64.bin:7654e261d070f85e5a3a81eb12886b9b182b98d4 w23_66.bin:d11fdc9854dbbde770991319e27b31bdcbe91bbf
+        w23_68.bin:b6ec8a4a239a857150e7e2a71f0d377c9483f2d9 w23_6a.bin:1819a4d0d0f2cda004fbe1d3834543cc544dd64e
+        w23_6c.bin:97377515367c93cecfb19a198945b010872b0d59 w23_6e0.bin:09bbd10fdc6e9d593c687a97f546a36683aa947f
+        w23fact.syx:25cea6aa6d2b2446cc8ca1c4e341f0a911ac3de8)
+    string(REPLACE ":" ";" rom ${rom})
+    list(GET rom 0 file)
+    list(GET rom 1 sum)
+    if(PPG_ROM_OK)
+        twonk_rom(PPG_ROM_OK ppg src/POLY/PPG/rom/${file} ${sum})
+    endif()
+endforeach()
+if(PPG_ROM_OK)
+    twonk_cell(ppg SOURCES src/POLY/PPG/main.cpp src/POLY/PPG/Rom.S LUA src/POLY/PPG/panel.lua LUA_LIB src/CELLS/runtime/neon.lua LUA_DATA src/POLY/PPG/programs.lua)
+    set_target_properties(ppg PROPERTIES CXX_STANDARD 20)
+    target_include_directories(ppg PRIVATE ${CMAKE_SOURCE_DIR}/src/POLY/PPG)
+    set_source_files_properties(src/POLY/PPG/main.cpp PROPERTIES COMPILE_OPTIONS "-O3;-Wno-psabi")
+    file(GLOB PPG_ROMS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/POLY/PPG/rom/w23*)
+    set_source_files_properties(src/POLY/PPG/Rom.S PROPERTIES COMPILE_OPTIONS "-Wa,-I${CMAKE_SOURCE_DIR}/src/POLY/PPG/rom" OBJECT_DEPENDS "${PPG_ROMS}")
+endif()
+
 # VIRUSC: lemus's Access Virus C (AGPL-3.0) on dsp56300's DSP56300 (GPL-3.0), running the instrument's own firmware
 twonk_rom(VIRUSC_ROM_OK virusc src/POLY/VIRUSC/rom/virus_c.bin 4c34546889d90522a8d85300c471f18339f88f72)
 if(VIRUSC_ROM_OK)

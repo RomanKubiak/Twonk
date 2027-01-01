@@ -189,6 +189,10 @@ example('poly-pro600', 'poly', 'PRO-600', 'PRO-600', 'Six Hundred, String Machin
         dict(label='SIX HUNDRED', seconds=5.2, score=['play cell pro600'] + lua(P, 'SIX HUNDRED') + notes('D3+A3+D4+F#4 1.5, D3+A3+D4+G4 .5, D3+A3+D4+F#4 1, C3+G3+C4+E4 1.5, G2+G3+B3+D4 3.5', 0.92)),
         dict(label='STRING MACHINE', seconds=5.5, score=['play cell pro600'] + lua(P, 'STRING MACHINE') + notes('B2+F#3+B3+D4 4, G2+D3+B3+D4 4', 1.0)),
         dict(label='SYNC LEAD', seconds=4.3, score=['play cell pro600'] + lua(P, 'SYNC LEAD') + notes('B3 .75, D4 .75, F#4 1, E4 .5, D4 .5, B3 3')), cell='pro600')
+example('poly-ppg', 'poly', 'PPG WAVE', 'PPG WAVE', 'programs 43, 76, 20', 100,
+        dict(label='43', seconds=5.5, lead=BOOT, score=['play cell ppg', 'set program 43'] + notes('A2+E3+C4+G4 4, F2+C3+A3+E4 4', 1.0)),
+        dict(label='76', seconds=4.2, lead=BOOT, score=['play cell ppg', 'set program 76'] + notes(','.join(['E2 .5, E3 .25, E2 .25, G2 .5, D3 .25, B2 .25'] * 3), 0.8)),
+        dict(label='20', seconds=4.8, lead=BOOT, score=['play cell ppg', 'set program 20'] + notes('E4 .75, G4 .75, B4 1, A4 .5, G4 .5, E4 .5, D4 4')), cell='ppg')
 example('poly-dexed', 'poly', 'DEXED', 'DEXED', 'electric piano, brass, steel drum', 100,
         dict(label='E.-PIANO', seconds=5.2, score=['play cell dexed', 'set program 87'] + notes('F2+C3 .03, Ab3 .03, Eb4 .03, G4 1.91, Bb2+F3 .03, Ab3 .03, D4 .03, F4 1.91, Eb2+Bb3 .03, G3 .03, D4 .03, Bb4 3.4', 1.2, 85)),
         dict(label='BRASS', seconds=3.8, score=['play cell dexed', 'set program 135'] + notes('F3+Bb3+D4 .5, - .25, F3+Bb3+D4 .5, - .25, G3+C4+Eb4 .5, - .5, F3+Bb3+D4 2.5', 0.85)),

@@ -32,6 +32,13 @@ to do.
 | | `brain/src/POLY/KORGM1/rom/m1_ic42.bin` | 524288 | `9bda08cf5bddb733f203ed2f6622f18d9635d575` | Korg M1, waves (IC42) |
 | | `brain/src/POLY/KORGM1/rom/m1_ic43.bin` | 524288 | `bf87f16fa6af1a3076c19c12901b02cbefac3fce` | Korg M1, waves (IC43) |
 | | `brain/src/POLY/KORGM1/rom/M1preld.syx` | 49791 | `e806bfdd9f4e6e29101414ef74a15172a32fd06c` | Korg M1, the factory sounds, Korg's own SysEx file |
+| [ppg](src/POLY/PPG/rom/README.md) | `brain/src/POLY/PPG/rom/w23_64.bin` | 8192 | `7654e261d070f85e5a3a81eb12886b9b182b98d4` | PPG Wave 2.3, software version 6, EPROM at 4000 |
+|  | `brain/src/POLY/PPG/rom/w23_66.bin` | 8192 | `d11fdc9854dbbde770991319e27b31bdcbe91bbf` | PPG Wave 2.3, software version 6, EPROM at 6000 |
+|  | `brain/src/POLY/PPG/rom/w23_68.bin` | 8192 | `b6ec8a4a239a857150e7e2a71f0d377c9483f2d9` | PPG Wave 2.3, software version 6, EPROM at 8000 |
+|  | `brain/src/POLY/PPG/rom/w23_6a.bin` | 8192 | `1819a4d0d0f2cda004fbe1d3834543cc544dd64e` | PPG Wave 2.3, software version 6, EPROM at A000 |
+|  | `brain/src/POLY/PPG/rom/w23_6c.bin` | 8192 | `97377515367c93cecfb19a198945b010872b0d59` | PPG Wave 2.3, software version 6, EPROM at C000 |
+|  | `brain/src/POLY/PPG/rom/w23_6e0.bin` | 8192 | `09bbd10fdc6e9d593c687a97f546a36683aa947f` | PPG Wave 2.3, software version 6, EPROM at E000 |
+|  | `brain/src/POLY/PPG/rom/w23fact.syx` | 10368 | `25cea6aa6d2b2446cc8ca1c4e341f0a911ac3de8` | PPG Wave 2.3, the 100 factory programs, a SysEx dump |
 | [virusc](src/POLY/VIRUSC/rom/README.md) | `brain/src/POLY/VIRUSC/rom/virus_c.bin` | 524288 | `4c34546889d90522a8d85300c471f18339f88f72` | Access Virus C, OS 6.6 and its 768 programs |
 | [lex224](src/MIXER/LEX224/rom/README.md) | `brain/src/MIXER/LEX224/rom/l224_v44_rom1.bin` | 2048 | `6b23629297af5863ca8b7ef456e5a087c7bc4775` | Lexicon 224 v4.4, ROM1 (run at build time only) |
 |  | `brain/src/MIXER/LEX224/rom/l224_v44_rom2.bin` | 2048 | `15421bb724dd625aebbb9b02cab3835c1a5f819a` | Lexicon 224 v4.4, ROM2 (run at build time only) |

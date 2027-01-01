@@ -2,7 +2,7 @@
 
 [Manual](README.md) · before: [ACID](acid.md) · next: [99€](rack99.md)
 
-POLY is for chords, pads, keys and big sounds. There are six synths to choose from. You can have up to four on the page, of any kind, also the same
+POLY is for chords, pads, keys and big sounds. There are seven synths to choose from. You can have up to four on the page, of any kind, also the same
 one several times. Each has its own sequencer, and its own strip on the [mixer](mix.md).
 
 ## Starting from an empty project
@@ -20,6 +20,7 @@ An empty page says: Nothing here.
 | **VALVE** | our own, with vacuum tubes | 2 | no | |
 | **PRO-600** | six Pro-Ones, played like a Prophet-600 | 6 | no | a fifth of a core |
 | **DEXED** | a DX7: FM | 16 | no | light |
+| **PPG WAVE** | PPG Wave 2.3: wavetables, glassy and digital, from the early eighties | 8 | yes | light |
 | **JD-990** | Roland JD-990: four layers and many effects | | yes | half a core |
 
 The files are the memory of the original instruments. They are not part of the brain and have to be put on it once. The
@@ -220,6 +221,36 @@ BENDS for a brighter, harder sound.
 A knob that is dim is as the voice has it. One you turned is lit. If you have DX7 cartridges as files, they can be put on the brain and are then
 under VOICES, see its technical page.
 
+## PPG WAVE
+
+![The PPG WAVE](images/poly-ppg.png)
+
+[![Listen: PPG WAVE, programs 43, 76, 20](sounds/poly-ppg.avif)](sounds/poly-ppg.webm)
+
+The PPG Wave 2.3, with its original software inside. Its sound is a *wavetable*: 64 waves in a row. An envelope walks through them while you hold a
+key, so the tone keeps changing. For glassy pads, hard digital basses, bells and choirs.
+
+On the left is the wavetable, with the first wave in front. When you play, the blue and the pink line show where each voice is.
+**Drag up or down in it** to choose the wave a note starts from. **-** and **+** at the top change the table. Under it are the two waves that sound now.
+
+| Page | What is there |
+|---|---|
+| **PANEL** | three envelopes to drag, and the knobs. ENV 1 moves the waves and the filter, ENV 2 the loudness, ENV 3 the pitch and the sub waves |
+| **DIGITAL** | what moves what: tap a field to switch it on. Under it, how much the key and the bender do |
+| **TUNING** | KEYB MODE, DETUNE, the pitch of each voice, OCTAVE, TUNE, STEREO |
+| **PROGRAMS** | the 100 factory sounds |
+| **PLAY** | bender, wheel, touch, MIDI channel, and a keyboard |
+
+Good to know:
+
+- The sounds have only numbers. The word says how they speak: PLUCK dies away, SWELL comes slowly, HELD stays, KEY is between. **T** is the
+  wavetable, and a **+** says that one key plays several voices.
+- TOUCH sounds (51 and 53) are silent until you press into the key. Without such a keyboard turn up TOUCH on the page PLAY.
+- **KEYB MODE**: POLY 8X1 plays eight notes. MONO 1X8 puts all eight voices on one key. Give them different SEMITONES and some DETUNE for a huge sound.
+- **SUB WAVES**: OFFSET lets the second oscillator run ahead of the first, DIRECT holds it still, ENV 3 moves it, OFF silences it.
+- **MHZ** on TUNING: 1.5 is the original. 3 and 6 make fast envelopes smoother.
+- A new program takes a moment: it computes its waves.
+
 ## JD-990
 
 ![The JD-990](images/poly-jd990.png)
@@ -306,4 +337,4 @@ With FULL there is also the row to record a MIDI keyboard, as on [ACID](acid.md#
 
 More: [the sequencer](../brain/sequencers.md) · [arpeggiator](../brain/arp.md) · [M1](../brain/cells/korgm1.md) ·
 [VIRUS C](../brain/cells/virusc.md) · [VALVE](../brain/cells/valve.md) · [PRO-600](../brain/cells/pro600.md) ·
-[DEXED](../brain/cells/dexed.md) · [JD-990](../brain/cells/jd990.md)
+[DEXED](../brain/cells/dexed.md) · [PPG WAVE](../brain/cells/ppg.md) · [JD-990](../brain/cells/jd990.md)

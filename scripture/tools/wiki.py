@@ -403,7 +403,7 @@ class Cells:
             name = re.sub(r'^[\w-]+: ', '', p.title)
             if folder and unit != '99E':
                 name = re.sub(r"^(?:the LOOP page's|the|an?) ", '', re.split(r',| insert$', name)[0])
-                name = {'valve': 'VALVE', 'pro600': 'PRO-600', 'dexed': 'DEXED', 'virusc': 'VIRUS C'}.get(stem, name)
+                name = {'valve': 'VALVE', 'pro600': 'PRO-600', 'dexed': 'DEXED', 'virusc': 'VIRUS C', 'ppg': 'PPG WAVE'}.get(stem, name)
             name = name[0].upper() + name[1:]
             what = said.get(self.key(name)) or first_words(p.text)
             self.names[p.name] = name

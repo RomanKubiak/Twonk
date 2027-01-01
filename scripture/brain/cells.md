@@ -41,6 +41,7 @@ GPL-3.0, like the geonkick drum cell),
 [valve](cells/valve.md), the VALVE (Twonk's own synthesizer of vacuum tubes, a circuit that can be built, its tubes and other parts read from files and changed while it plays; for the POLY page only),
 [pro600](cells/pro600.md), the PRO-600 (six voices of the ACID page's Pro-One, laid out as a Prophet-600; for the POLY page only),
 [dexed](cells/dexed.md), the DEXED (a DX7: Dexed's engine and its 1056 voices, and .syx cartridges from a folder; GPL-3.0, for the POLY page only),
+[ppg](cells/ppg.md), the PPG WAVE (the PPG Wave 2.3, its own software on a 6809 and its voice boards modelled; for the POLY page only, needs ROMs too),
 [modular](cells/modular.md), the 99€ page's modular rack (COLLIDE 4, BXR, MIDI > CV, MULT, AUDIO I/O, CV > MIDI, and the cables between them),
 [tr707](cells/tr707.md), the TR-707 (a drum machine on a tab of the DRUMS page, ten channels out to ten mixer strips; lemus's model of it, AGPL-3.0, needs ROMs too),
 [hr16b](cells/hr16b.md), the HR-16:B, and [r100](cells/r100.md), the R-100 (the Alesis and the Kawai, likewise),
@@ -260,7 +261,7 @@ as well, with its own stand-in (`SlicerCell`). It has a single extra: the sample
 reach it in the memory after `cell::Shared`, not in the panel block.
 
 The POLY page's synths, today the [jd990](cells/jd990.md), the [korgm1](cells/korgm1.md), the [virusc](cells/virusc.md),
-the [valve](cells/valve.md), the [pro600](cells/pro600.md) and the [dexed](cells/dexed.md), are not of this kind: they have far more values than the
+the [valve](cells/valve.md), the [pro600](cells/pro600.md), the [dexed](cells/dexed.md) and the [ppg](cells/ppg.md), are not of this kind: they have far more values than the
 panel block and a panel of their own, so each is an ordinary slot's cell in a slot past the inserts
 (`CellRack::polySlot`), taken in two halves like these. Another one for the page: a cell as for a slot, and its
 type at the end of `polyTypes` in [CellRack.cpp](../../brain/src/CELLS/CellRack.cpp); one that is no insert as well stands

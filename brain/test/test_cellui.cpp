@@ -5,6 +5,7 @@
 #include "MIXER/QUADRAVERB/Describe.hpp"
 #include "POLY/JD990/Describe.hpp"
 #include "POLY/KORGM1/Describe.hpp"
+#include "POLY/PPG/Describe.hpp"
 #include "POLY/VIRUSC/Describe.hpp"
 #include "POLY/PRO600/Describe.hpp"
 #include "POLY/DEXED/Describe.hpp"
@@ -1116,6 +1117,8 @@ int main(int, char** argv)
         if (std::ifstream("./virusc_test"))
             for (const char* page : {"osc", "mixer", "filter", "envelopes", "lfo", "matrix", "effects", "arp", "play"})
                 panels.push_back({"./virusc_test", virusc_cell::describe, page});
+        if (std::ifstream("./ppg_test"))
+            for (const char* page : {"panel", "digital", "tuning", "programs", "play"}) panels.push_back({"./ppg_test", ppg::describe, page});
         for (const char* page : {"presets", "sound", "warp", "motion", "power", "tubes", "play"}) panels.push_back({"./valve_test", valve::describe, page});
         for (const char* page : {"panel", "programs", "more"}) panels.push_back({"./pro600_test", p6::describe, page});
         for (const char* page : {"play", "operators", "lfo", "voices", "setup"}) panels.push_back({"./dexed_test", dx::describe, page});
@@ -1142,7 +1145,7 @@ int main(int, char** argv)
                     CHECK(at != std::string::npos);
                     if (at != std::string::npos) s.lua.replace(at, from.size(), to);
                 };
-                const bool valve = panel.program == std::string("./valve_test"), pro600 = panel.program == std::string("./pro600_test"), dexed = panel.program == std::string("./dexed_test"), rack = panel.program == std::string("./modular_test");
+                const bool valve = panel.program == std::string("./valve_test"), pro600 = panel.program == std::string("./pro600_test"), dexed = panel.program == std::string("./dexed_test"), rack = panel.program == std::string("./modular_test"), wave = panel.program == std::string("./ppg_test");
                 if (valve) {
                     swap("local open, picking, heat, shot = \"sound\"", "local open, picking, heat, shot = \"" + std::string(panel.page) + "\"");
                     swap("open, picking = t[1], 0 end", "end");
@@ -1156,11 +1159,15 @@ int main(int, char** argv)
                     swap("local open = \"play\"", "local open = \"" + std::string(panel.page) + "\"");
                     swap("then open = t[1] end", "then end");
                     swap("op, open = tapped, \"operators\" end", "op = tapped end");
+                } else if (wave) {
+                    swap("local open, heat = \"panel\"", "local open, heat = \"" + std::string(panel.page) + "\"");
+                    swap("then open = t[1] end", "then end");
+                    swap("then open = open == \"programs\" and \"panel\" or \"programs\" end", "then end");
                 } else if (pro600) {
                     swap("local open = \"panel\"", "local open = \"" + std::string(panel.page) + "\"");
                     swap("then open = t[1] end", "then end");
                 } else swap("each - 6, 42) then open = t end", "each - 6, 42) then end");
-                if (valve || pro600 || dexed || rack) {
+                if (valve || pro600 || dexed || rack || wave) {
                 } else if (panel.program == std::string("./virusc_test")) {
                     swap("local open = \"osc\"", "local open = \"" + std::string(panel.page) + "\"");
                 } else {

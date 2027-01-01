@@ -33,6 +33,7 @@ poly-virus|The VIRUS C|brain/src/POLY/VIRUSC||--view POLY --set poly.1.synth=3 -
 poly-valve|The VALVE|brain/src/POLY/VALVE||--view POLY --set poly.1.synth=4 --frames 200
 poly-pro600|The PRO-600|brain/src/POLY brain/src/POLY/PRO600||--view POLY --set poly.1.synth=5 --frames 200
 poly-dexed|The DEXED|brain/src/POLY/DEXED||--view POLY --set poly.1.synth=6 --frames 200
+poly-ppg|The PPG WAVE|brain/src/POLY/PPG|TWONK_AUDIO=null|--view POLY --set poly.1.synth=7 --set poly.1.ppg.program=43 --set poly.1.ppg.hit=1 --frames 300
 poly-jd990|The JD-990|brain/src/POLY/JD990||--view POLY --set poly.1.synth=1 --frames 200
 poly-seq|The keyboard and the sequencer under a POLY synth|brain/src/POLY|TWONK_POLY_LOWER=seq|--view POLY --set poly.1.synth=4 --frames 200
 rack99-empty|The 99€ page before there is a module|brain/src/99E||--view 99E --set e99.here=1 --frames 200
