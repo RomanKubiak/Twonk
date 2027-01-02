@@ -82,6 +82,33 @@ const Finger* drag()
     return nullptr;
 }
 
+Hold hold()
+{
+    Hold h;
+    const Finger* const f = drag();   // asked always: one that lands while the pointer holds it is taken, and goes on after it
+    if (ImGui::IsItemActive() || ImGui::IsItemDeactivated() || !f) {
+        h.held = ImGui::IsItemActive();
+        h.began = ImGui::IsItemActivated();
+        h.ended = ImGui::IsItemDeactivated();
+        h.pos = ImGui::GetIO().MousePos;
+        h.delta = ImGui::GetIO().MouseDelta;
+    } else {
+        h.held = !f->lifted;
+        h.began = f->fresh;
+        h.ended = f->lifted;
+        h.pos = f->pos;
+        h.delta = f->delta;
+    }
+    return h;
+}
+
+bool button(const char* id, ImVec2 size)
+{
+    if (ImGui::InvisibleButton(id, size)) return true;
+    const Finger* const f = drag();
+    return f && f->lifted && ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()).Contains(f->pos);
+}
+
 std::vector<const Finger*> dragAll()
 {
     std::vector<const Finger*> out;

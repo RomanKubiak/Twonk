@@ -9,6 +9,7 @@
 #include "UI/Widgets.hpp"
 #include "UI/Widgets/Glitch.hpp"
 #include "UI/Widgets/Knob.hpp"
+#include "UI/Widgets/Touch.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -69,7 +70,7 @@ void ChipView::drawGameSfx(ImVec2 pos, ImVec2 size)
         ImGui::SetCursorScreenPos(a);
         ImGui::PushID(s);
         ImGui::InvisibleButton("sfxpad", ImVec2(padW, padH));
-        if (ImGui::IsItemActivated()) {
+        if (widgets::touch::hold().began) {
             sfxSound = s;
             ArcadeView::play(engine.sfx(), params, static_cast<arcade::Sound>(s));
         }

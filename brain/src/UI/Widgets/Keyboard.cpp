@@ -106,15 +106,23 @@ KeyboardResult keyboard(const char* id, ImVec2 pos, ImVec2 size, Keyboard& kb, c
         return std::clamp(note, 0, 127);
     };
     int pointer = -1;
-    if (ImGui::IsItemActive()) {
-        pointer = keyAt(ImGui::GetIO().MousePos);
-        out.held.set(static_cast<std::size_t>(pointer));
+    if (ImGui::IsItemActive()) pointer = keyAt(ImGui::GetIO().MousePos);
+    if (ImGui::IsItemActivated()) kb.fingerLast = false;
+    const touch::Finger* const lone = kb.chord ? nullptr : touch::drag();   // before the next line: one just lifted is still told of
+    const bool fingerTapped = lone && lone->lifted;
+    const int tappedKey = fingerTapped ? keyAt(lone->pos) : -1;
+    const std::vector<const touch::Finger*> fingers = touch::dragAll();
+    if (kb.chord) {
+        for (const touch::Finger* f : fingers) out.held.set(static_cast<std::size_t>(keyAt(f->pos)));
+    } else if (!fingers.empty()) {   // one note: the last finger down has it, and let go the one before
+        if (fingers.back()->fresh) kb.fingerLast = true;
+        if (kb.fingerLast || pointer < 0) pointer = keyAt(fingers.back()->pos);
     }
-    if (kb.chord)
-        for (const touch::Finger* f : touch::dragAll()) out.held.set(static_cast<std::size_t>(keyAt(f->pos)));
+    if (pointer >= 0) out.held.set(static_cast<std::size_t>(pointer));
     if (pointer >= 0 && pointer != kb.pointer) out.pressed = pointer;
     if (pointer >= 0 && kb.pointer < 0) out.down = pointer;
     if (released && isTap()) out.tapped = keyAt(ImGui::GetIO().MousePos);
+    else if (fingerTapped) out.tapped = tappedKey;
     kb.pointer = pointer;
     ImGui::PopID();
 

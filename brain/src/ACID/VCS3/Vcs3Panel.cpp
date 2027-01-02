@@ -7,6 +7,7 @@
 #include "NOTES/KeyArp.hpp"
 #include "NOTES/SEQ1601/Seq1601.hpp"
 #include "UI/View.hpp"
+#include "UI/Widgets/Touch.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -182,13 +183,13 @@ void Vcs3Panel::dial(int control, const char* label, char letter, float x, float
     ui.write(label, x - room * 0.5f, over, room - 24.0f, 2.0f, N::tint(N::white, 0.85f));
     tag(std::string(1, letter), x + room * 0.5f - 11.0f, over, false, 0.0f);
     ImGui::SetCursorScreenPos(ui.at(x - room * 0.5f, under - 9));
-    if (ImGui::InvisibleButton("note", ImVec2(ui.across(room), ui.px(22)))) {
+    if (widgets::touch::button("note", ImVec2(ui.across(room), ui.px(22)))) {
         const bool third = control == Vcs3::freq3, ladder = control == Vcs3::cutoff;
         const float hz = third ? Vcs3::hz3(v) : ladder ? Vcs3::cutoffHz(v) : Vcs3::hz(v);
         const float note = 440.0f * std::exp2(std::round(12.0f * std::log2(hz / 440.0f)) / 12.0f);
         q->set(std::clamp(third ? Vcs3::dial3(note) : ladder ? std::log2(note / 5.0f) / 11.5f : Vcs3::dial(note), 0.0f, 1.0f));
     }
-    const bool touched = ImGui::IsItemActive();
+    const bool touched = widgets::touch::hold().held;
     ui.write(Vcs3::valueText(control, v), x - room * 0.5f, under, room, 2.0f, held || touched ? N::white : N::mix(frequencyHue, N::white, 0.5f), 0, held || touched ? 5.0f : 0.0f);
     ImGui::PopID();
 }
@@ -212,7 +213,7 @@ void Vcs3Panel::toggle(int control, const char* label, float x, float y, ImU32 c
     const bool on = q->intValue() != 0;
     ImGui::PushID(control);
     ImGui::SetCursorScreenPos(ui.at(x - 50, y - 13));
-    if (ImGui::InvisibleButton("t", ImVec2(ui.across(100), ui.px(30)))) q->set(on ? 0.0f : 1.0f);
+    if (widgets::touch::button("t", ImVec2(ui.across(100), ui.px(30)))) q->set(on ? 0.0f : 1.0f);
     ImGui::PopID();
     const widgets::Neon u = ui.round(x);
     const float tx = x - 28;
@@ -254,8 +255,8 @@ void Vcs3Panel::presetBar(float x, float y, float w, float h)
     if (ui.button("prev", "<", x, y, h, h, N::cyan, false, 5.0f)) choosePreset(preset - 1);
     if (ui.button("next", ">", x + w - h, y, h, h, N::cyan, false, 5.0f)) choosePreset(preset + 1);
     ImGui::SetCursorScreenPos(ui.at(x + h + 6, y));
-    if (ImGui::InvisibleButton("name", ImVec2(ui.across(w - 2 * h - 12), ui.px(h)))) choosePreset(preset);   // its name: as it was
-    ui.box(x + h + 6, y, w - 2 * h - 12, h, N::pink, ImGui::IsItemActive());
+    if (widgets::touch::button("name", ImVec2(ui.across(w - 2 * h - 12), ui.px(h)))) choosePreset(preset);   // its name: as it was
+    ui.box(x + h + 6, y, w - 2 * h - 12, h, N::pink, widgets::touch::hold().held);
     ui.torn(list[static_cast<std::size_t>(preset)].name, x + h + 16, y + h * 0.38f, w - 2 * h - 32, 3.0f, N::white, 1.5f + 4.0f * loud * loud, 0);
     char under[48];
     std::snprintf(under, sizeof under, own ? "%d / %d  CHANGED: TAP TO PUT IT BACK" : "%d / %d", preset + 1, static_cast<int>(list.size()));
@@ -414,7 +415,7 @@ void Vcs3Panel::meter(float x, float y, float w, float h)
     if (!q) return;
     const float sx = x + mw + 8, cy = y + h * 0.5f;
     ImGui::SetCursorScreenPos(ui.at(sx, y));
-    if (ImGui::InvisibleButton("meter", ImVec2(ui.across(side), ui.px(h)))) q->set(signals ? 0.0f : 1.0f);
+    if (widgets::touch::button("meter", ImVec2(ui.across(side), ui.px(h)))) q->set(signals ? 0.0f : 1.0f);
     const float line = std::max(15.0f, 13.0f / ui.s);
     ui.write("CONTROL", sx, cy - 33 - line, side, 2.0f, signals ? N::dim : N::green);
     ui.write("VOLTS", sx, cy - 33, side, 2.0f, signals ? N::dim : N::green);
@@ -445,13 +446,14 @@ void Vcs3Panel::board(float x, float y, float cw, float ch)
     // drawn off the board it takes it away
     ImGui::SetCursorScreenPos(ui.at(x, y));
     ImGui::InvisibleButton("board", ImVec2(ui.across(w), ui.px(h)));
-    const ImVec2 m = ui.under(ImGui::GetIO().MousePos);
+    const widgets::touch::Hold hand = widgets::touch::hold();
+    const ImVec2 m = ui.under(hand.pos);
     const bool over = m.x >= x && m.x < x + w && m.y >= y && m.y < y + h;
     const int overRow = over ? std::clamp(static_cast<int>((m.y - y) / ch), 0, Vcs3::rows - 1) : -1, overColumn = over ? std::clamp(static_cast<int>((m.x - x) / cw), 0, Vcs3::columns - 1) : -1;
-    if (ImGui::IsItemActivated()) fromRow = overRow, fromColumn = overColumn;
-    const bool held = ImGui::IsItemActive() && fromRow >= 0;
+    if (hand.began) fromRow = overRow, fromColumn = overColumn;
+    const bool held = hand.held && fromRow >= 0;
     const int carried = held ? pinAt(fromRow, fromColumn) : 0;
-    if (ImGui::IsItemDeactivated() && fromRow >= 0) {
+    if (hand.ended && fromRow >= 0) {
         const int was = pinAt(fromRow, fromColumn);
         if (overRow == fromRow && overColumn == fromColumn) put(fromRow, fromColumn, was == pinInHand ? Vcs3::empty : pinInHand);
         else {
@@ -522,7 +524,7 @@ void Vcs3Panel::board(float x, float y, float cw, float ch)
             ui.line(x, cy(overRow), x + w, cy(overRow), N::tint(N::white, 0.5f), 1.5f);
             ui.line(cx(overColumn), y, cx(overColumn), y + h, N::tint(N::white, 0.5f), 1.5f);
         }
-        if (carried || !over || overRow != fromRow || overColumn != fromColumn) pinDrawn(ImGui::GetIO().MousePos, carried ? carried : pinInHand, 1.0f, 13.0f);
+        if (carried || !over || overRow != fromRow || overColumn != fromColumn) pinDrawn(hand.pos, carried ? carried : pinInHand, 1.0f, 13.0f);
     }
 
     // what is being joined, in words
@@ -543,7 +545,7 @@ void Vcs3Panel::board(float x, float y, float cw, float ch)
         ImGui::PushID(k);
         const float px = x - 134 + 150.0f * static_cast<float>(k - 1), py = y + h + 32, pw = 140, ph = 44;
         ImGui::SetCursorScreenPos(ui.at(px, py));
-        if (ImGui::InvisibleButton("pin", ImVec2(ui.across(pw), ui.px(ph)))) pinInHand = k;
+        if (widgets::touch::button("pin", ImVec2(ui.across(pw), ui.px(ph)))) pinInHand = k;
         ui.box(px, py, pw, ph, pinHue[k], pinInHand == k);
         pinDrawn(ui.at(px + 26, py + ph * 0.5f), k, pinInHand == k ? 1.0f : 0.1f, 11.0f);
         ui.write(words[k], px + 46, py + ph * 0.5f, pw - 50, 3.0f, pinInHand == k ? N::white : N::tint(pinHue[k], 0.8f));
@@ -557,10 +559,11 @@ void Vcs3Panel::stick(float x, float y, float w, float h)
     if (!sx || !sy) return;
     ImGui::SetCursorScreenPos(ui.at(x, y));
     ImGui::InvisibleButton("stick", ImVec2(ui.across(w), ui.px(h)));
-    const bool held = ImGui::IsItemActive();
+    const widgets::touch::Hold hand = widgets::touch::hold();   // another finger than the one on the keys
+    const bool held = hand.held;
     constexpr float edge = 22.0f;
     if (held) {
-        const ImVec2 m = ui.under(ImGui::GetIO().MousePos);
+        const ImVec2 m = ui.under(hand.pos);
         sx->set(std::clamp((m.x - x - edge) / (w - 2 * edge), 0.0f, 1.0f));
         sy->set(std::clamp(1.0f - (m.y - y - edge) / (h - 2 * edge), 0.0f, 1.0f));
     }
@@ -598,7 +601,7 @@ void Vcs3Panel::desk()
         ui.write("ATTACK", x - 50, top + 32, 100, 2.0f, N::tint(N::white, 0.85f));
         ImGui::SetCursorScreenPos(ui.at(x - 44, y - 40));
         ImGui::InvisibleButton("attack", ImVec2(ui.across(88), ui.px(80)));
-        const bool down = ImGui::IsItemActive();
+        const bool down = widgets::touch::hold().held;
         if (down != pressed)
             if (Parameter* q = p(Vcs3::button)) q->set(down ? 1.0f : 0.0f);
         pressed = down;

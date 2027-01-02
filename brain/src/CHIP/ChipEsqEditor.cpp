@@ -12,6 +12,7 @@
 #include "CORE/Parameters.hpp"
 #include "UI/Theme.hpp"
 #include "UI/Widgets.hpp"
+#include "UI/Widgets/Touch.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -169,8 +170,9 @@ void ChipView::drawEsq(chip::Chip& machine, const chip::Chip::PanelText& text, I
         ImGui::PushID(id);
         ImGui::InvisibleButton("f", ImVec2(w, h));
         int v = std::clamp(f.get(prog), lo, hi);
-        if (ImGui::IsItemActive()) {
-            const float t = std::clamp(1.0f - (ImGui::GetIO().MousePos.y - p.y) / h, 0.0f, 1.0f);
+        const widgets::touch::Hold hand = widgets::touch::hold();
+        if (hand.held) {
+            const float t = std::clamp(1.0f - (hand.pos.y - p.y) / h, 0.0f, 1.0f);
             const int next = lo + static_cast<int>(std::lround(t * (hi - lo)));
             if (next != v) f.set(prog, next), v = next, changed = true;
         }
@@ -181,7 +183,7 @@ void ChipView::drawEsq(chip::Chip& machine, const chip::Chip::PanelText& text, I
         px.frame(cx - 4.0f, p.y, 8.0f, h, N::tint(hue, 0.4f), 1.0f);
         d->AddRectFilled(ImVec2(cx - 3.0f, std::min(y, from)), ImVec2(cx + 3.0f, std::max(y, from)), N::tint(hue, 0.7f));
         const float half = std::min(w * 0.5f - 3.0f, Theme::px(17.0f));
-        px.box(cx - half, y - Theme::px(8.0f), half * 2.0f, Theme::px(16.0f), hue, ImGui::IsItemActive());
+        px.box(cx - half, y - Theme::px(8.0f), half * 2.0f, Theme::px(16.0f), hue, hand.held);
         px.line(cx - half + 2.0f, y, cx + half - 2.0f, y, N::white, 2.0f);
         px.write(label, p.x - gap * 0.4f, p.y + h + Theme::px(8.0f) + fs * 0.5f, w + gap * 0.8f, dot, N::mix(hue, N::white, 0.3f));
         px.write(std::to_string(v), p.x - gap * 0.4f, p.y - fs * 0.5f - 3.0f, w + gap * 0.8f, dot, N::white);

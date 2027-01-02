@@ -103,8 +103,8 @@ void Mc202Panel::slideSwitch(int control, float x, float y, float h, int side)
     ImGui::SetCursorScreenPos(at(x - 30, y - 10));
     ImGui::PushID(control + 100);
     ImGui::InvisibleButton("sw", ImVec2(px(60), px(h + 20)));
-    if (ImGui::IsItemClicked()) {   // toward the end tapped
-        const float my = ImGui::GetIO().MousePos.y;
+    if (const widgets::touch::Hold hand = widgets::touch::hold(); hand.began) {   // toward the end tapped
+        const float my = hand.pos.y;
         const int want = std::clamp(static_cast<int>((my - at(x, y).y) / px(h) * static_cast<float>(n)), 0, n - 1);
         v = want == v ? (v + 1) % n : want;
         q->set(static_cast<float>(v));
@@ -154,8 +154,8 @@ void Mc202Panel::knob(int control, float x, float y, float r, const char* label,
 bool Mc202Panel::key(const char* id, const char* label, float x, float y, float w, float h, bool lit, bool white)
 {
     ImGui::SetCursorScreenPos(at(x, y));
-    const bool pressed = ImGui::InvisibleButton(id, ImVec2(px(w), px(h)));
-    const bool down = ImGui::IsItemActive();
+    const bool pressed = widgets::touch::button(id, ImVec2(px(w), px(h)));
+    const bool down = widgets::touch::hold().held;
     const ImU32 face = white ? rgb(236, 236, 230) : blueKey;
     dl->AddRectFilled(at(x + 2, y + 4), at(x + w + 2, y + h + 4), rgb(0, 0, 0, 80), px(5));
     dl->AddRectFilled(at(x, y), at(x + w, y + h), down ? Theme::mix(face, rgb(0, 0, 0), 0.25f) : face, px(5));
@@ -227,7 +227,7 @@ void Mc202Panel::timeline(float x, float y, float w, float h)
         // a tap on a note puts the cursor there
         ImGui::SetCursorScreenPos(ImVec2(cx, at(x, y).y));
         ImGui::PushID(i);
-        if (ImGui::InvisibleButton("note", ImVec2(std::max(px(4), nw), px(h)))) cursor = i;
+        if (widgets::touch::button("note", ImVec2(std::max(px(4), nw), px(h)))) cursor = i;
         ImGui::PopID();
         cx += nw;
     }

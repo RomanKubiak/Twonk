@@ -10,6 +10,7 @@
 #include "NOTES/SEQ1601/Seq1601.hpp"
 #include "CELLS/Synths.hpp"
 #include "UI/View.hpp"
+#include "UI/Widgets/Touch.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -116,8 +117,8 @@ void LamaPanel::presetBar(float x, float y, float w, float h)
     if (ui.button("prev", "<", x, y, h, h, N::cyan, false, 5.0f)) choosePreset(preset - 1);
     if (ui.button("next", ">", x + w - h, y, h, h, N::cyan, false, 5.0f)) choosePreset(preset + 1);
     ImGui::SetCursorScreenPos(ui.at(x + h + 6, y));
-    if (ImGui::InvisibleButton("name", ImVec2(ui.across(w - 2 * h - 12), ui.px(h)))) choosePreset(preset);   // its name: as it was
-    ui.box(x + h + 6, y, w - 2 * h - 12, h, N::pink, ImGui::IsItemActive());
+    if (widgets::touch::button("name", ImVec2(ui.across(w - 2 * h - 12), ui.px(h)))) choosePreset(preset);   // its name: as it was
+    ui.box(x + h + 6, y, w - 2 * h - 12, h, N::pink, widgets::touch::hold().held);
     ui.torn(list[static_cast<std::size_t>(preset)].name, x + h + 20, y + h * 0.42f, w - 2 * h - 40, 4.0f, N::white, trick ? 4.0f : 1.5f, 0);
     char under[48];
     std::snprintf(under, sizeof under, own ? "%d / %d  CHANGED: TAP TO PUT IT BACK" : "%d / %d", preset + 1, static_cast<int>(list.size()));
@@ -390,10 +391,11 @@ void LamaPanel::pad(float x, float y, float w, float h)
 {
     ImGui::SetCursorScreenPos(ui.at(x, y));
     ImGui::InvisibleButton("pad", ImVec2(ui.across(w), ui.px(h)));
-    const bool held = ImGui::IsItemActive();
+    const widgets::touch::Hold hand = widgets::touch::hold();   // another finger than the one on the keys
+    const bool held = hand.held;
     Parameter *const onIt = p(Lama::padOn), *const px = p(Lama::padX), *const up = p(Lama::vowel);
     if (held && px && up) {
-        const ImVec2 m = ui.under(ImGui::GetIO().MousePos);
+        const ImVec2 m = ui.under(hand.pos);
         px->set(std::clamp((m.x - x) / w, 0.0f, 1.0f));
         up->set(std::clamp(1.0f - (m.y - y) / h, 0.0f, 1.0f));
     }

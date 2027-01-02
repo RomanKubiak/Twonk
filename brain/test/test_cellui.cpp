@@ -844,10 +844,15 @@ int main(int, char** argv)
         down(867, 226), p.x = 1035.6f, p.y = 306, draw(2);
         CHECK(value("b2.on") == 0.0f && std::fabs(value("b1.freq") - 0.6f) < 1e-3f && std::fabs(value("b1.gain")) < 1e-3f);
         const float before = value("b1.q");
-        p.others = {{1235.6f, 306.0f}}, draw(1), p.others = {{1435.6f, 306.0f}}, draw(1);
+        p.others = {{1235.6f, 306.0f, 2, true}}, draw(1), p.others = {{1435.6f, 306.0f, 2, false}}, draw(1);
         CHECK(value("b1.q") < before - 0.1f && std::fabs(value("b1.freq") - 0.6f) < 1e-3f);
         p.others.clear(), draw(3);
         CHECK(std::fabs(value("b1.freq") - 0.6f) < 1e-3f);
+        // while the first finger is elsewhere, the second has the band
+        up(40), down(2, 2), p.others = {{1035.6f, 306.0f, 3, true}}, draw(1), p.others = {{867.0f, 306.0f, 3, false}}, draw(2);
+        CHECK(std::fabs(value("b1.freq") - 0.5f) < 1e-3f && value("b2.on") == 0.0f);
+        p.others = {{1035.6f, 306.0f, 3, false}}, draw(2);
+        CHECK(std::fabs(value("b1.freq") - 0.6f) < 1e-3f && std::fabs(value("b1.gain")) < 1e-3f);
         up(40), down(40, 200), up(40);
         CHECK(value("b2.on") == 1.0f && value("b2.shape") == 3.0f && value("b2.gain") == 0.0f && value("band") == 2.0f);
         down(1035.6f, 306), up(3);
@@ -1065,10 +1070,12 @@ int main(int, char** argv)
             CellUi ui(d, s, host, "valve");
             const float w = 1620.0f, h = 740.0f;
             using Notes = std::vector<std::pair<int, int>>;
+            std::size_t were = 0;   // fingers the frame before: one beyond them has just gone down
             const auto frame = [&](std::vector<std::pair<float, float>> on, bool pressed = false) {   // the first is the pointer
                 CellUi::Pointer p;
-                if (!on.empty() && on[0].first >= 0) p.inside = p.down = true, p.pressed = pressed, p.x = on[0].first, p.y = on[0].second;
-                for (std::size_t i = 1; i < on.size(); ++i) p.others.push_back(on[i]);
+                if (!on.empty() && on[0].first >= 0) p.inside = p.down = true, p.id = -1, p.pressed = pressed, p.x = on[0].first, p.y = on[0].second;
+                for (std::size_t i = 1; i < on.size(); ++i) p.others.push_back({on[i].first, on[i].second, static_cast<long long>(i), i >= were || pressed});
+                were = on.size();
                 host.notes.clear();
                 ui.draw("", w, h, p), ui.tick();
                 return host.notes;
@@ -1096,6 +1103,65 @@ int main(int, char** argv)
             host.notes.clear();
             for (int i = 0; i < 10; ++i) ui.tick();           // another view
             CHECK((host.notes == Notes{{48, 0}, {55, 0}}));
+        });
+        // the kit's controls, each under a finger of its own: two dials turned at once, one let go, a key held beside them;
+        // and `one`, a panel with one finger for all but the keys
+        for (const bool one : {false, true}) if (!only) sweeps.push_back([&, one] {
+            cellui::Sections s;
+            std::ifstream kit("../src/CELLS/runtime/neon.lua");
+            s.lua.assign(std::istreambuf_iterator<char>(kit), {});
+            CHECK(!s.lua.empty());
+            if (one) s.lua += "\nhands.one = true";
+            s.lua += "\nfunction onDraw(w, h)\n begin(w, h, 1000, 500)\n dial('a', 0, 0, 200, 200, cyan)\n dial('b', 300, 0, 200, 200, pink)\n bar('c', 600, 0, 300, 80, green)\n pad('d', 600, 200, 200, 100, red, 'D')\n keyboard(0, 300, 1000, 200)\nend\n";
+            const auto dRoom = std::make_unique<cell::Descriptor>(); cell::Descriptor& d = *dRoom;
+            std::snprintf(d.name, sizeof d.name, "fingers");
+            for (const char* id : {"a", "b", "c", "d"}) cell::addParam(d, id, id, "", 0.0f, 1.0f, std::strcmp(id, "d") ? 0.5f : 0.0f);
+            cell::addParam(d, "note", "NOTE", "", 0.0f, 127.0f, 48.0f);
+            cell::addParam(d, "velocity", "VELOCITY", "", 1.0f, 127.0f, 100.0f);
+            FakeHost host;
+            for (unsigned i = 0; i < d.paramCount; ++i) host.values[static_cast<int>(i)] = d.params[i].def;
+            CellUi ui(d, s, host, "fingers");
+            using Other = CellUi::Pointer::Other;
+            const auto frame = [&](std::vector<Other> on) {   // the first of them is the one draw.pointer tells of
+                CellUi::Pointer p;
+                if (!on.empty()) p.inside = p.down = true, p.x = on[0].x, p.y = on[0].y, p.id = on[0].id, p.pressed = on[0].pressed, p.others.assign(on.begin() + 1, on.end());
+                ui.draw("", 1000, 500, p), ui.tick();
+            };
+            const auto is = [&](const char* id, float v) { return std::fabs(host.values[ui.find(id)] - v) < 0.02f; };
+            frame({});
+            if (!ui.error().empty()) std::printf("  %s\n", ui.error().c_str());
+            CHECK(ui.error().empty());
+            frame({{100, 110, -1, true}});
+            frame({{100, 110, -1, false}, {400, 110, 1, true}});
+            frame({{100, 46, -1, false}, {400, 174, 1, false}});
+            if (one) {
+                CHECK(is("a", 0.7f) && is("b", 0.5f));
+                frame({{400, 110, 1, false}});           // the first lifts: the other is not taken for it
+                CHECK(is("a", 0.7f) && is("b", 0.5f));
+                frame({}), host.notes.clear();
+                frame({{80, 480, -1, true}});
+                frame({{80, 480, -1, false}, {400, 110, 1, true}});
+                frame({{80, 480, -1, false}, {400, 46, 1, false}});
+                CHECK(is("b", 0.7f) && host.notes.size() == 1);   // a dial turned, the key still held
+                frame({});
+                CHECK(host.notes.size() == 2 && host.notes[1].second == 0);
+                return;
+            }
+            CHECK(is("a", 0.7f) && is("b", 0.3f));   // 64 of 320 up, and down
+            frame({{400, 110, 1, false}});           // the first lifts: the other goes on from where it was
+            CHECK(is("a", 0.7f) && is("b", 0.5f));
+            frame({{400, 110, 1, false}, {700, 250, 2, true}});
+            CHECK(host.values[ui.find("d")] == 1.0f);   // a button held beside it
+            frame({{400, 46, 1, false}});
+            CHECK(is("b", 0.7f) && host.values[ui.find("d")] == 0.0f);
+            frame({}), host.notes.clear();
+            frame({{80, 480, -1, true}});
+            CHECK(host.notes.size() == 1 && host.notes[0].second > 0);
+            frame({{80, 480, -1, false}, {750, 40, 1, true}});
+            frame({{80, 480, -1, false}, {810, 40, 1, false}});
+            CHECK(is("c", 0.7f) && host.notes.size() == 1);   // the key still held
+            frame({});
+            CHECK(host.notes.size() == 2 && host.notes[1].second == 0);
         });
         // the QUADRAVERB in each of its configurations, when its ROM was here to build it
         if (std::ifstream("./quadraverb_test")) {

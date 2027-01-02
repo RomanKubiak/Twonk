@@ -16,7 +16,7 @@ local function id(b, what) return "b" .. b .. "." .. what end
 local function mine() return max(1, min(N, at("band"))) end
 local function hasGain(shape) return shape <= HIGHSHELF or shape == TILT or shape == FLATTILT end
 local function canMove(shape) return shape <= HIGHSHELF or shape == TILT end
-local function hands(b) if at("band") ~= b then param.set("band", b) end end
+local function take(b) if at("band") ~= b then param.set("band", b) end end
 local function gainOf(b) return hasGain(at(id(b, "shape"))) and param.at(id(b, "gain")) * param.at("scale") / 100 or 0 end
 local OWN = { "freq", "gain", "q", "shape", "slope", "place", "dynamic", "range", "threshold", "ratio", "knee", "attack", "release", "auto", "trigger", "key", "mode" }
 local function free(b)                 -- given back as it was before it was used
@@ -34,7 +34,7 @@ local function make(b, t, gain)
   param.set(id(b, "freq"), max(0, min(1, t)))
   if hasGain(shape) then param.set(id(b, "gain"), max(-30, min(30, gain))) else param.set(id(b, "q"), Q0707) end
   param.set(id(b, "on"), 1)
-  hands(b)
+  take(b)
 end
 
 -- the curves: their points as lines, made again only when there is a new one
@@ -98,7 +98,8 @@ local function curve(x, y, w, h, large)
   local zero, k = y + h / 2, h / 2 / range
   local function nodeAt(b) return x + w * param.at(id(b, "freq")), max(y + 8, min(y + h - 8, zero - gainOf(b) * k)) end
   -- what the finger does
-  if tap(x, y, w, h) and not (large and over(x + 8, y + 8, 96, 34)) then
+  local busy = hold and held("curve")   -- a band is held: another finger here is for its width
+  if not busy and tap(x, y, w, h) and not (large and over(x + 8, y + 8, 96, 34)) then
     local fx, fy = (px - ox) / s, (py - oy) / s
     local near, least = nil, large and 38 or 30
     for b = 1, N do
@@ -117,19 +118,23 @@ local function curve(x, y, w, h, large)
         if near then make(near, (fx - x) / w, (zero - fy) / k) end
       end
       if near then
-        hands(near)
+        take(near)
         tapped.b, tapped.at = near, frame
         hold = { b = near, x = px, y = py, freq = param.at(id(near, "freq")), gain = param.at(id(near, "gain")), q = param.at(id(near, "q")), large = large }
+        grab = { id = "curve", x = px, y = py, value = 0, moved = false }
         touched = id(near, "freq")
       end
     end
   end
-  if hold and not down then hold = nil; for b = 1, N do if at(id(b, "on")) > 0 and abs(gainOf(b)) > range then range = 30 end end end
+  if hold and not held("curve") then hold = nil; for b = 1, N do if at(id(b, "on")) > 0 and abs(gainOf(b)) > range then range = 30 end end end
   if hold and hold.large == large then
     local b, dx, dy = hold.b, (px - hold.x) / s, (py - hold.y) / s
-    local other = draw.fingers and draw.fingers() or {}
-    if #other >= 2 then                -- a second finger: the further off, the wider
-      local apart = max(20, sqrt((other[1] - px) ^ 2 + (other[2] - py) ^ 2) / s)
+    local other
+    for i, t in ipairs(hands.touches) do   -- one on the curve that holds nothing else
+      if i ~= hands.at and not hands.grabs[t[1]] and t[2] >= ox + x * s and t[2] < ox + (x + w) * s and t[3] >= oy + y * s and t[3] < oy + (y + h) * s then other = other or t end
+    end
+    if other then                      -- a second finger: the further off, the wider
+      local apart = max(20, sqrt((other[2] - px) ^ 2 + (other[3] - py) ^ 2) / s)
       if not hold.apart then hold.apart, hold.q = apart, param.at(id(b, "q")) end
       place(id(b, "q"), hold.q - log(apart / hold.apart) / log(400) * 1.6)
       hold.moved, touched = true, id(b, "q")
@@ -225,7 +230,7 @@ local function chips(x, y, w, h)
   for n = 1, N do
     local cx, state = x + (n - 1) * each, at(id(n, "on"))
     local c, lit = state == 1 and colourOf(n) or grey, n == b
-    if tap(cx, y, each, h) then hands(n) touched = id(n, "freq") end
+    if tap(cx, y, each, h) then take(n) touched = id(n, "freq") end
     rect(cx + 2, y, each - 4, h, { colour = lit and tint(c, 0.85) or tint(c, state > 0 and 0.16 or 0.04), fill = true, glow = lit and 8 or 0 })
     rect(cx + 2, y, each - 4, h, { colour = lit and white or tint(c, state > 0 and 0.8 or 0.3), thick = 1.5 })
     write(tostring(n), cx + 8, y + h / 2, 32, 2.5, lit and coal or tint(c, state > 0 and 1 or 0.6), -1)

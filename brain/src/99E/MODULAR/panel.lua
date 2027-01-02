@@ -2,6 +2,7 @@
 -- module draws itself in its own coordinates, HP wide and MH high. Up to four rows of them; one is as high as the page
 -- (ZOOM 1X), the rest is reached by the bars, or by pushing an empty part of a panel. See scripture/brain/cells/modular.md.
 
+hands.one = true   -- cables, modules and the page itself are dragged here
 local H, MH, HP, HEAD, BAR = 1000, 880, 34.8, 62, 34
 local W = 2000
 local pi, exp = math.pi, math.exp

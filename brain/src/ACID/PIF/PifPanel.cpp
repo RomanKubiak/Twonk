@@ -302,7 +302,7 @@ void PifPanel::toggle(int control, float x, float y, float w, float h)
 bool PifPanel::sideKey(const char* id, float x, float y, float w, float h, bool on, ImU32 colour)
 {
     ImGui::SetCursorScreenPos(at(x - 10, y));
-    const bool tapped = ImGui::InvisibleButton(id, ImVec2(px(w + 20), px(h)));
+    const bool tapped = widgets::touch::button(id, ImVec2(px(w + 20), px(h)));
     // a key in its slot: pushed in, it goes over to the right
     dl->AddRectFilled(at(x - 4, y - 3), at(x + w + 4, y + h + 3), rgb(30, 30, 32), px(6));
     const float in = on ? 12.0f : 0.0f;
@@ -314,8 +314,8 @@ bool PifPanel::sideKey(const char* id, float x, float y, float w, float h, bool 
 bool PifPanel::pad(const char* id, const char* label, float x, float y, float w, float h, bool lit, float size)
 {
     ImGui::SetCursorScreenPos(at(x, y));
-    const bool pressed = ImGui::InvisibleButton(id, ImVec2(px(w), px(h)));
-    const bool down = ImGui::IsItemActive();
+    const bool pressed = widgets::touch::button(id, ImVec2(px(w), px(h)));
+    const bool down = widgets::touch::hold().held;
     dl->AddRectFilled(at(x, y), at(x + w, y + h), lit ? red : down ? rgb(206, 204, 198) : white, px(4));
     dl->AddRect(at(x, y), at(x + w, y + h), rgb(90, 86, 82), px(4), px(1.5f));
     text(x + w * 0.5f, y + h * 0.5f, label, size, true, lit ? white : ink);

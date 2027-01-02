@@ -343,9 +343,11 @@ function pages.play()
   named("LOWEST KEY BY NOTE", "note", 970, 280, orange)
   local v = pick("keys")
   write("KEYS AT ONCE", 1280, BY + 26, 330, 2, tint(green, 1), -1)
+  if tap(1280, BY + 40, 16 * 20.8, 48) then grab = { id = "many", x = px, y = py, value = 0, moved = false } end
+  local many = held("many")
   for i = 1, 16 do
     local x = 1280 + (i - 1) * 20.8
-    if down and over(x, BY + 40, 20.8, 48) and (pressed or grab == nil) then param.set("keys", i) touched = "keys" v = i end
+    if many and over(x, BY + 40, 20.8, 48) then param.set("keys", i) touched = "keys" v = i end
     rect(x, BY + 40, 17, 48, { colour = tint(i <= 6 and green or i <= 10 and yellow or red, i <= v and 0.9 or 0.15), fill = true })
   end
   write("NOTES SENT TO POLY IN THE MIDI HUB PLAY IT, AND SO DO THE KEYS BELOW.", 660, BY + 118, 950, 2, tint(dim, 1), -1)

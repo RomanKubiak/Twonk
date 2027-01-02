@@ -10,7 +10,7 @@ one several times. Each has its own sequencer, and its own strip on the [mixer](
 An empty page says: Nothing here.
 
 1. Tap **+ ADD** and choose a synth. VALVE, PRO-600 and DEXED always work. The others need files, see the table.
-2. Play the keyboard at the bottom.
+2. Play the keyboard at the bottom. With another finger you can turn the knobs at the same time.
 3. Choose a sound: tap the name at the top, or the page PRESETS, PROGRAMS or VOICES.
 
 | Synth | What it is | Notes at once | Needs files | How heavy |

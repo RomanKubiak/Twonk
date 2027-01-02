@@ -277,7 +277,7 @@ void SwarmatronPanel::interruptButton(float x, float y)
     // I: the audio cut while it is held
     ImGui::SetCursorScreenPos(at(x - 18, y - 18));
     ImGui::InvisibleButton("interrupt", ImVec2(px(36), px(36)));
-    const bool held = ImGui::IsItemActive();
+    const bool held = widgets::touch::hold().held;
     engine.swarm().interrupt.store(held, std::memory_order_relaxed);
     const ImVec2 c = at(x, y);
     dl->AddCircleFilled(ImVec2(c.x + px(2), c.y + px(2)), px(14), rgb(0, 0, 0, 70), 24);

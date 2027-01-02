@@ -5,6 +5,7 @@
 #include "NOTES/NoteRecorder.hpp"
 #include "NOTES/RecordStrip.hpp"
 #include "UI/Widgets/Neon.hpp"
+#include "UI/Widgets/Touch.hpp"
 
 #include <algorithm>
 #include <array>
@@ -58,10 +59,10 @@ public:
         {   // the bars as one: a finger drawn along them sets each it passes
             ImGui::SetCursorScreenPos(ui.at(x0, barTop));
             ImGui::InvisibleButton("bars", ImVec2(ui.across(stepW * StepSeq::steps), ui.px(barH)));
-            if (ImGui::IsItemActive()) {
-                const ImVec2 to = ui.under(ImGui::GetIO().MousePos);
-                const ImVec2 by(ImGui::GetIO().MouseDelta.x / (ui.s * ui.wide), ImGui::GetIO().MouseDelta.y / ui.s);
-                const ImVec2 from = ImGui::IsItemActivated() ? to : ImVec2(to.x - by.x, to.y - by.y);
+            if (const widgets::touch::Hold hand = widgets::touch::hold(); hand.held) {
+                const ImVec2 to = ui.under(hand.pos);
+                const ImVec2 by(hand.delta.x / (ui.s * ui.wide), hand.delta.y / ui.s);
+                const ImVec2 from = hand.began ? to : ImVec2(to.x - by.x, to.y - by.y);
                 const int last = std::clamp(static_cast<int>((to.x - x0) / stepW), 0, StepSeq::steps - 1), firstStep = std::clamp(static_cast<int>((from.x - x0) / stepW), 0, StepSeq::steps - 1);
                 for (int st = std::min(firstStep, last); st <= std::max(firstStep, last); ++st)
                     if (Parameter* q = p(S::sqKnob(page, st))) {

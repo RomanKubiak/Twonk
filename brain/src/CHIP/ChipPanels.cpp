@@ -2,6 +2,7 @@
 
 #include "AUDIO/Engine.hpp"
 #include "CORE/Parameters.hpp"
+#include "UI/Widgets/Touch.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -125,17 +126,15 @@ void ChipView::cell(int k, float x, float y, float w, float h, ImU32 c, const ch
         const std::vector<std::vector<int>>& list = chiplook::presets(type);
         const int start = list.empty() ? spec.def : list[static_cast<std::size_t>(std::clamp(preset[static_cast<std::size_t>(slot)], 0, static_cast<int>(list.size()) - 1))][static_cast<std::size_t>(k)];
         // the dial goes on from where the finger is; the chip gets whole numbers
-        static ImGuiID held = 0;
-        static float hand = 0.0f;
-        const ImGuiID me = ImGui::GetID("k");
+        float& hand = *ImGui::GetStateStorage()->GetFloatRef(ImGui::GetID("hand"), -1.0f);   // -1: none on it
         const float is = static_cast<float>(value - spec.min) / span;
-        float v = held == me && std::fabs(hand - is) * span <= 1.01f ? hand : is;
+        float v = hand >= 0.0f && std::fabs(hand - is) * span <= 1.01f ? hand : is;
         if (ui.knob("k", name, std::to_string(value), x + w * 0.5f, y + h * 0.5f + 2.0f, r, c, v, static_cast<float>(start - spec.min) / span, w)) {
-            held = me, hand = v;
+            hand = v;
             const int next = spec.min + static_cast<int>(std::lround(v * span));
             if (next != value) setKnob(k, next);
-        } else if (held == me && !ImGui::IsItemActive()) {
-            held = 0;
+        } else if (!widgets::touch::hold().held) {
+            hand = -1.0f;
         }
     }
     ImGui::PopID();
@@ -341,13 +340,17 @@ void ChipView::drawSpeech(float top, float tall)
     const int mode = knob(1), count = words.max - words.min + 1, across = count > 60 ? 10 : count > 30 ? 8 : 6, rows = (count + across - 1) / across;
     ui.group(mode == 0 ? "WHAT IT SAYS: EVERY NOTE THE LIT ONE" : mode == 1 ? "WHAT IT SAYS: A KEY EACH, FROM C2 UP" : "WHAT IT SAYS: ONE AFTER THE OTHER", side, top, W - 8 - side, foot - top, c);
     const float gap = 5.0f, x0 = side + 8, y0 = top + 28, w = (W - 16 - x0 + gap) / static_cast<float>(across) - gap, h = std::min(76.0f, (foot - 6 - y0 + gap) / static_cast<float>(rows) - gap);
-    static int said = -1;
-    if (said >= 0 && !ImGui::IsMouseDown(ImGuiMouseButton_Left)) engine.chips().note(slot, said, 0), said = -1;
+    static int said = -1, by = -1;   // the note that says it, and its word
+    bool still = false;
     for (int i = 0; i < count; ++i) {
         ImGui::PushID(3000 + i);
         const float x = x0 + static_cast<float>(i % across) * (w + gap), y = y0 + static_cast<float>(i / across) * (h + gap);
         ui.button("w", words.names[i], x, y, w, h, c, knob(0) == words.min + i, 2.5f);
-        if (ImGui::IsItemActivated()) {
+        const widgets::touch::Hold hand = widgets::touch::hold();
+        still = still || (by == i && hand.held);
+        if (hand.began) {
+            if (by >= 0) engine.chips().note(slot, said, 0);   // one word at a time
+            by = i, still = !hand.ended;
             setKnob(0, words.min + i);
             engine.chips().setParam(slot, 0, words.min + i);   // before the note that says it
             said = mode == 1 && 36 + i < 128 ? 36 + i : 60;
@@ -355,4 +358,5 @@ void ChipView::drawSpeech(float top, float tall)
         }
         ImGui::PopID();
     }
+    if (by >= 0 && !still) engine.chips().note(slot, said, 0), by = -1;
 }

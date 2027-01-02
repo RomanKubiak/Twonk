@@ -110,7 +110,8 @@ void WaspPanel::rotary(int control, float x, float y, float r, const char* label
     ImGui::PushID(control + 400);
     ImGui::InvisibleButton("rotary", ImVec2(px(2 * r + 32), px(2 * r + 32)));
     float& acc = *ImGui::GetStateStorage()->GetFloatRef(ImGui::GetID("acc"), 0.0f);
-    if (ImGui::IsItemActivated()) acc = 0.0f;
+    const widgets::touch::Hold hand = widgets::touch::hold();
+    if (hand.began) acc = 0.0f;
     const float dy = knobDelta(px(40.0f));
     acc += dy;
     if (std::fabs(acc) >= px(40.0f)) {   // a drag: a position a notch
@@ -119,8 +120,8 @@ void WaspPanel::rotary(int control, float x, float y, float r, const char* label
         q->set(static_cast<float>(v));
         *ImGui::GetStateStorage()->GetIntRef(ImGui::GetID("dragged"), 0) = 1;
     }
-    if (ImGui::IsItemActivated()) *ImGui::GetStateStorage()->GetIntRef(ImGui::GetID("dragged"), 0) = 0;
-    if (ImGui::IsItemDeactivated() && *ImGui::GetStateStorage()->GetIntRef(ImGui::GetID("dragged"), 0) == 0 && ImGui::IsItemHovered()) {
+    if (hand.began) *ImGui::GetStateStorage()->GetIntRef(ImGui::GetID("dragged"), 0) = 0;
+    if (hand.ended && *ImGui::GetStateStorage()->GetIntRef(ImGui::GetID("dragged"), 0) == 0 && hand.pos.x >= ImGui::GetItemRectMin().x && hand.pos.x < ImGui::GetItemRectMax().x && hand.pos.y >= ImGui::GetItemRectMin().y && hand.pos.y < ImGui::GetItemRectMax().y) {
         v = (v + 1) % n;   // a tap: the next position, round again after the last
         q->set(static_cast<float>(v));
     }
@@ -139,8 +140,8 @@ void WaspPanel::rotary(int control, float x, float y, float r, const char* label
 bool WaspPanel::button(const char* id, const char* label, float x, float y, float w, float h, bool lit)
 {
     ImGui::SetCursorScreenPos(at(x, y));
-    const bool pressed = ImGui::InvisibleButton(id, ImVec2(px(w), px(h)));
-    const bool down = ImGui::IsItemActive();
+    const bool pressed = widgets::touch::button(id, ImVec2(px(w), px(h)));
+    const bool down = widgets::touch::hold().held;
     dl->AddRectFilled(at(x, y), at(x + w, y + h), lit ? yellow : (down ? rgb(60, 60, 60) : rgb(14, 14, 14)), px(6));
     dl->AddRect(at(x, y), at(x + w, y + h), yellow, px(6), px(2.0f));
     ImFont* font = ImGui::GetFont();
@@ -311,8 +312,8 @@ void WaspPanel::panel()
 bool WaspPanel::pad(const char* id, const char* label, float x, float y, float w, float h, bool lit, float size)
 {
     ImGui::SetCursorScreenPos(at(x, y));
-    const bool pressed = ImGui::InvisibleButton(id, ImVec2(px(w), px(h)));
-    const bool down = ImGui::IsItemActive();
+    const bool pressed = widgets::touch::button(id, ImVec2(px(w), px(h)));
+    const bool down = widgets::touch::hold().held;
     // flat, as the Wasp's keys: printed yellow on black, or the black on yellow of one pressed
     dl->AddRectFilled(at(x, y), at(x + w, y + h), lit ? yellow : (down ? rgb(60, 60, 60) : rgb(14, 14, 14)), px(4));
     dl->AddRect(at(x, y), at(x + w, y + h), lit ? yellow : yellowDim, px(4), px(1.5f));

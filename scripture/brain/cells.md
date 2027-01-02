@@ -654,8 +654,9 @@ and calls:
 | `draw.image(folder, file, x, y, dot)` | a PNG out of one of the panel's folders, each dot `dot` large; in `draw.keep`, as every run of dots is a rectangle |
 | `folder.stamp(f)`, `folder.table(f)`, `folder.text(f, file)` | for a panel in parts that the user writes (the 99€ rack's [modules](cells/modular-folder.md)): a number that changes with folder `f`'s panel.lua, the table the cell has written about it, a file of it |
 | `folder.run(f, file, globals)`, `folder.guard(fn, ...)` | run a script of the folder, seeing only `globals`; call a function of it, 300,000 steps at most. Both give its value, or nil and what is wrong |
-| `draw.pointer()` | x, y, down, pressed over the canvas, or nil; a drag that began on it is followed wherever it goes |
+| `draw.pointer()` | x, y, down, pressed over the canvas, or nil; a drag that began on it is followed wherever it goes. While the first finger is elsewhere (on the keys below, say), the next one that went down on the canvas is told of here until it lifts |
 | `draw.fingers()` | {x1, y1, x2, y2, ...}: where every other finger is that went down on the canvas and holds. The kit's `keyboard` (neon.lua) plays with all of them |
+| `draw.touches()` | {id, x, y, pressed, ...}: every finger that holds, `draw.pointer`'s first; `id` stays a finger's own until it lifts, `pressed` is true on its first frame. The kit's `tap`, `held`, `pad` and `keyboard` go by it, so a panel made with them can be played with several fingers at once; one that reads only `draw.pointer` has one. A panel with drags of its own gives each a `grab` and asks `held(id)` (OPENFILTER's curve), or sets `hands.one = true`: one finger for all but the keys (the 99€ rack) |
 
 Colours are "#rrggbb", "#rrggbbaa", the theme's "ink", "dim", "accent", "panel", "well" (a
 meter's empty track: use it, not a fixed grey or white, so a canvas reads on any theme), or "red",

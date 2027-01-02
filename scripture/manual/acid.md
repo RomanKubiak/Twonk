@@ -351,6 +351,9 @@ It may go on sounding when no key is held. That is how it is pinned: turn VOLUME
 Under **KEYS** the synth has a keyboard, with `<` and `>` to move it. The row above is an arpeggiator. The same row is over the
 other keyboards of the brain.
 
+Use several fingers: hold a key with one and turn a knob, or move a stick, with another. It does not matter which goes down first.
+Where the synth plays one note at a time, the key touched last is heard.
+
 | Control | What it does |
 |---|---|
 | **ARP** | plays the held notes one after the other |

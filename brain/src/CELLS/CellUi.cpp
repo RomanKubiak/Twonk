@@ -577,7 +577,22 @@ struct CellUiLua {
         lua_newtable(L);
         lua_Integer n = 0;
         const auto put = [&](float x, float y) { lua_pushnumber(L, x), lua_rawseti(L, -2, ++n), lua_pushnumber(L, y), lua_rawseti(L, -2, ++n); };
-        for (const auto& [x, y] : p.others) put(x, y);
+        for (const CellUi::Pointer::Other& o : p.others) put(o.x, o.y);
+        return 1;
+    }
+    static int drawTouches(lua_State* L)   // every finger that holds, draw.pointer's first
+    {
+        const CellUi::Pointer& p = self(L).pointer;
+        lua_newtable(L);
+        lua_Integer n = 0;
+        const auto put = [&](long long id, float x, float y, bool pressed) {
+            lua_pushinteger(L, static_cast<lua_Integer>(id)), lua_rawseti(L, -2, ++n);
+            lua_pushnumber(L, x), lua_rawseti(L, -2, ++n);
+            lua_pushnumber(L, y), lua_rawseti(L, -2, ++n);
+            lua_pushboolean(L, pressed), lua_rawseti(L, -2, ++n);
+        };
+        if (p.inside && p.down) put(p.id, p.x, p.y, p.pressed);
+        for (const CellUi::Pointer::Other& o : p.others) put(o.id, o.x, o.y, o.pressed);
         return 1;
     }
 };
@@ -838,7 +853,7 @@ void CellUi::loadLua(const std::string& code, const std::string& name)
     table("mine", {{"version", CellUiLua::mineVersion}, {"list", CellUiLua::mineList}, {"save", CellUiLua::mineSave}, {"remove", CellUiLua::mineRemove}});
     table("draw", {{"keep", CellUiLua::drawKeep}, {"rect", CellUiLua::drawRect}, {"line", CellUiLua::drawLine}, {"path", CellUiLua::drawPath}, {"circle", CellUiLua::drawCircle},
                    {"text", CellUiLua::drawText}, {"pixels", CellUiLua::drawPixels}, {"widget", CellUiLua::drawWidget}, {"knob", CellUiLua::drawKnob}, {"meter", CellUiLua::drawMeter},
-                   {"button", CellUiLua::drawButton}, {"image", CellUiFolder::image}, {"pointer", CellUiLua::drawPointer}, {"fingers", CellUiLua::drawFingers}});
+                   {"button", CellUiLua::drawButton}, {"image", CellUiFolder::image}, {"pointer", CellUiLua::drawPointer}, {"fingers", CellUiLua::drawFingers}, {"touches", CellUiLua::drawTouches}});
 
     table("folder", {{"stamp", CellUiFolder::stamp}, {"table", CellUiFolder::table}, {"run", CellUiFolder::run}, {"text", CellUiFolder::text}, {"guard", CellUiFolder::guard}});
 

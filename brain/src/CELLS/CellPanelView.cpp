@@ -124,6 +124,8 @@ float unitsOf(const CellUi& ui, const ctrlr::Control& c)
     }
 }
 
+constexpr long long pointerFinger = -1;   ///< the pointer's number among a canvas's fingers
+
 struct Drawer {
     CellUi& ui;
     CellUi::Host& host;
@@ -206,7 +208,7 @@ struct Drawer {
             ImGui::SetCursorScreenPos(ImVec2(a.x, a.y + (size.y - h) * 0.5f));
             const bool on = v > p.min;
             widgets::button("b", name.c_str(), ImVec2(size.x, h), on);
-            const bool held = ImGui::IsItemActive();
+            const bool held = widgets::touch::hold().held;
             if (held != on) host.setValue(index, held ? p.max : p.min);
             break;
         }
@@ -273,9 +275,28 @@ struct Drawer {
         pointer.inside = over || mine;
         pointer.down = pointer.inside && ImGui::IsMouseDown(0);
         pointer.pressed = over && ImGui::IsMouseClicked(0);
+        // every finger on it. While the pointer plays the keys beside the canvas, the first of the others is the one that
+        // draw.pointer tells of, until it is lifted
+        if (pointer.down) pointer.id = pointerFinger;
+        std::vector<CellUi::Pointer::Other>& others = pointer.others;
         if (!ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId))
             for (const widgets::touch::Finger* f : widgets::touch::down())   // one that a widget on the canvas has is that one's
-                if (f->owner == 0 && f->start.x >= a.x && f->start.x < b.x && f->start.y >= a.y && f->start.y < b.y) pointer.others.emplace_back(f->pos.x - a.x, f->pos.y - a.y);
+                if (f->owner == 0 && f->start.x >= a.x && f->start.x < b.x && f->start.y >= a.y && f->start.y < b.y) others.push_back({f->pos.x - a.x, f->pos.y - a.y, f->id + 1, f->fresh});
+        int& leads = *kept->GetIntRef(ImGui::GetID((id + "##leads").c_str()), 0);   // that finger, 0 for none
+        auto lead = std::find_if(others.begin(), others.end(), [&](const CellUi::Pointer::Other& o) { return static_cast<int>(o.id) == leads; });
+        if (lead == others.end()) {
+            leads = 0;
+            if (!pointer.down) lead = std::find_if(others.begin(), others.end(), [](const CellUi::Pointer::Other& o) { return o.pressed; });
+        }
+        if (lead != others.end()) {
+            const CellUi::Pointer::Other f = *lead;
+            leads = static_cast<int>(f.id);
+            others.erase(lead);
+            if (pointer.down) others.push_back({pointer.x, pointer.y, pointerFinger, pointer.pressed});   // it came later
+            pointer.x = f.x, pointer.y = f.y, pointer.id = f.id;
+            pointer.inside = pointer.down = true;
+            pointer.pressed = f.pressed;
+        }
         if (static const char* const taps = std::getenv("TWONK_CELL_TAPS"); taps) {   // screenshots: "0.2,0.3 0.5,0.7", taps in shares of the canvas
             const int frame = ImGui::GetFrameCount() - 60;
             float tx = 0.0f, ty = 0.0f;

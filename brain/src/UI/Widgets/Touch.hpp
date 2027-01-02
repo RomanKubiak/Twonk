@@ -10,7 +10,7 @@
 /// ImGui has one pointer, and the first finger on a screen is it. Every other finger goes
 /// here: one landing on a knob, a fader or a slider claims that control and drags it as the
 /// pointer would, until it lifts - so two faders, or a fader and a knob, move together.
-/// Taps on buttons stay the first finger's. Each screen's fingers are kept apart by the ImGui
+/// A control held or tapped asks @ref hold or @ref button, which take either; the plain widgets' buttons stay the first finger's. Each screen's fingers are kept apart by the ImGui
 /// context they belong to.
 namespace widgets::touch {
 
@@ -37,6 +37,19 @@ void endFrame(ImGuiContext* context);
 /// @brief The finger dragging the item just submitted, claiming one that went down on it this
 ///        frame; nullptr when none is. Call right after the item (its InvisibleButton).
 const Finger* drag();
+/// @brief What holds an item: the pointer, or a finger past the first.
+struct Hold {
+    bool held = false;    ///< a finger is on it
+    bool began = false;   ///< went down on it this frame
+    bool ended = false;   ///< was let go this frame
+    ImVec2 pos;           ///< where it is, or was let go, pixels
+    ImVec2 delta;         ///< how far it moved since the last frame
+};
+/// @brief The pointer on the item just submitted, or else the finger @ref drag gives: for a pad, a stick, a button that is
+///        held. Call right after the item.
+Hold hold();
+/// @brief An InvisibleButton that another finger can tap too, while the first holds a key. @return tapped.
+bool button(const char* id, ImVec2 size);
 /// @brief Every finger on the item just submitted - for a control that takes several at once
 ///        (a keyboard: a chord), claiming those that went down on it this frame. Lifted ones
 ///        are left out.

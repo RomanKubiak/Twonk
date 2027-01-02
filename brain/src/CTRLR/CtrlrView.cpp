@@ -1276,8 +1276,9 @@ void CtrlrView::drawFront(int index, const ctrlr::Page& page, ImVec2 pos, ImVec2
                 ImGui::SetCursorScreenPos(w0);
                 ImGui::PushID(px);
                 ImGui::InvisibleButton("stick", ImVec2(side, side));
-                if (ImGui::IsItemActive()) {
-                    const ImVec2 m = ImGui::GetIO().MousePos;
+                const widgets::touch::Hold hand = widgets::touch::hold();   // another finger than the one on the keys
+                if (hand.held) {
+                    const ImVec2 m = hand.pos;
                     const float tx = std::clamp((m.x - (c.x - reach)) / (2.0f * reach), 0.0f, 1.0f);
                     const float ty = std::clamp((m.y - (c.y - reach)) / (2.0f * reach), 0.0f, 1.0f);
                     const int vx = ix.min + static_cast<int>(std::lround(tx * static_cast<float>(ix.max - ix.min)));
@@ -1290,7 +1291,7 @@ void CtrlrView::drawFront(int index, const ctrlr::Page& page, ImVec2 pos, ImVec2
                     qx.set(static_cast<float>(ix.center >= 0 ? ix.center : (ix.min + ix.max + 1) / 2));
                     qy.set(static_cast<float>(iy.center >= 0 ? iy.center : (iy.min + iy.max + 1) / 2));
                 }
-                const bool held = ImGui::IsItemActive();
+                const bool held = hand.held;
                 ImGui::PopID();
                 const ImVec2 k(c.x - reach + 2.0f * reach * norm(qx.intValue(), ix), c.y - reach + 2.0f * reach * norm(qy.intValue(), iy));
                 d->AddLine(c, k, accent, 2.5f * s);

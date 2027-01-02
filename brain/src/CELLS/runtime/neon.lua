@@ -124,7 +124,35 @@ local function write(text, x, y, w, dot, colour, align, glow)
   letters(text, ox + x * s, oy + y * s - 2.5 * d, w * s, d, colour, align, (glow or 0) * s)
 end
 local function over(x, y, w, h) return px >= ox + x * s and px < ox + (x + w) * s and py >= oy + y * s and py < oy + (y + h) * s end
-local function tap(x, y, w, h) return pressed and over(x, y, w, h) end
+-- every finger on the panel has a grab of its own. `px, py, down, pressed, grab` are the first one's, until a tap or a
+-- drag of another is found: then that one's, up to the next question
+-- (one table: a chunk has room for 200 locals, and the 99€ rack's has them all)
+local hands = {
+  touches = {},   -- { id, x, y, pressed } each
+  grabs = {},     -- by a finger's id
+  keys = {},      -- by id: those that went down on the keys
+  at = 1,         -- which of `touches` the five are about
+  one = false,    -- a panel whose drags are its own sets it: one finger for all but the keys, the first that is not on them
+  lead = nil,     -- that finger's id
+}
+function hands.use(i)
+  local touches, grabs = hands.touches, hands.grabs
+  if hands.one or i == hands.at or not touches[i] then return end
+  grabs[touches[hands.at][1]] = grab
+  hands.at = i
+  local t = touches[i]
+  px, py, pressed, down, grab = t[2], t[3], t[4], true, grabs[t[1]]
+end
+local function tap(x, y, w, h)
+  local touches = hands.touches
+  if hands.one or #touches < 2 then return pressed and over(x, y, w, h) end
+  for i = 1, #touches do
+    local t = touches[i]
+    if t[4] and t[2] >= ox + x * s and t[2] < ox + (x + w) * s and t[3] >= oy + y * s and t[3] < oy + (y + h) * s then hands.use(i) return true end
+  end
+  hands.use(1)
+  return false
+end
 
 local function box(x, y, w, h, c, lit)
   rect(x, y, w, h, { colour = tint("#0c0a22", 0.80), fill = true })
@@ -163,7 +191,15 @@ local function seize(id, x, y, w, h)
   else grab = { id = id, x = px, y = py, value = shareOf(id), moved = false }; last.id, last.at = id, frame end
   return true
 end
-local function held(id) return down and grab and grab.id == id end
+local function held(id)
+  if down and grab and grab.id == id then return true end
+  for i = 1, hands.one and 0 or #hands.touches do
+    local g = i ~= hands.at and hands.grabs[hands.touches[i][1]]
+    if g and g.id == id then hands.use(i) return true end
+  end
+  hands.use(1)
+  return false
+end
 -- how far it was dragged, in the drawing's units; nil before it has moved
 local function dragged()
   if not grab.moved and abs(px - grab.x) + abs(py - grab.y) > 5 * s then grab.moved = true; last.at = -100 end
@@ -283,7 +319,7 @@ local function fader(id, x, y, w, h, c, name, middle)
 end
 -- a button held down: 1 while it is
 local function pad(id, x, y, w, h, c, name)
-  local on = down and grab and grab.id == id
+  local on = held(id)
   if tap(x, y, w, h) then grab = { id = id, x = px, y = py, value = 0, moved = false }; on = true; touched = nil end
   if (param.get(id) > 0.5) ~= on then param.set(id, on and 1 or 0) end
   box(x, y, w, h, c, on)
@@ -406,7 +442,6 @@ local function envelope(steps, hold, x, y, w, h, c, o)
 end
 
 -- three octaves of keys, every finger on them a note; the lowest is the C under the value `note`, < and > move it
-local keysHeld = false                 -- the pointer went down on the keys
 local function keyboard(x, y, w, h)
   local first = floor(pick("note") / 12) * 12
   local function octave(text, at, by)
@@ -433,10 +468,13 @@ local function keyboard(x, y, w, h)
     local k = under(fx, fy)
     if k and k <= 127 and not held[k] then held[k] = true list[#list + 1] = k end
   end
-  if not down then keysHeld = false elseif pressed then keysHeld = over(x, y, w, h) end
-  if keysHeld and not grab then hold(px, py) end
-  local fingers = draw.fingers()
-  for i = 1, #fingers, 2 do hold(fingers[i], fingers[i + 1]) end
+  hands.use(1)
+  local touches, still = hands.touches, {}
+  for i = 1, #touches do
+    local id, fx, fy, new = touches[i][1], touches[i][2], touches[i][3], touches[i][4]
+    if new and under(fx, fy) and (i ~= hands.at or pressed and not grab) or not new and hands.keys[id] then still[id] = true hold(fx, fy) end
+  end
+  hands.keys = still
   core.keys(list, pick("velocity"))
   for i = 0, n - 1 do
     local k = first + 12 * (i // 7) + white1[i % 7 + 1]
@@ -514,7 +552,28 @@ local function begin(w, h, W, H)
   frame = frame + 1
   local x, y, d, p = draw.pointer()
   px, py, down, pressed = x or -1, y or -1, d or false, p or false
-  if not down then grab = nil end
+  local grabs, touches = hands.grabs, hands.touches
+  if touches[hands.at] then grabs[touches[hands.at][1]] = grab end
+  local all, kept = draw.touches(), {}
+  touches, hands.at = {}, 1
+  for i = 1, #all, 4 do
+    touches[#touches + 1] = { all[i], all[i + 1], all[i + 2], all[i + 3] }
+    if not all[i + 3] then kept[all[i]] = grabs[all[i]] end   -- a finger that is new holds nothing yet
+  end
+  hands.touches, hands.grabs = touches, kept
+  if hands.one then
+    local at, new = 0, 0
+    for i = #touches, 1, -1 do
+      local t = touches[i]
+      if t[4] then new = i elseif t[1] == hands.lead and not hands.keys[t[1]] then at = i end
+    end
+    if at == 0 then at = new end
+    local t = touches[at]
+    hands.at, hands.lead = at, t and t[1]
+    px, py, down, pressed = t and t[2] or -1, t and t[3] or -1, t ~= nil, t and t[4] or false
+  end
+  local t = touches[hands.at]
+  grab = down and t and kept[t[1]] or nil
   s = min(w / W, h / H)
   ox, oy = (w - W * s) * 0.5, (h - H * s) * 0.5
 end

@@ -5,6 +5,7 @@
 #include "MIDI/MidiHub.hpp"
 #include "Tb303.hpp"
 #include "Tb303Bank.hpp"
+#include "UI/Widgets/Touch.hpp"
 #include "UI/Theme.hpp"
 #include "TRANSPORT/Transport.hpp"
 #include "UI/Widgets.hpp"
@@ -48,7 +49,8 @@ bool redButton(const char* id, const char* label, ImVec2 pos, ImVec2 size, bool 
     ImDrawList* draw = ImGui::GetWindowDrawList();
     ImGui::SetCursorScreenPos(pos);
     ImGui::InvisibleButton(id, size);
-    const bool down = ImGui::IsItemActive();
+    const widgets::touch::Hold hand = widgets::touch::hold();   // held by any finger
+    const bool down = hand.held;
     if (held) *held = down;
     const bool tapped = ImGui::IsItemDeactivated() && ImGui::IsItemHovered() && widgets::isTap();
     const float labelH = Theme::px(14.0f);

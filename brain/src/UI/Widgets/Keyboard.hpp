@@ -18,8 +18,9 @@ struct Keyboard {
     int low = 12, high = 127;  ///< the highest: a white key, G9 to start with
     int whites = 15;           ///< the white keys it shows when there is room (fewer when there isn't)
     int octave = 3;            ///< the lowest C shown: C<octave>; < and > move it
-    bool chord = false;        ///< every finger on it plays (else the pointer only, sliding legato)
-    int pointer = -1;          ///< the pointer's key the last frame
+    bool chord = false;        ///< every finger on it plays (else the last one that went down, sliding legato)
+    int pointer = -1;          ///< the key played the last frame: the pointer's, or without @ref chord the last finger's
+    bool fingerLast = false;   ///< a finger past the first went down on it after the pointer
     int follow = -1;           ///< a note to bring into view, the next frame it is drawn (a controller's)
     std::bitset<128> played;   ///< a controller's notes, the last frame
 };
@@ -27,7 +28,7 @@ struct Keyboard {
 /// @brief What happened on a keyboard this frame.
 struct KeyboardResult {
     std::bitset<128> held;   ///< the keys held down on the screen now
-    int pressed = -1;        ///< the key the pointer went down on, or slid onto, this frame
+    int pressed = -1;        ///< the key the pointer (or that finger) went down on, or slid onto, this frame
     int down = -1;           ///< the key the pointer went down on this frame (not a slide)
     int tapped = -1;         ///< the key a tap was let go on this frame
 };

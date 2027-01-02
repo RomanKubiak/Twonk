@@ -4,6 +4,7 @@
 #include "CORE/Parameters.hpp"
 #include "UI/Theme.hpp"
 #include "UI/Widgets.hpp"
+#include "UI/Widgets/Touch.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -143,7 +144,7 @@ void ChipView::drawSid(float top, float tall)
             const float ny = py + 40, nh = foot - 6 - ny, mid = ny + nh * 0.5f;
             ImGui::SetCursorScreenPos(ui.at(x + 6, ny));
             ImGui::InvisibleButton("arp", ImVec2(ui.across(w - 18), ui.px(nh)));
-            if (ImGui::IsItemActive()) setKnob(sk + 2, std::clamp(static_cast<int>(std::lround((mid - ui.under(ImGui::GetIO().MousePos).y) / (nh * 0.46f) * 24.0f)), -24, 24));
+            if (const auto hand = widgets::touch::hold(); hand.held) setKnob(sk + 2, std::clamp(static_cast<int>(std::lround((mid - ui.under(hand.pos).y) / (nh * 0.46f) * 24.0f)), -24, 24));
             const int note = knob(sk + 2);
             const float to = mid - static_cast<float>(note) / 24.0f * nh * 0.46f;
             ui.fill(x + 6, ny, w - 18, nh, bed);
@@ -300,11 +301,12 @@ void ChipView::drawCz(float top, float tall)
         ImGui::PushID(100 + i);
         ImGui::SetCursorScreenPos(ui.at(q.x - 22, q.y - 22));
         ImGui::InvisibleButton("pt", ImVec2(ui.across(44), ui.px(44)));
-        const bool held = ImGui::IsItemActive();
+        const widgets::touch::Hold hand = widgets::touch::hold();
+        const bool held = hand.held;
         if (held) {
-            const ImVec2 m = ui.under(ImGui::GetIO().MousePos);
+            const ImVec2 m = ui.under(hand.pos);
             setKnob(eb + 8 + i, std::clamp(static_cast<int>(std::lround((gy + gh - 8.0f - m.y) / (gh - 16.0f) * 99.0f)), 0, 99));
-            const float dx = ImGui::GetIO().MouseDelta.x / std::max(1e-3f, ui.across(1.0f));
+            const float dx = hand.delta.x / std::max(1e-3f, ui.across(1.0f));
             if (dx != 0.0f) setKnob(eb + i, std::clamp(knob(eb + i) - static_cast<int>(std::lround(dx / scale / 0.9f)), 0, 99));
         }
         ImGui::PopID();
@@ -345,9 +347,10 @@ void ChipView::drawPanel(chip::Chip& machine, const chip::Chip::PanelText& text,
         ImGui::SetCursorScreenPos(p);
         ImGui::PushID(code);
         ImGui::InvisibleButton("k", ImVec2(s.x, s.y + fs + 6.0f));
-        if (ImGui::IsItemActivated()) machine.panelButton(code, true);
-        if (ImGui::IsItemDeactivated()) machine.panelButton(code, false);
-        const bool down = ImGui::IsItemActive();
+        const widgets::touch::Hold hand = widgets::touch::hold();
+        if (hand.began) machine.panelButton(code, true);
+        if (hand.ended) machine.panelButton(code, false);
+        const bool down = hand.held;
         ImGui::PopID();
         px.box(p.x, p.y, s.x, s.y + fs + 6.0f, c, down);
         px.write(*label ? label : "-", p.x + 3.0f, p.y + (s.y + fs + 6.0f) * 0.5f, s.x - 6.0f, dot, down ? N::white : N::mix(c, N::white, 0.35f));
@@ -356,10 +359,11 @@ void ChipView::drawPanel(chip::Chip& machine, const chip::Chip::PanelText& text,
     const auto slider = [&](const char* id, const char* label, int which, ImVec2 p, ImVec2 s, float& v, bool wheel) {
         ImGui::SetCursorScreenPos(p);
         ImGui::InvisibleButton(id, s);
-        if (ImGui::IsItemActive()) {
-            v = std::clamp(1.0f - (ImGui::GetIO().MousePos.y - p.y) / s.y, 0.0f, 1.0f);
+        const widgets::touch::Hold hand = widgets::touch::hold();
+        if (hand.held) {
+            v = std::clamp(1.0f - (hand.pos.y - p.y) / s.y, 0.0f, 1.0f);
             machine.panelAnalog(which, v);
-        } else if (wheel && which == 1 && ImGui::IsItemDeactivated()) {   // the pitch wheel springs back
+        } else if (wheel && which == 1 && hand.ended) {   // the pitch wheel springs back
             v = 0.5f;
             machine.panelAnalog(which, v);
         }

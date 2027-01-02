@@ -141,20 +141,21 @@ void Neon::group(const char* title, float x, float y, float w, float h, ImU32 c)
 bool Neon::button(const char* id, const std::string& label, float x, float y, float w, float h, ImU32 c, bool lit, float dot, bool can) const
 {
     ImGui::SetCursorScreenPos(at(x, y));
-    const bool tapped = ImGui::InvisibleButton(id, ImVec2(std::max(1.0f, across(w)), std::max(1.0f, px(h)))) && can;
-    box(x, y, w, h, can ? c : tint(dim, 0.4f), lit || (can && ImGui::IsItemActive()));
+    const bool tapped = touch::button(id, ImVec2(std::max(1.0f, across(w)), std::max(1.0f, px(h)))) && can;
+    box(x, y, w, h, can ? c : tint(dim, 0.4f), lit || (can && touch::hold().held));
     write(label, x + 5.0f, y + h * 0.5f, w - 10.0f, dot, !can ? tint(dim, 0.5f) : lit ? white : c, 0, lit ? 4.0f : 0.0f);
     return tapped;
 }
 int Neon::stepper(const char* id, const std::string& word, float x, float y, float w, float h, ImU32 c, float dot) const
 {
     ImGui::SetCursorScreenPos(at(x, y));
-    const bool tapped = ImGui::InvisibleButton(id, ImVec2(std::max(1.0f, across(w)), std::max(1.0f, px(h))));
-    const float mx = under(ImGui::GetIO().MousePos).x;
+    const bool tapped = touch::button(id, ImVec2(std::max(1.0f, across(w)), std::max(1.0f, px(h))));
+    const touch::Hold on = touch::hold();
+    const float mx = under(on.pos).x;
     box(x, y, w, h, c, false);
     const float side = std::min(h, w * 0.2f);
     const bool left = mx < x + std::max(side, w * 0.33f);
-    if (ImGui::IsItemActive()) fill(left ? x : x + w - side, y, side, h, tint(c, 0.4f));
+    if (on.held) fill(left ? x : x + w - side, y, side, h, tint(c, 0.4f));
     write("<", x, y + h * 0.5f, side, 2.5f, c);
     write(">", x + w - side, y + h * 0.5f, side, 2.5f, c);
     write(word, x + side, y + h * 0.5f, w - 2.0f * side, dot, white);

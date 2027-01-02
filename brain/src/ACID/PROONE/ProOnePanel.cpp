@@ -137,8 +137,8 @@ void ProOnePanel::octave(int control, float x, float y, const char* label)
     ImGui::PushID(control);
     ImGui::InvisibleButton("oct", ImVec2(px(2 * r + 24), px(2 * r + 24)));
     // a tap on its left half turns it down a step, on its right half up
-    if (ImGui::IsItemClicked()) {
-        const float mx = ImGui::GetIO().MousePos.x;
+    if (const widgets::touch::Hold hand = widgets::touch::hold(); hand.began) {
+        const float mx = hand.pos.x;
         pos = std::clamp(pos + (mx < at(x, y).x ? -1 : 1), 0, 3);
         q->set(static_cast<float>(pos));
     }
@@ -162,9 +162,9 @@ void ProOnePanel::paddle(int control, float x, float y, const char* label, int n
     ImGui::SetCursorScreenPos(at(x - 22, y - h * 0.5f - 6));
     ImGui::PushID(control);
     ImGui::InvisibleButton("sw", ImVec2(px(44), px(h + 12)));
-    if (ImGui::IsItemClicked()) {
+    if (const widgets::touch::Hold hand = widgets::touch::hold(); hand.began) {
         if (positions == 2) v = 1 - v;
-        else v = std::clamp(v + (ImGui::GetIO().MousePos.y < at(x, y).y ? -1 : 1), 0, 2);   // toward the half tapped
+        else v = std::clamp(v + (hand.pos.y < at(x, y).y ? -1 : 1), 0, 2);   // toward the half tapped
         q->set(static_cast<float>(v));
     }
     ImGui::PopID();
@@ -204,10 +204,9 @@ void ProOnePanel::wheels()
         ImGui::SetCursorScreenPos(at(cx - 16, y0));
         ImGui::PushID(w == 0 ? "bend" : "mod");
         ImGui::InvisibleButton("wheel", ImVec2(px(32), px(y1 - y0)));
-        const bool active = ImGui::IsItemActive();
-        float dy = 0.0f;
-        if (active) dy = ImGui::GetIO().MouseDelta.y;
-        else if (const widgets::touch::Finger* f = widgets::touch::drag()) dy = f->delta.y;
+        const widgets::touch::Hold hand = widgets::touch::hold();
+        const bool active = hand.held;
+        const float dy = active ? hand.delta.y : 0.0f;
         ImGui::PopID();
         float value;
         if (w == 0) {
@@ -277,7 +276,7 @@ void ProOnePanel::mods()
     const bool on = power && power->boolValue();
     ImGui::SetCursorScreenPos(at(1730, 270));
     ImGui::PushID("power");
-    if (ImGui::InvisibleButton("power", ImVec2(px(70), px(40))) && power) power->set(on ? 0.0f : 1.0f);
+    if (widgets::touch::button("power", ImVec2(px(70), px(40))) && power) power->set(on ? 0.0f : 1.0f);
     ImGui::PopID();
     dl->AddRectFilled(at(1730, 272), at(1798, 308), on ? rgb(200, 40, 30) : rgb(50, 50, 54), px(5));
     text(1764, 290, on ? "ON" : "OFF", 15.0f);
@@ -325,8 +324,8 @@ void ProOnePanel::drawWithKeys(ImVec2 pos, ImVec2 size)
 bool ProOnePanel::key(const char* id, float x0, float y0, float x1, float y1, const char* label, bool lit)
 {
     ImGui::SetCursorScreenPos(at(x0, y0));
-    const bool tapped = ImGui::InvisibleButton(id, ImVec2(px(x1 - x0), px(y1 - y0)));
-    const bool down = ImGui::IsItemActive();
+    const bool tapped = widgets::touch::button(id, ImVec2(px(x1 - x0), px(y1 - y0)));
+    const bool down = widgets::touch::hold().held;
     // a black rubber key, an oval on its face; lit, its face glows red
     const ImVec2 a = at(x0, y0), b = at(x1, y1);
     dl->AddRectFilled(ImVec2(a.x + px(2), a.y + px(3)), ImVec2(b.x + px(2), b.y + px(3)), rgb(0, 0, 0, 120), px(10));
@@ -348,8 +347,8 @@ void ProOnePanel::flowSwitch(int step, float x, float y)
     ImGui::SetCursorScreenPos(at(x - 22, y - h * 0.5f - 6));
     ImGui::PushID(ProOne::sqFlow(step));
     ImGui::InvisibleButton("flow", ImVec2(px(44), px(h + 12)));
-    if (ImGui::IsItemClicked()) {
-        const bool up = ImGui::GetIO().MousePos.y < at(x, y).y;
+    if (const widgets::touch::Hold hand = widgets::touch::hold(); hand.began) {
+        const bool up = hand.pos.y < at(x, y).y;
         if (up) q->set(0.0f);                            // to STOP
         else if (v == 0) q->set(1.0f);                   // STOP to CONT
         else {                                           // CONT to JUMP, which springs back

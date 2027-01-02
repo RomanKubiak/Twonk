@@ -76,10 +76,11 @@ local function bay(x, y, w, h, small)
   local fromX, toX, each = x + (small and 34 or 60), small and x + w - 92 or x + w * 0.44, h / 4
   local fromY = { y + h * 0.27, y + h * 0.73 }
   local reach = small and 24 or 34
-  for i = 1, 2 do if tap(x, fromY[i] - reach, fromX - x + reach, 2 * reach) then pulled = i end end
+  for i = 1, 2 do if tap(x, fromY[i] - reach, fromX - x + reach, 2 * reach) then pulled, grab = i, { id = "cable", x = px, y = py, value = 0, moved = false } end end
+  local pulling = pulled and held("cable")
   local ex, ey = (px - ox) / s, (py - oy) / s
-  local dropped = pulled and not down
-  if down then lastX, lastY = ex, ey end
+  local dropped = pulled and not pulling
+  if pulling then lastX, lastY = ex, ey end
   local shownAt = {}
   for i, id in ipairs(TO) do
     local jy = y + each * (i - 0.5)
@@ -100,7 +101,7 @@ local function bay(x, y, w, h, small)
     local k = shownAt[i]
     if k > 0 then cable(fromX, fromY[k], toX, y + each * (i - 0.5), cableC[k], cv[k]) end
   end
-  if pulled and down then cable(fromX, fromY[pulled], ex, ey, cableC[pulled], 1) end
+  if pulling then cable(fromX, fromY[pulled], ex, ey, cableC[pulled], 1) end
   if not small then   -- how far each cable moves its knob: a bar from the middle
     for i, id in ipairs(TO) do
       local by, bx, bw, jy = "by_" .. id, toX + 150, x + w - toX - 166, y + each * (i - 0.5)

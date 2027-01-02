@@ -135,7 +135,14 @@ public:
         bool inside = false;    ///< Over the canvas, or held since it went down on it.
         bool down = false;      ///< Held.
         bool pressed = false;   ///< Went down this frame.
-        std::vector<std::pair<float, float>> others;   ///< Where the other fingers are that went down on the canvas and hold.
+        long long id = 0;       ///< Whose it is, as @ref Other::id; 0 when nobody holds.
+        /// @brief Another finger that went down on the canvas and holds.
+        struct Other {
+            float x = 0, y = 0;     ///< Where it is.
+            long long id = 0;       ///< The same for as long as it is down.
+            bool pressed = false;   ///< Went down this frame.
+        };
+        std::vector<Other> others;   ///< All of them but the one above.
     };
 
     /// @param descriptor the cell's, as it said when it started.

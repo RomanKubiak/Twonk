@@ -4,6 +4,7 @@
 #include "NOTES/KeyArp.hpp"
 #include "NOTES/NoteRoutes.hpp"
 #include "UI/Theme.hpp"
+#include "UI/Widgets/Touch.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -505,8 +506,8 @@ void Ton4bleView::drawCurve(Ton4ble::Clip& c, float top, float foot)
     const float y = top + h + 8.0f, gx = 8.0f, gw = W - 16.0f, gh = foot - y, one = gw / Ton4ble::points;
     ImGui::SetCursorScreenPos(ui.at(gx, y));
     ImGui::InvisibleButton("curve", ImVec2(ui.across(gw), ui.px(gh)));
-    if (ImGui::IsItemActive()) {
-        const ImVec2 m = ui.under(ImGui::GetIO().MousePos);
+    if (const widgets::touch::Hold hand = widgets::touch::hold(); hand.held) {
+        const ImVec2 m = ui.under(hand.pos);
         const int i = std::clamp(static_cast<int>((m.x - gx) / one), 0, Ton4ble::points - 1);
         const float v = std::clamp(1.0f - (m.y - y - 8.0f) / (gh - 16.0f), 0.0f, 1.0f);
         const int from = lastPoint < 0 ? i : lastPoint;   // a quick finger skips some: straight on between
