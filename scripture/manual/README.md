@@ -32,6 +32,7 @@ A dark picture with a pink triangle is a sound example: tap it to hear it. An ef
 | [inserts](inserts.md) | MIX | the effects, one by one |
 | [vj](vj.md) | VJ | the video |
 | [config](config.md) | CONFIG | audio, MIDI, network, the look of the screen |
+| [lan-audio](lan-audio.md) | CONFIG | the sound over the network to a computer with Linux or Windows |
 | [controllers](controllers.md) | | MIDI and game controllers |
 
 ## The screen

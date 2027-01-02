@@ -1,7 +1,7 @@
 # LAN audio
 
 The stereo master to a computer on the local network. [LanAudio.hpp](../../brain/src/NETWORK/LanAudio.hpp),
-[LanAudio.cpp](../../brain/src/NETWORK/LanAudio.cpp), set on CONFIG > NETWORK ([manual](../manual/config.md#lan-audio)), and the other end,
+[LanAudio.cpp](../../brain/src/NETWORK/LanAudio.cpp), set on CONFIG > NETWORK ([manual](../manual/lan-audio.md)), and the other end,
 [listen.sh](../../brain/tools/lan-audio/listen.sh), for a computer with PipeWire.
 
 ## What it sends
@@ -31,6 +31,9 @@ restarted. That module follows the brain's clock: with a sender 200 parts in a m
 click. From the Pi 4 over a 1 Gbit/s
 switch, 5626 packets in 15 seconds came without a loss, none more than 5.4 ms later than the first to come.
 
+VLC, ffplay and FFmpeg take [twonk.sdp](../../brain/tools/lan-audio/twonk.sdp), on Linux and on Windows; how to set them up is in the
+[manual](../manual/lan-audio.md). A stream is announced nowhere (no SAP, no RTSP), so a player has to be told with that file.
+
 For GStreamer:
 
 ```sh
@@ -38,17 +41,8 @@ gst-launch-1.0 udpsrc port=5004 caps="application/x-rtp,media=audio,clock-rate=4
   ! rtpjitterbuffer latency=20 ! rtpL24depay ! audioconvert ! autoaudiosink
 ```
 
-FFmpeg and VLC want a file `twonk.sdp`, opened with `ffplay -protocol_whitelist file,udp,rtp twonk.sdp`:
-
-```
-v=0
-o=- 0 0 IN IP4 0.0.0.0
-s=Twonk
-c=IN IP4 0.0.0.0
-t=0 0
-m=audio 5004 RTP/AVP 96
-a=rtpmap:96 L24/48000/2
-```
+FFmpeg and ffplay 7.1, VLC 3.0.24 and GStreamer 1.26, all on Linux, were given the same kind of packets by a stand-in for the brain: five to
+seven seconds came out whole, left and right the right way round. FFmpeg and VLC were also tried with a group's address. Windows was not tried.
 
 ## Tests
 

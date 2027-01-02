@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Plays a Twonk's sound on this computer: the other end of CONFIG > NETWORK > LAN AUDIO. Needs PipeWire.
+# Plays a Twonk's sound on this computer: the other end of CONFIG > NETWORK > LAN AUDIO. Needs PipeWire;
+# without it, and on Windows: scripture/manual/lan-audio.md.
 #   listen.sh                 play it until CTRL+C
 #   listen.sh --source        do not play it: a source "Twonk" that a recorder or a DAW can take
 #   listen.sh --install ...   the same from every login on, as a user service; --remove ends that
