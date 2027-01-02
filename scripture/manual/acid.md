@@ -2,7 +2,7 @@
 
 [Manual](README.md) · before: [DRUMS](drums.md) · next: [POLY](poly.md)
 
-ACID is for one note at a time: basslines, leads, squelches. Four TB-303s are always here. You can add an MC-202 and six kinds of
+ACID is for one note at a time: basslines, leads, squelches. Four TB-303s are always here. You can add an MC-202 and seven kinds of
 other synth, up to four of each. Every one has its own sequencer and its own strip on the [mixer](mix.md).
 
 ![Four 303s, each with its own pattern](images/acid.png)
@@ -347,6 +347,56 @@ It may go on sounding when no key is held. That is how it is pinned: turn VOLUME
 
 [![Listen: VCS3, in circles, tin bells, a UFO](sounds/acid-vcs3.avif)](sounds/acid-vcs3.webm)
 
+### MANGLER
+
+![The MANGLER: its formula, the sound it makes and the bytes it writes](images/acid-mangler.png)
+
+**Bytebeat**: a line of arithmetic that you hear. `t` counts up, thousands of times a second, and the last eight bits of the
+result are the sound. `t` alone is a saw. `t*(t>>10&42)` is a tune that nobody wrote. It drones by itself as soon as you add it, and
+turning **P** and **Q** changes the numbers inside the formula.
+
+There are 33 presets. The first nine are classics, as they are. Those after them keep the brain's tempo. From **ACID SAW** to
+**ARPEGGIO CHIP** they are for the keys, in tune. The last four are noise.
+
+To write a formula of your own:
+
+1. Tap the formula. The keys below become the letters it can have.
+2. Write. Every change is heard as soon as it is a formula. While it is not one yet, the frame is red, the top says why, and the
+   last good one plays on.
+3. **DONE** closes the keys. **AS IT WAS** brings back the formula you started from.
+
+A USB keyboard types into it too, with the arrows, ENTER (DONE) and ESC (AS IT WAS).
+
+![Writing a formula](images/acid-mangler-write.png)
+
+| In a formula | |
+|---|---|
+| `t` | the time, in samples |
+| `p`, `q` | the big knobs, 0 to 255 |
+| `c` | 0 in the left ear, 1 in the right: `t*(3+c)` is another note on each side |
+| `+ - * / %` | sums; `%` is what is left of a division |
+| `& \| ^ ~` | bit by bit: and, or, either, not |
+| `<< >>` | bits moved left (twice as much) and right (half). `t>>10` counts slowly: that is where the tunes come from |
+| `< > <= >= == !=` | 1 when it is so, else 0: `((t&255)>p)*255` is a pulse as wide as P says |
+
+| Part | What it does |
+|---|---|
+| **LOOP** | takes the last piece that played, as long as ITS LENGTH says, and repeats it. ON BEAT waits for a round number of `t` |
+| **T RUNS** | RATE: samples a second. CLOCK: AS IS, IN TUNE (`t` is a C when you play one) or TEMPO (4096 of `t` are a beat). SPEED and OCTAVE in semitones and octaves. SMOOTH rounds the steps. RESTART: which key starts `t` over |
+| **PITCH** | shifts the pitch without the speed. SNAP puts it on the nearest note |
+| **OCTAVES BELOW** | the formula again, a square wave, or the shifter, one or two octaves down |
+| **FM OF T** | shakes the time itself. FOLLOWS makes the shaking a multiple of the note |
+| **KEYS** | THEY ARE: DRONE plays always and a key changes the note; GATE plays only while a key is held |
+| **SHAPER**, **FILTER**, **RING**, **COMPRESSOR**, **CRUSH** | the way out: seven kinds of distortion, a filter with an envelope, a ring modulator, a compressor, fewer samples and fewer bits |
+| **SPACE** | WIDTH apart, R LATER delays the right ear, PAN |
+
+The left screen shows what comes out and the note it found. The right one shows what the formula writes, 256 values in a column, with
+a line where `t` is now: a melody looks like a row of blocks.
+
+![The MANGLER over its sequencer](images/acid-mangler-sequencer.png)
+
+[![Listen: MANGLER, a tune of 42, an acid line, stairs](sounds/acid-mangler.avif)](sounds/acid-mangler.webm)
+
 ## The keyboard and its arpeggiator
 
 Under **KEYS** the synth has a keyboard, with `<` and `>` to move it. The row above is an arpeggiator. The same row is over the
@@ -367,8 +417,8 @@ Where the synth plays one note at a time, the key touched last is heard.
 
 ## The step sequencer
 
-The six synths to add share a sequencer: 16 steps with a knob each, and three pages (A, B, C) of those knobs. A page can play the pitch, or
-move any other knob of the synth. The LAMA and the VCS3 draw theirs as bars, and the labels differ a little.
+The seven synths to add share a sequencer: 16 steps with a knob each, and three pages (A, B, C) of those knobs. A page can play the pitch, or
+move any other knob of the synth. The LAMA, the VCS3 and the MANGLER draw theirs as bars, and the labels differ a little.
 
 | Control | What it does |
 |---|---|
@@ -411,4 +461,4 @@ synth whose tab you see.
 
 More: [the 303s' patterns](../brain/tb303.md) · [arpeggiator](../brain/arp.md) · [recording](../brain/recording.md) ·
 [PRO-ONE](../brain/cells/proone.md) · [WASP](../brain/cells/wasp.md) · [PIF](../brain/cells/pif.md) ·
-[LAIKA](../brain/cells/laika.md) · [ACID LAMA](../brain/cells/lama.md) · [VCS3](../brain/cells/vcs3.md)
+[LAIKA](../brain/cells/laika.md) · [ACID LAMA](../brain/cells/lama.md) · [VCS3](../brain/cells/vcs3.md) · [MANGLER](../brain/cells/mangler.md)

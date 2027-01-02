@@ -1,5 +1,7 @@
 #include "Choice.hpp"
 
+#include "Typing.hpp"
+
 #include "UI/Theme.hpp"
 #include "Button.hpp"
 #include "Common.hpp"
@@ -110,9 +112,11 @@ int choiceStep()
     return lastStep;
 }
 
-void textKeyboard(ImVec2 pos, ImVec2 size, std::string& text)
+int textKeyboard(ImVec2 pos, ImVec2 size, std::string& text)
 {
+    const typing::Key::Kind end = typing::append(text);
     drawSearchKeys(pos, size, text);
+    return end == typing::Key::enter ? 1 : end == typing::Key::escape ? -1 : 0;
 }
 
 bool choice(const char* id, const char* title, int& index, int count, const ChoiceName& name,

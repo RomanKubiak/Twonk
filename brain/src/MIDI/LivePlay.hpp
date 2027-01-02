@@ -69,6 +69,8 @@ public:
     void listen(const std::vector<std::string>& exclude, const std::vector<std::string>& include);
     /// @brief The port @p alsaName was unplugged: closed, for @ref listen to open again. UI thread.
     void portGone(const std::string& alsaName);
+    /// @brief A message that came from no port, as the computer's keyboard makes them: @p from names it. UI thread.
+    void hear(const std::string& from, const std::vector<unsigned char>& message);
     /// @brief The ports listened to now, as people call them.
     std::vector<std::string> ports() const;
     /// @brief A note a controller played, whatever it was routed to.

@@ -636,14 +636,14 @@ void X0xView::drawSave(ImVec2 pos, ImVec2 size)
     const float buttonH = Theme::px(48.0f);
     const ImVec2 keysPos(p0.x + pad, p0.y + pad + Theme::px(52.0f));
     const ImVec2 keysSize(panel.x - 2.0f * pad, p1.y - pad - buttonH - pad - keysPos.y);
-    widgets::textKeyboard(keysPos, keysSize, saveName);
+    const int done = widgets::textKeyboard(keysPos, keysSize, saveName);   // ENTER, ESC
 
     const float buttonW = Theme::px(180.0f);
     ImGui::SetCursorScreenPos(ImVec2(p1.x - pad - 2.0f * buttonW - pad, p1.y - pad - buttonH));
-    if (widgets::button("savecancel", "CANCEL", ImVec2(buttonW, buttonH)))
+    if (widgets::button("savecancel", "CANCEL", ImVec2(buttonW, buttonH)) || done < 0)
         saveAsk = false;
     ImGui::SetCursorScreenPos(ImVec2(p1.x - pad - buttonW, p1.y - pad - buttonH));
-    if (widgets::button("saveyes", "SAVE", ImVec2(buttonW, buttonH), true)) {
+    if (widgets::button("saveyes", "SAVE", ImVec2(buttonW, buttonH), true) || done > 0) {
         std::string name = saveName;
         while (!name.empty() && name.back() == ' ')
             name.pop_back();

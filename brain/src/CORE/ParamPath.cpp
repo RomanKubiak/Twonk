@@ -54,7 +54,7 @@ struct Family {
 };
 constexpr Family families[] = {
     {"tb303", "ACID", "303-"}, {"proone", "ACID", "PRO-ONE "}, {"wasp", "ACID", "WASP "}, {"pif", "ACID", "PIF "}, {"laika", "ACID", "LAIKA "},
-    {"lama", "ACID", "ACID LAMA "}, {"vcs3", "ACID", "VCS3 "}, {"mc202", "ACID", "MC-202"}, {"poly", "POLY", "POLY "}, {"chip", "CHIP", "CHIP "}, {"drone", "DRONE", "DRONE "},
+    {"lama", "ACID", "ACID LAMA "}, {"vcs3", "ACID", "VCS3 "}, {"mangler", "ACID", "MANGLER "}, {"mc202", "ACID", "MC-202"}, {"poly", "POLY", "POLY "}, {"chip", "CHIP", "CHIP "}, {"drone", "DRONE", "DRONE "},
     {"partials", "DRONE", "PARTIALS"}, {"slicer", "LOOP", "SLICER"}, {"evo", "EVO", "EVOLVER "}, {"synth", "NOTES", "ROLL VOICE "},
     {"seq1601", "NOTES", "1601 "}, {"game", "CHIP", "GAME"},
 };

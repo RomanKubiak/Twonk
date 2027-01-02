@@ -1,6 +1,7 @@
 #pragma once
 
 #include "LOOP/LoopRecorder.hpp"
+#include "LanAudio.hpp"
 #include "NetClient.hpp"
 #include "VJ/Streamer.hpp"
 
@@ -10,7 +11,7 @@
 #include <string>
 
 /// @file Network.hpp
-/// @brief The loop server, the shared transport and live streaming, with their settings page.
+/// @brief The loop server, the shared transport, live streaming and the sound to a computer on the local network, with their settings page.
 
 class Engine;
 class Prefs;
@@ -26,7 +27,7 @@ class VideoCapture;
 /// with it, their own PLAY / STOP held to the leader's while they follow.
 ///
 /// Settings in Prefs: net.host, net.port, net.user, net.password, net.on, net.autoupload,
-/// loop.record, loop.bars, stream.service, stream.url.N, stream.key.N, stream.video,
+/// lan.on, lan.to (address or address:port), loop.record, loop.bars, stream.service, stream.url.N, stream.key.N, stream.video,
 /// stream.hw, stream.vkbps, stream.akbps, stream.relay.on, stream.relay (host:port),
 /// stream.what ("session": the build host streams the network session, every core's sound). Everything on the UI thread.
 class Network {
@@ -62,8 +63,9 @@ private:
     /// @brief The chosen service's ingest URL with the key on it; "" and @p why if it cannot be.
     std::string streamTarget(std::string& why) const;
     bool sessionMode() const;   ///< the build host streams the network session (all the cores)
-    void drawServer(ImVec2 pos, float width);
+    float drawServer(ImVec2 pos, float width);   ///< @return where it ends
     void drawStream(ImVec2 pos, float width);
+    void drawLan(ImVec2 pos, float width);
     /// @brief A setting shown as a field; tapped, it is typed on the keyboard.
     void field(ImVec2& at, float width, const char* label, const std::string& key, bool secret, const char* hint);
     void drawKeyboard(ImVec2 pos, ImVec2 size);
@@ -75,6 +77,8 @@ private:
     LoopRecorder loops;
     NetClient net;
     Streamer stream;
+    LanAudio lan;
+    std::chrono::steady_clock::time_point lanAgain{};   ///< when to try once more: the network may not be up yet
 
     // the sync
     std::uint64_t lineSerial = 0;

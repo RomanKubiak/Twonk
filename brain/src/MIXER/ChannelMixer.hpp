@@ -16,8 +16,8 @@ inline std::string mixerTrackOwner(int track)
 {
     if (const int out = track - Sequencer::poolSize - 72 - synths::moreTracks; out >= 0) {   // the drum machines' outputs
         if (out >= drm::lateOut && out < drm::lateOut + e99::outs) return std::string(e99::prefix) + ".out" + std::to_string(out - drm::lateOut + 1);   // the 99€ page's, among them
-        if (const int lama = out - drm::outCount - e99::outs; lama >= 0)   // the Acid Lamas, after all of them, then the VCS3s
-            return synths::owner(lama < synths::each ? synths::lama : synths::vcs3, lama % synths::each);
+        if (const int lama = out - drm::outCount - e99::outs; lama >= 0)   // the Acid Lamas, after all of them, then the VCS3s, then the MANGLERs
+            return synths::owner(synths::lama + lama / synths::each, lama % synths::each);
         const int own = out < drm::lateOut ? out : out - e99::outs, m = drm::machineOfOut(own);
         return std::string(drm::list[m].id) + "." + drm::list[m].outs[own - drm::firstOut[m]].id;
     }
@@ -95,8 +95,9 @@ public:
     static constexpr int rackTracks = e99::outs;   ///< The 99€ page's outputs (Rack99.hpp).
     static constexpr int lateMachineTracks = drm::outCount - drm::lateOut;   ///< The later drum machines' outputs, after the 99€ page's.
     static constexpr int lamaTracks = synths::each;   ///< The ACID page's Acid Lamas, after those.
-    static constexpr int vcs3Tracks = synths::each;   ///< Its VCS3s: the very last tracks.
-    static constexpr int trackCount = Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + droneTracks + proOneTracks + mc202Tracks + partialsTracks + waspTracks + pifTracks + slicerTracks + mxrTracks + groupTracks + gameTracks + polyTracks + moreSynthTracks + machineTracks + rackTracks + lateMachineTracks + lamaTracks + vcs3Tracks;  ///< The pool, the 303s, the racks, the chips, the inputs, the drones, the Pro-Ones, the MC-202, PARTIALS, the Wasp, the PIF, the Laika, the mixer's channels, the groups, the GAME, the POLY page's synth, the further synths.
+    static constexpr int vcs3Tracks = synths::each;   ///< Its VCS3s, after those.
+    static constexpr int manglerTracks = synths::each;   ///< Its MANGLERs: the very last tracks.
+    static constexpr int trackCount = Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + droneTracks + proOneTracks + mc202Tracks + partialsTracks + waspTracks + pifTracks + slicerTracks + mxrTracks + groupTracks + gameTracks + polyTracks + moreSynthTracks + machineTracks + rackTracks + lateMachineTracks + lamaTracks + vcs3Tracks + manglerTracks;  ///< The pool, the 303s, the racks, the chips, the inputs, the drones, the Pro-Ones, the MC-202, PARTIALS, the Wasp, the PIF, the Laika, the mixer's channels, the groups, the GAME, the POLY page's synth, the further synths.
     /// @name Where the synths with one track of their own are
     /// The mixer track of each, and whether a track is it.
     /// @{
@@ -137,8 +138,9 @@ public:
     /// @brief The mixer track of a synth that comes and goes (Synths.hpp): instance @p index of synths::Kind @p kind.
     static constexpr int synthTrack(int kind, int index)
     {
-        if (kind == synths::lama) return trackCount - vcs3Tracks - lamaTracks + index;
-        if (kind == synths::vcs3) return trackCount - vcs3Tracks + index;
+        if (kind == synths::lama) return trackCount - manglerTracks - vcs3Tracks - lamaTracks + index;
+        if (kind == synths::vcs3) return trackCount - manglerTracks - vcs3Tracks + index;
+        if (kind == synths::mangler) return trackCount - manglerTracks + index;
         if (kind == synths::proOne && index < proOneTracks) return proOneTrack(index);
         if (index > 0) return polyTrack() + polyTracks + synths::moreOf(kind, index) - 1;
         return kind == synths::wasp ? waspTrack() : kind == synths::pif ? pifTrack() : kind == synths::laika ? laikaTrack() : polyTrack();
@@ -146,16 +148,16 @@ public:
     /// @brief The mixer track of output @p out of drum machine @p machine.
     static constexpr int machineTrack(int machine, int out) { return firstMachineTrack() + drm::firstOut[machine] + out + (drm::firstOut[machine] >= drm::lateOut ? rackTracks : 0); }
     /// @brief The first mixer track of the drum machines' outputs.
-    static constexpr int firstMachineTrack() { return trackCount - vcs3Tracks - lamaTracks - lateMachineTracks - rackTracks - machineTracks; }
+    static constexpr int firstMachineTrack() { return trackCount - manglerTracks - vcs3Tracks - lamaTracks - lateMachineTracks - rackTracks - machineTracks; }
     /// @brief The drum machine whose output track @p track is, -1: none's.
     static constexpr int machineOf(int track)
     {
         const int out = track - firstMachineTrack();
-        if (out < 0 || track >= trackCount - vcs3Tracks - lamaTracks || rackOutOf(track) >= 0) return -1;
+        if (out < 0 || track >= trackCount - manglerTracks - vcs3Tracks - lamaTracks || rackOutOf(track) >= 0) return -1;
         return drm::machineOfOut(out < drm::lateOut ? out : out - rackTracks);
     }
     /// @brief The mixer track of output @p out (from 0) of the 99€ page's rack.
-    static constexpr int rackTrack(int out) { return trackCount - vcs3Tracks - lamaTracks - lateMachineTracks - rackTracks + out; }
+    static constexpr int rackTrack(int out) { return trackCount - manglerTracks - vcs3Tracks - lamaTracks - lateMachineTracks - rackTracks + out; }
     /// @brief Which of the rack's outputs mixer track @p track is, -1: none.
     static constexpr int rackOutOf(int track) { return track >= rackTrack(0) && track < rackTrack(rackTracks) ? track - rackTrack(0) : -1; }
     /// @brief The synth of Synths.hpp whose mixer track @p track is; its kind is -1 when it is none's.

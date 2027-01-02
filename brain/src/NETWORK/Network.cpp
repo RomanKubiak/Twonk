@@ -34,7 +34,8 @@ std::string kb(std::size_t bytes)
 Network::Network(Engine& e, Prefs& p, Transport& t, VideoCapture& g)
     : engine(e), prefs(p), transport(t), grabber(g),
       loops([&e](MasterTap* tap) { e.setMasterTap(0, tap); }, e.transportLine()),
-      stream([&e](MasterTap* tap) { e.setMasterTap(1, tap); }, g)
+      stream([&e](MasterTap* tap) { e.setMasterTap(1, tap); }, g),
+      lan([&e](MasterTap* tap) { e.setMasterTap(3, tap); })
 {
     loadPrefs();
 }
@@ -45,6 +46,8 @@ void Network::loadPrefs()
     loops.setOn(prefs.get("loop.record", "1") == "1");
     if (prefs.get("net.on") == "1") connectFromPrefs();
     else net.disconnect();
+    lan.stop();   // frame() starts it again
+    lanAgain = {};
 }
 
 void Network::connectFromPrefs()
@@ -76,6 +79,10 @@ bool Network::uploadLast()
 
 void Network::frame()
 {
+    if (prefs.get("lan.on") == "1" && !lan.running() && !prefs.get("lan.to").empty() && std::chrono::steady_clock::now() >= lanAgain) {
+        lan.start(prefs.get("lan.to"));
+        lanAgain = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+    }
     handleMessages();
     if (!net.online()) broadcast = Broadcast{};   // the server's word on it is gone with the server
     if (feeding && (!stream.running() || !net.online())) {   // the feed ended, or the server went
@@ -159,27 +166,29 @@ void Network::drawKeyboard(ImVec2 pos, ImVec2 size)
     if (editSecret) title += "   (" + std::to_string(editText.size()) + " characters)";
     widgets::textLeft(pos, ImVec2(pos.x + size.x, pos.y + Theme::px(24.0f)), title.c_str(), Theme::px(14.0f), Theme::ink(Theme::textAlpha));
     const ImVec2 kp(pos.x, pos.y + Theme::px(30.0f));
+    int done = 0;   // ENTER, ESC
     if (editSecret) {   // what is typed is not shown: the keyboard types into a copy
         std::string shadow(editText.size(), '*');
         const std::string before = shadow;
-        widgets::textKeyboard(kp, ImVec2(kw, kh), shadow);
+        done = widgets::textKeyboard(kp, ImVec2(kw, kh), shadow);
         if (shadow.size() < before.size()) editText.resize(shadow.size());
         else if (shadow.size() > before.size()) editText += shadow.substr(before.size());
     } else {
-        widgets::textKeyboard(kp, ImVec2(kw, kh), editText);
+        done = widgets::textKeyboard(kp, ImVec2(kw, kh), editText);
     }
     const float bx = kp.x + kw + Theme::px(16.0f), bw = Theme::px(150.0f), bh = Theme::px(44.0f);
     ImGui::SetCursorScreenPos(ImVec2(bx, kp.y));
-    if (widgets::button("ksave", "SAVE", ImVec2(bw, bh), true)) {
+    if (widgets::button("ksave", "SAVE", ImVec2(bw, bh), true) || done > 0) {
         prefs.set(editing, editText);
         if (editing.rfind("net.", 0) == 0 && prefs.get("net.on") == "1") connectFromPrefs();   // a changed login: again
+        if (editing == "lan.to") lan.stop(), lanAgain = {};
         editing.clear();
     }
     ImGui::SetCursorScreenPos(ImVec2(bx, kp.y + bh + Theme::px(8.0f)));
-    if (widgets::button("kcancel", "CANCEL", ImVec2(bw, bh))) editing.clear();
+    if (widgets::button("kcancel", "CANCEL", ImVec2(bw, bh)) || done < 0) editing.clear();
 }
 
-void Network::drawServer(ImVec2 pos, float width)
+float Network::drawServer(ImVec2 pos, float width)
 {
     ImVec2 at = pos;
     const float rowH = Theme::px(40.0f), gap = Theme::px(6.0f), labelW = Theme::px(150.0f);
@@ -263,7 +272,37 @@ void Network::drawServer(ImVec2 pos, float width)
     if (st.uploadTotal > 0 && st.uploadSent < st.uploadTotal) {
         std::snprintf(line, sizeof line, "UPLOADING  %s / %s", kb(st.uploadSent).c_str(), kb(st.uploadTotal).c_str());
         widgets::textLeft(ImVec2(at.x + labelW, at.y), ImVec2(at.x + width, at.y + Theme::px(20.0f)), line, Theme::px(12.0f), label);
+        at.y += Theme::px(22.0f);
     }
+    return at.y;
+}
+
+void Network::drawLan(ImVec2 pos, float width)
+{
+    ImVec2 at = pos;
+    const float rowH = Theme::px(40.0f), gap = Theme::px(6.0f), labelW = Theme::px(150.0f);
+    const ImU32 label = Theme::ink(Theme::labelAlpha), ink = Theme::ink(Theme::textAlpha);
+    widgets::textLeft(at, ImVec2(at.x + width, at.y + Theme::px(24.0f)), "LAN AUDIO", Theme::px(16.0f), ink);
+    at.y += Theme::px(30.0f);
+    field(at, width, "TO COMPUTER", "lan.to", false, "(tap to set: its address, as 192.168.1.5)");
+    const bool on = prefs.get("lan.on") == "1";
+    ImGui::SetCursorScreenPos(ImVec2(at.x + labelW, at.y));
+    if (widgets::button("lansend", on ? "STOP SENDING" : "SEND THE MASTER", ImVec2(Theme::px(200.0f), rowH), on, !on && prefs.get("lan.to").empty())) {
+        prefs.set("lan.on", on ? "0" : "1");
+        lan.stop();
+        lanAgain = {};
+    }
+    at.y += rowH + gap;
+    const LanAudio::Status s = lan.status();
+    char line[200];
+    if (!on) std::snprintf(line, sizeof line, "OFF   -   24 BITS, UNCOMPRESSED, FOR A COMPUTER ON THIS NETWORK");
+    else if (!s.running) std::snprintf(line, sizeof line, "NOT SENDING: %s", s.error.c_str());
+    else if (s.rate == 0) std::snprintf(line, sizeof line, "WAITING FOR THE SOUND");
+    else std::snprintf(line, sizeof line, "SENDING TO %s   %.1f KHZ   %.1f MBIT/S%s", s.to.c_str(), s.rate / 1000.0, s.kbps / 1000.0, s.lost ? ("   " + std::to_string(s.lost) + " LOST").c_str() : "");
+    widgets::textLeft(ImVec2(at.x + labelW, at.y), ImVec2(at.x + width, at.y + Theme::px(20.0f)), line, Theme::px(13.0f), on ? ink : label);
+    at.y += Theme::px(22.0f);
+    if (on && s.running && !s.heard)
+        widgets::textLeft(ImVec2(at.x + labelW, at.y), ImVec2(at.x + width, at.y + Theme::px(20.0f)), "NOTHING LISTENS THERE YET: START listen.sh ON THAT COMPUTER", Theme::px(12.0f), label);
 }
 
 namespace {
@@ -555,6 +594,6 @@ void Network::draw(ImVec2 pos, ImVec2 size)
     }
     const float gap = Theme::px(30.0f);
     const float colW = std::min(Theme::px(760.0f), (size.x - gap) * 0.5f);
-    drawServer(pos, colW);
+    drawLan(ImVec2(pos.x, drawServer(pos, colW) + Theme::px(14.0f)), colW);
     drawStream(ImVec2(pos.x + colW + gap, pos.y), colW);
 }

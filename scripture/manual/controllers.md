@@ -18,6 +18,22 @@ the keyboard plays something else. A note you hold still ends where it began.
 - **PLAY** in CONFIG > MIDI switches this off for a device.
 - To tie a keyboard to one instrument, whatever the screen shows, patch it on [MIX > ROUTING > MIDI](mix.md#midi).
 
+### A computer's keyboard
+
+Plug one into USB; there is nothing to switch on.
+
+| Key | What it does |
+|---|---|
+| letters, digits | **write**, whenever a name, a search or the [MANGLER](acid.md#mangler)'s formula is open. ENTER is SAVE or DONE, ESC is CANCEL |
+| Z S X D C V G B H N J M | otherwise they **play** the instrument on the screen: the row from Z is an octave, black keys above |
+| Q 2 W 3 E R 5 T 6 Y 7 U | the octave over it. Both rows go on a little to the right |
+| PAGE UP, PAGE DOWN | an octave higher or lower |
+| SPACE | play and stop |
+| F1 to F12 | the first twelve pages of the bottom bar |
+| CTRL+Q | leaves the program |
+
+Letters are those of a US keyboard. The piano goes by where a key lies, so it is the same on any. It plays at one strength. What it plays can be recorded like any other keyboard's.
+
 ### Knobs and faders
 
 There is no MIDI learn: you cannot assign a controller by touching a knob on the screen and turning one on the

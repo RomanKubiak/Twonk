@@ -298,8 +298,8 @@ void App::attachSettings()
                 if (status == 0x90 && d2 > 0) synth.noteOn(d1, d2);
                 else if (status == 0x80 || status == 0x90) synth.noteOff(d1);
                 else if (status == 0xe0 && k != synths::pif) synth.control(cell::ctlBend, static_cast<float>((d2 << 7 | d1) - 8192) / 8192.0f);   // the PIF has no bend
-                else if (status == 0xb0 && d1 == 1 && (k == synths::proOne || k == synths::lama || k == synths::vcs3)) {   // the monk's is his vibrato, the VCS3's its stick, up and down
-                    if (Parameter* w = params.find(synths::owner(k, i) + (k == synths::lama ? ".vibdepth" : k == synths::vcs3 ? ".sticky" : ".wheel"))) w->set(static_cast<float>(d2) / 127.0f);
+                else if (status == 0xb0 && d1 == 1 && (k == synths::proOne || k == synths::lama || k == synths::vcs3 || k == synths::mangler)) {   // the monk's is his vibrato, the VCS3's its stick, up and down, the MANGLER's its P
+                    if (Parameter* w = params.find(synths::owner(k, i) + (k == synths::lama ? ".vibdepth" : k == synths::vcs3 ? ".sticky" : k == synths::mangler ? ".p" : ".wheel"))) w->set(static_cast<float>(d2) / 127.0f);
                 } else if (status == 0xb0 && (d1 == 123 || d1 == 120)) synth.allNotesOff();
             });
     // MC-202: notes on any channel play its synth live

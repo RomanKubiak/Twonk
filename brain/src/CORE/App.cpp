@@ -1,5 +1,7 @@
 #include "AppParts.hpp"
 
+#include "UI/Widgets/Typing.hpp"
+
 /// @file App.cpp
 /// @brief The application: started and stopped, its loop and its frame. The rest of App is in the App*.cpp files beside it.
 
@@ -89,6 +91,7 @@ bool App::init()
     if (options.fullscreen)
         SDL_ShowCursor(SDL_DISABLE);
 
+    SDL_StartTextInput();   // a computer's keyboard, when there is one
     SDL_RendererInfo info;
     SDL_GetRendererInfo(renderer, &info);
     int outputWidth = 0;
@@ -575,19 +578,52 @@ void App::handleEvent(const SDL_Event& event)
     case SDL_QUIT:
         quit = true;
         break;
-    case SDL_KEYDOWN:
-        if (event.key.keysym.sym == SDLK_ESCAPE)
-            quit = true;
-        else if (event.key.keysym.sym == SDLK_SPACE)
-            transport.togglePlay();
+    case SDL_TEXTINPUT:
+        if (widgets::typing::wanted()) widgets::typing::give({widgets::typing::Key::text, event.text.text});
         break;
+    case SDL_KEYDOWN:
+    case SDL_KEYUP: handleKey(event.key); break;
     default:
         break;
     }
 }
 
+void App::handleKey(const SDL_KeyboardEvent& key)
+{
+    const bool down = key.state == SDL_PRESSED;
+    const auto play = [this](const std::optional<ComputerKeys::Note>& n) {
+        if (n) livePlay.hear("computer keys", {static_cast<unsigned char>(n->on ? 0x90 : 0x80), static_cast<unsigned char>(n->note), static_cast<unsigned char>(n->on ? 100 : 0)});
+    };
+    if (!down) {
+        play(computerKeys.up(key.keysym.scancode));   // whatever is on the screen by now
+        return;
+    }
+    const SDL_Keycode k = key.keysym.sym;
+    const bool control = (key.keysym.mod & KMOD_CTRL) != 0;
+    if (control && k == SDLK_q) {
+        quit = true;
+        return;
+    }
+    if (widgets::typing::wanted()) {
+        using widgets::typing::Key;
+        static constexpr std::pair<SDL_Keycode, Key::Kind> others[] = {{SDLK_BACKSPACE, Key::back}, {SDLK_DELETE, Key::del}, {SDLK_LEFT, Key::left}, {SDLK_RIGHT, Key::right}, {SDLK_HOME, Key::home},
+                                                                       {SDLK_END, Key::end}, {SDLK_RETURN, Key::enter}, {SDLK_KP_ENTER, Key::enter}, {SDLK_ESCAPE, Key::escape}};
+        for (const auto& [code, kind] : others)
+            if (k == code) widgets::typing::give({kind, {}});
+        if (control && k == SDLK_v)
+            if (char* clip = SDL_GetClipboardText()) widgets::typing::give({Key::text, clip}), SDL_free(clip);
+        return;
+    }
+    if (key.repeat || (key.keysym.mod & (KMOD_CTRL | KMOD_ALT | KMOD_GUI)) != 0) return;
+    if (k == SDLK_SPACE) transport.togglePlay();
+    else if (k >= SDLK_F1 && k <= SDLK_F12) menuBar.select(static_cast<std::size_t>(k - SDLK_F1));
+    else if (k == SDLK_PAGEUP || k == SDLK_PAGEDOWN) computerKeys.shift(k == SDLK_PAGEUP ? 1 : -1);
+    else play(computerKeys.down(key.keysym.scancode));
+}
+
 void App::drawFrame()
 {
+    widgets::typing::frame();
     const auto frameStart = std::chrono::steady_clock::now();
     struct FrameEnd {  // the UI's own cost, measured up to the present call (which waits for the display)
         App& app;
@@ -642,6 +678,19 @@ void App::drawFrame()
             }
             used += more;
             if (frame % 12 == 10 && at[used] != '!') ImGui::GetIO().AddMouseButtonEvent(0, false);
+        }
+    }
+    // the same: "text" typed from frame 60 on, a letter every other frame, \n the ENTER
+    if (static const char* const text = options.screenshotPath.empty() ? nullptr : std::getenv("TWONK_TYPE"); text) {
+        const int at = ImGui::GetFrameCount() - 60;
+        if (at >= 0 && at % 2 == 0 && at / 2 < static_cast<int>(std::strlen(text))) {
+            SDL_Event e{};
+            const char c = text[at / 2];
+            e.type = SDL_KEYDOWN, e.key.state = SDL_PRESSED;
+            e.key.keysym.sym = c == '\n' ? SDLK_RETURN : static_cast<SDL_Keycode>(c);
+            e.key.keysym.scancode = SDL_GetScancodeFromKey(e.key.keysym.sym);
+            handleEvent(e);
+            if (c != '\n') e = {}, e.type = SDL_TEXTINPUT, e.text.text[0] = c, handleEvent(e);
         }
     }
     ImGui::NewFrame();

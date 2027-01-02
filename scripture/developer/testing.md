@@ -23,6 +23,7 @@ Every limb has a `test/` of its own.
 | `--size 800x480` | the small screen; `--dark` the dark theme |
 | `--frames N` | draw that many before the picture; a page with cells needs some 200 |
 | `TWONK_DRAG="x,y>x,y x,y>x,y"` | fingers, one after the other from frame 60, 12 frames each; a tap starts and ends in one place |
+| `TWONK_TYPE="text"` | typed on a computer's keyboard from frame 60, a letter every other frame |
 | `TWONK_FULL=track.0.fx1` | that insert's full view |
 | `TWONK_IDCHECK=1` | reports two controls with one id |
 

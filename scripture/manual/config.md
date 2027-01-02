@@ -136,6 +136,33 @@ pass loops round. The server runs on another computer, and whoever set it up giv
 | **UPLOAD LAST LOOP** | sends it to the server |
 | **UPLOAD EVERY LOOP** | sends each one as it is finished |
 
+### LAN AUDIO
+
+Sends the mix, as it goes to the speakers, to a computer on the same network: to record it there, or to hear it on the
+computer's speakers. It is not compressed (24 bits), takes 2.5 Mbit/s, and arrives some 25 ms later. Use a cable: over Wi-Fi it crackles.
+
+On a computer with Linux and PipeWire:
+
+1. Copy [listen.sh](../../brain/tools/lan-audio/listen.sh) there and run it. It plays what arrives until you press CTRL+C.
+2. On the brain tap **TO COMPUTER** and type that computer's address. `hostname -I` shows it there.
+3. Tap **SEND THE MASTER**. It goes on after the next start too, until you tap **STOP SENDING**.
+
+| On the computer | What it does |
+|---|---|
+| `listen.sh` | plays it |
+| `listen.sh --source` | does not play it, but makes a source called **Twonk** that a recorder or a DAW can take |
+| `listen.sh --install` (also with `--source`) | the same from every login on; `--remove` ends that |
+| `--latency 40` | waits longer before playing, when it crackles. 20 (ms) is what it starts with |
+| `--rate 44100` | when the brain does not run at 48 kHz: the line under the button says what it runs at |
+
+| If | then |
+|---|---|
+| it says NOTHING LISTENS THERE YET | `listen.sh` does not run, or the address is another computer's |
+| it says SENDING and you hear nothing | the computer's firewall keeps it out: let UDP port 5004 in |
+| several computers should hear it | send to an address that begins with 239, as 239.10.10.10, and run `listen.sh --group 239.10.10.10` on each |
+
+Other programs take it too, as RTP with L24: [what it sends](../brain/lan-audio.md).
+
 ### LIVE STREAM
 
 | Element | What it does |

@@ -199,6 +199,11 @@ void LivePlay::listen(const std::vector<std::string>& exclude, const std::vector
         if (std::find(want.begin(), want.end(), p) == want.end()) impl->release(p);
 }
 
+void LivePlay::hear(const std::string& from, const std::vector<unsigned char>& message)
+{
+    impl->message(from, message, std::chrono::steady_clock::now());
+}
+
 void LivePlay::portGone(const std::string& alsaName)
 {
     impl->inputs.forget(alsaName);

@@ -3,6 +3,7 @@
 #include "CellHost.hpp"
 #include "ACID/LAIKA/Laika.hpp"
 #include "ACID/LAMA/Lama.hpp"
+#include "ACID/MANGLER/Mangler.hpp"
 #include "ACID/PIF/Pif.hpp"
 #include "ACID/PROONE/ProOne.hpp"
 #include "ACID/VCS3/Vcs3.hpp"
@@ -19,7 +20,7 @@
 
 /// @file SynthCell.hpp
 /// @brief The core's stand-ins for the synths that run as cells (the Pro-One, the Wasp, the PIF,
-///        the Laika, the Lama and the VCS3): the synth's own calls, and behind them a process.
+///        the Laika, the Lama, the VCS3 and the MANGLER): the synth's own calls, and behind them a process.
 
 /// @brief One instrument cell: started while it is on, stopped a few seconds after it is off and
 ///        silent.
@@ -139,7 +140,7 @@ public:
         T load(std::memory_order = std::memory_order_relaxed) const { return static_cast<T>(owner.control(index)); }
     };
     /// @brief Every control starts at the synth's default. See InstrumentCell for the names.
-    SynthCell(std::string program, std::string slot) : InstrumentCell(std::move(program), std::move(slot), S::controlCount)
+    SynthCell(std::string program, std::string slot, std::size_t extraBytes = 0) : InstrumentCell(std::move(program), std::move(slot), S::controlCount, extraBytes)
     {
         for (int c = 0; c < S::controlCount; ++c) control(c, S::spec(c).def);
     }

@@ -1,4 +1,5 @@
 #include "CellUi.hpp"
+#include "UI/Widgets/Typing.hpp"
 
 extern "C" {
 #include "lauxlib.h"
@@ -580,6 +581,15 @@ struct CellUiLua {
         for (const CellUi::Pointer::Other& o : p.others) put(o.x, o.y);
         return 1;
     }
+    static int drawTyped(lua_State* L)   // what a computer's keyboard wrote since the last frame
+    {
+        std::string all;
+        using widgets::typing::Key;
+        for (const Key& k : widgets::typing::take())
+            all += k.kind == Key::text ? k.letters : k.kind == Key::back ? "\b" : k.kind == Key::enter ? "\n" : k.kind == Key::escape ? "\x1b" : "";
+        lua_pushlstring(L, all.data(), all.size());
+        return 1;
+    }
     static int drawTouches(lua_State* L)   // every finger that holds, draw.pointer's first
     {
         const CellUi::Pointer& p = self(L).pointer;
@@ -853,7 +863,7 @@ void CellUi::loadLua(const std::string& code, const std::string& name)
     table("mine", {{"version", CellUiLua::mineVersion}, {"list", CellUiLua::mineList}, {"save", CellUiLua::mineSave}, {"remove", CellUiLua::mineRemove}});
     table("draw", {{"keep", CellUiLua::drawKeep}, {"rect", CellUiLua::drawRect}, {"line", CellUiLua::drawLine}, {"path", CellUiLua::drawPath}, {"circle", CellUiLua::drawCircle},
                    {"text", CellUiLua::drawText}, {"pixels", CellUiLua::drawPixels}, {"widget", CellUiLua::drawWidget}, {"knob", CellUiLua::drawKnob}, {"meter", CellUiLua::drawMeter},
-                   {"button", CellUiLua::drawButton}, {"image", CellUiFolder::image}, {"pointer", CellUiLua::drawPointer}, {"fingers", CellUiLua::drawFingers}, {"touches", CellUiLua::drawTouches}});
+                   {"button", CellUiLua::drawButton}, {"image", CellUiFolder::image}, {"pointer", CellUiLua::drawPointer}, {"fingers", CellUiLua::drawFingers}, {"touches", CellUiLua::drawTouches}, {"typed", CellUiLua::drawTyped}});
 
     table("folder", {{"stamp", CellUiFolder::stamp}, {"table", CellUiFolder::table}, {"run", CellUiFolder::run}, {"text", CellUiFolder::text}, {"guard", CellUiFolder::guard}});
 

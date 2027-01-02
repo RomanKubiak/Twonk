@@ -100,6 +100,8 @@ add_executable(twonk
     src/ACID/LAMA/LamaPanel.cpp
     src/ACID/VCS3/Vcs3.cpp
     src/ACID/VCS3/Vcs3Panel.cpp
+    src/ACID/MANGLER/Mangler.cpp
+    src/ACID/MANGLER/ManglerPanel.cpp
     src/ACID/MC202/Mc202.cpp
     src/ACID/MC202/Mc202Panel.cpp
     src/ACID/PIF/Pif.cpp
@@ -262,6 +264,7 @@ add_executable(twonk
     # NETWORK
     src/NETWORK/NetClient.cpp
     src/NETWORK/Network.cpp
+    src/NETWORK/LanAudio.cpp
     # NOTES
     src/NOTES/SEQ1601/Arp1601View.cpp
     src/NOTES/ArpStrip.cpp
@@ -344,6 +347,7 @@ add_executable(twonk
     src/UI/Widgets/Stepper.cpp
     src/UI/Widgets/Text.cpp
     src/UI/Widgets/Touch.cpp
+    src/UI/Widgets/Typing.cpp
     # VJ
     src/VJ/HwH264.cpp
     src/VJ/OscSender.cpp
@@ -368,6 +372,17 @@ if(EXISTS /evolver/include/ProgramSpec.hpp)
 else()
     set(EVOLVER_INCLUDE ${CMAKE_SOURCE_DIR}/../limbs/evolver/include)
 endif()
+# ... and the MANGLER's engine, whole (its formulas, effects and shapers are plain C)
+if(EXISTS /mangler/pico/src/bytebeat.h)
+    set(MANGLER_LIMB /mangler)
+else()
+    set(MANGLER_LIMB ${CMAKE_SOURCE_DIR}/../limbs/mangler)
+endif()
+set(MANGLER_SRC ${MANGLER_LIMB}/pico/src)
+add_library(mangler_limb STATIC ${MANGLER_SRC}/bytebeat.c ${MANGLER_SRC}/fx.c ${MANGLER_SRC}/dsp.c ${MANGLER_SRC}/dsp_shape.c ${MANGLER_SRC}/dsp_filter.c
+            ${MANGLER_SRC}/osc.c ${MANGLER_SRC}/pitch.c ${MANGLER_SRC}/stereo.c)
+target_include_directories(mangler_limb PUBLIC ${MANGLER_LIMB})
+target_link_libraries(twonk PRIVATE mangler_limb)
 # ... and the mixer's parameters and SysEx
 if(EXISTS /mixer/include/MixerSpec.hpp)
     set(MIXER_INCLUDE /mixer/include)
@@ -493,6 +508,8 @@ file(GLOB LAMA_VOICES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/ACID/LAMA/voices
 set_property(SOURCE src/ACID/LAMA/Voices.cpp APPEND PROPERTY OBJECT_DEPENDS "${LAMA_VOICES}")
 twonk_cell(lama SOURCES src/ACID/LAMA/main.cpp src/ACID/LAMA/Lama.cpp src/ACID/LAMA/Voices.cpp src/NOTES/StepSeq.cpp)
 twonk_cell(vcs3 SOURCES src/ACID/VCS3/main.cpp src/ACID/VCS3/Vcs3.cpp src/NOTES/StepSeq.cpp)
+twonk_cell(mangler SOURCES src/ACID/MANGLER/main.cpp src/ACID/MANGLER/Mangler.cpp src/NOTES/StepSeq.cpp)
+target_link_libraries(mangler PRIVATE mangler_limb)
 # the LOOP page's SLICER (after INTERSECT, GPL-3.0): its kit in the shared memory, cell/Slicer.hpp
 twonk_cell(slicer SOURCES src/LOOP/SLICER/main.cpp)
 # the NOTES page's sequencers, as cells (src/CELLS/runtime/SeqProcessor.hpp): one process for each on the page.

@@ -16,6 +16,7 @@
 #include "ACID/TB303/Tb303View.hpp"
 #include "ACID/AcidView.hpp"
 #include "MIXER/Tascam.hpp"
+#include "MIDI/ComputerKeys.hpp"
 #include "MIDI/LivePlay.hpp"
 #include "MIDI/MidiThru.hpp"
 #include "MIXER/RoutingView.hpp"
@@ -155,6 +156,7 @@ private:
     bool init();                               ///< @brief Create the window/renderer, ImGui and the engine.
     void shutdown();                           ///< @brief Tear everything down in reverse.
     void handleEvent(const SDL_Event& event);  ///< @brief Dispatch one SDL event.
+    void handleKey(const SDL_KeyboardEvent& key);   ///< @brief A computer's keyboard: into the field that is open, else play, pages and notes.
     void handleTouch(const SDL_Event& event);  ///< @brief Feed a touch finger straight to ImGui (of its screen).
     struct SecondScreen;
     /// @brief Open a further screen's window on display @p display: the small panel (@ref second) or
@@ -496,6 +498,7 @@ private:
     MidiThru midiThru{midiHub, prefs};             ///< MIDI inputs patched straight to a destination.
     /// @brief The other inputs: their notes play the instrument on screen.
     LivePlay livePlay{midiHub, [this](int unit, int status, int d1, int d2) { evolverLink.sendShort(unit, status, d1, d2); }};
+    ComputerKeys computerKeys;   ///< the notes a computer\'s keyboard holds
     View::LiveTarget liveShown;   ///< what the controllers play: the last screen that had an instrument
     int liveListenAge = 1000;     ///< frames since the inputs were listed
     void liveFrame();             ///< @brief The route from the screen shown, the inputs, the queued notes.

@@ -130,9 +130,9 @@ struct Engine::Impl {
         for (std::size_t i = 0; i < all.size(); ++i) all[i] = make(std::string("ACID ") + what + (i > 0 ? " " + std::to_string(i + 1) : ""));
         return all;
     }
-    template <class S> static std::array<std::unique_ptr<SynthCell<S>>, synths::each> bank(const char* program)
+    template <class S> static std::array<std::unique_ptr<SynthCell<S>>, synths::each> bank(const char* program, std::size_t extraBytes = 0)
     {
-        return bank<SynthCell<S>>(program, [program](std::string slot) { return std::make_unique<SynthCell<S>>(program, std::move(slot)); });
+        return bank<SynthCell<S>>(program, [program, extraBytes](std::string slot) { return std::make_unique<SynthCell<S>>(program, std::move(slot), extraBytes); });
     }
     std::array<std::unique_ptr<ProOneCell>, synths::each> proOnes = bank<ProOneCell>("pro-one", [](std::string slot) { return std::make_unique<ProOneCell>(std::move(slot)); });
     Mc202 mc202;                                                  ///< and its MC-202
@@ -142,6 +142,7 @@ struct Engine::Impl {
     std::array<std::unique_ptr<SynthCell<Laika>>, synths::each> laikas = bank<Laika>("laika");
     std::array<std::unique_ptr<SynthCell<Lama>>, synths::each> lamas = bank<Lama>("lama");
     std::array<std::unique_ptr<SynthCell<Vcs3>>, synths::each> vcs3s = bank<Vcs3>("vcs3");
+    std::array<std::unique_ptr<SynthCell<Mangler>>, synths::each> manglers = bank<Mangler>("mangler", sizeof(Mangler::View));
     std::array<InstrumentCell*, synths::poly * synths::each> comers{};   ///< all of those, by kind and index
     std::array<int, synths::poly * synths::each> comerTracks{};
     SlicerCell slicerCell;                                        ///< the LOOP page's SLICER
@@ -149,7 +150,7 @@ struct Engine::Impl {
     std::atomic<CellRack*> cells{nullptr};                        ///< runs the POLY page's synth
     std::array<std::atomic<bool>, e99::outs> rackOuts{};           ///< the 99€ rack's outputs in use
     CellRack* blockCells = nullptr;                               ///< ... this block (the audio thread's)
-    std::array<std::atomic<MasterTap*>, 3> taps{};                ///< readers of the master
+    std::array<std::atomic<MasterTap*>, 4> taps{};                ///< readers of the master
     /// The master, made here and then put on the outputs (MAIN, HEADPHONES) with the direct ones.
     std::vector<float> mainMix = std::vector<float>(65536 * 2, 0.0f);
     std::atomic<int> mainPair{0}, phonesPair{0};
@@ -162,7 +163,7 @@ struct Engine::Impl {
                 const std::size_t at = static_cast<std::size_t>(k) * synths::each + i;
                 comers[at] = k == synths::proOne ? static_cast<InstrumentCell*>(proOnes[i].get()) : k == synths::wasp ? static_cast<InstrumentCell*>(wasps[i].get())
                            : k == synths::pif ? static_cast<InstrumentCell*>(pifs[i].get()) : k == synths::laika ? static_cast<InstrumentCell*>(laikas[i].get())
-                           : k == synths::lama ? static_cast<InstrumentCell*>(lamas[i].get()) : static_cast<InstrumentCell*>(vcs3s[i].get());
+                           : k == synths::lama ? static_cast<InstrumentCell*>(lamas[i].get()) : k == synths::vcs3 ? static_cast<InstrumentCell*>(vcs3s[i].get()) : static_cast<InstrumentCell*>(manglers[i].get());
                 comerTracks[at] = ChannelMixer::synthTrack(k, static_cast<int>(i));
             }
     }
@@ -1289,6 +1290,7 @@ SynthCell<Pif>& Engine::pif(int index) { return *impl->pifs[synthIndex(index)]; 
 SynthCell<Laika>& Engine::laika(int index) { return *impl->laikas[synthIndex(index)]; }
 SynthCell<Lama>& Engine::lama(int index) { return *impl->lamas[synthIndex(index)]; }
 SynthCell<Vcs3>& Engine::vcs3(int index) { return *impl->vcs3s[synthIndex(index)]; }
+SynthCell<Mangler>& Engine::mangler(int index) { return *impl->manglers[synthIndex(index)]; }
 static_assert(CellRack::polySlot(0) == ChannelMixer::slotCount + Engine::droneCount, "the mod routes' slots: the drones, then the POLY page's synths");
 void Engine::setCells(CellRack* rack) { impl->cells.store(rack, std::memory_order_release); }
 SlicerCell& Engine::slicerCell() { return impl->slicerCell; }

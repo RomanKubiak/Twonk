@@ -28,6 +28,8 @@ public:
     /// @param name View name to match.
     /// @return @c true if a view matched and was selected.
     bool select(const char* name);
+    /// @brief Select the tab at @p index, from 0 at the left; past the last: nothing happens.
+    void select(std::size_t index) { if (index < viewList.size()) currentIndex = index; }
 
 private:
     std::vector<View*> viewList;  ///< Views in tab order (not owned).

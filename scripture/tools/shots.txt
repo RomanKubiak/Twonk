@@ -30,6 +30,9 @@ acid-lama|The Lama, singing|brain/src/ACID brain/src/ACID/LAMA|TWONK_ACID_LAMA=1
 acid-lama-growler|The growler|brain/src/ACID/LAMA|TWONK_ACID_LAMA=1 TWONK_LAMA_DEMO=502|--view ACID --set lama.1.here=1 --frames 120
 acid-vcs3|The VCS3, its pins lit by what goes through them|brain/src/ACID brain/src/ACID/VCS3|TWONK_ACID_VCS3=1 TWONK_VCS3_DEMO=4|--view ACID --set vcs3.1.here=1 --frames 120
 acid-vcs3-sequencer|The VCS3 over its sequencer|brain/src/ACID/VCS3|TWONK_ACID_VCS3=1 TWONK_VCS3_SEQ=1 TWONK_VCS3_DEMO=1|--view ACID --set vcs3.1.here=1 --frames 120
+acid-mangler|The MANGLER: its formula, the sound it makes and the bytes it writes|brain/src/ACID brain/src/ACID/MANGLER|TWONK_AUDIO=null TWONK_ACID_MANGLER=1 TWONK_MANGLER_PRESET=12|--view ACID --frames 240
+acid-mangler-write|Writing a formula|brain/src/ACID/MANGLER|TWONK_AUDIO=null TWONK_ACID_MANGLER=1 TWONK_MANGLER_PRESET=2 TWONK_MANGLER_EDIT='&t>>(3+p%'|--view ACID --frames 240
+acid-mangler-sequencer|The MANGLER over its sequencer|brain/src/ACID/MANGLER|TWONK_AUDIO=null TWONK_ACID_MANGLER=1 TWONK_MANGLER_PRESET=13 TWONK_MANGLER_SEQ=1|--view ACID --frames 240
 poly-m1|The M1|brain/src/POLY/KORGM1||--view POLY --set poly.1.synth=2 --frames 200
 poly-virus|The VIRUS C|brain/src/POLY/VIRUSC||--view POLY --set poly.1.synth=3 --frames 200
 poly-valve|The VALVE|brain/src/POLY/VALVE||--view POLY --set poly.1.synth=4 --frames 200

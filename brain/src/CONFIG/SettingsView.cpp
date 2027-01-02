@@ -616,7 +616,7 @@ float SettingsView::drawMidi(ImVec2 pos, float width)
                           Theme::ink(Theme::textAlpha));
         at.y += Theme::px(30.0f);
         const float kw = std::min(width, Theme::px(560.0f)), kh = Theme::px(330.0f);
-        widgets::textKeyboard(at, ImVec2(kw, kh), renameText);
+        const int done = widgets::textKeyboard(at, ImVec2(kw, kh), renameText);   // ENTER, ESC
         const float bx = at.x + kw + Theme::px(16.0f), bwide = Theme::px(150.0f), bh = Theme::px(44.0f);
         const auto finish = [&](const std::string& name) {
             const int s = claim(renaming);
@@ -624,7 +624,7 @@ float SettingsView::drawMidi(ImVec2 pos, float width)
             renaming.clear();
         };
         ImGui::SetCursorScreenPos(ImVec2(bx, at.y));
-        if (widgets::button("rsave", "SAVE", ImVec2(bwide, bh), true)) {
+        if (widgets::button("rsave", "SAVE", ImVec2(bwide, bh), true) || done > 0) {
             std::string name = renameText;
             for (char& c : name) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
             finish(name);
@@ -632,7 +632,7 @@ float SettingsView::drawMidi(ImVec2 pos, float width)
         ImGui::SetCursorScreenPos(ImVec2(bx, at.y + bh + Theme::px(8.0f)));
         if (widgets::button("rdefault", "DEFAULT", ImVec2(bwide, bh))) finish("");
         ImGui::SetCursorScreenPos(ImVec2(bx, at.y + 2.0f * (bh + Theme::px(8.0f))));
-        if (widgets::button("rcancel", "CANCEL", ImVec2(bwide, bh))) renaming.clear();
+        if (widgets::button("rcancel", "CANCEL", ImVec2(bwide, bh)) || done < 0) renaming.clear();
         at.y += kh + Theme::px(8.0f);
         if (changed && hooks.midiDevicesChanged)
             hooks.midiDevicesChanged();

@@ -7,6 +7,7 @@
 #include "ROLL/NoteSampler.hpp"
 #include <unordered_map>
 #include "UI/Widgets/Touch.hpp"
+#include "UI/Widgets/Typing.hpp"
 
 #include "ChannelMixer.hpp"
 #include "DRUMS/DrumPresets.hpp"
@@ -510,6 +511,7 @@ void MixerView::drawGroupPage(ImVec2 pos, ImVec2 size)
     // its name, typed on the keys (empty: GROUP N)
     std::string dummy;
     std::string& name = groupNames ? groupNames[group] : dummy;
+    widgets::typing::append(name, 16, widgets::typing::capitals);
     const float fieldH = Theme::px(44.0f), clearW = Theme::px(130.0f);
     const ImVec2 f0(x, y), f1(x + w - clearW - gap, y + fieldH);
     draw->AddRectFilled(f0, f1, groupColourOf(group), Theme::px(7.0f));
@@ -1478,9 +1480,10 @@ void MixerView::drawPresets(ImVec2 pos, ImVec2 size)
     const ImVec2 f0(kx, top), f1(kx + kw - saveW - gap, top + fieldH);
     draw->AddRectFilled(f0, f1, Theme::ink(Theme::idleAlpha), Theme::px(7.0f));
     draw->AddRect(f0, f1, Theme::ink(Theme::outlineAlpha), Theme::px(7.0f), Theme::px(2.0f));
+    const bool entered = widgets::typing::append(presetName, 24, widgets::typing::capitals) == widgets::typing::Key::enter && !presetName.empty();
     widgets::textLeft(ImVec2(f0.x + Theme::px(12.0f), f0.y), f1, (presetName + "_").c_str(), Theme::px(19.0f), Theme::ink(Theme::textAlpha));
     ImGui::SetCursorScreenPos(ImVec2(kx + kw - saveW, top));
-    if (widgets::button("psave", "SAVE", ImVec2(saveW, fieldH), true, presetName.empty()) && presets) {
+    if ((widgets::button("psave", "SAVE", ImVec2(saveW, fieldH), true, presetName.empty()) || entered) && presets) {
         presets->save(presetName, params, owner);
         presetChosen = presetName;
     }
@@ -2103,6 +2106,7 @@ void MixerView::drawDevices(ImVec2 pos, ImVec2 size)
     draw->AddRectFilled(ImVec2(kx, top), ImVec2(kx + nameW, top + fieldH), Theme::ink(Theme::idleAlpha), Theme::px(7.0f));
     draw->AddRect(ImVec2(kx, top), ImVec2(kx + nameW, top + fieldH), Theme::ink(Theme::outlineAlpha), Theme::px(7.0f), Theme::px(2.0f));
     widgets::textLeft(ImVec2(kx + Theme::px(12.0f), top), ImVec2(kx + nameW, top + fieldH), (deviceName + "_").c_str(), Theme::px(low ? 16.0f : 20.0f), Theme::ink(Theme::textAlpha));
+    if (const std::string was = deviceName; widgets::typing::append(deviceName, ExternalDevices::longestName, widgets::typing::letters), deviceName != was) deviceSaid.clear();
     const std::string typed = ExternalDevices::tidy(deviceName);
     const ExternalDevices::Device* named = library.find(typed);
     const float bx = low ? kx + nameW + gap : kx, half = (kx + kw - bx - gap) * 0.5f, buttonH = low ? fieldH : rowH;
@@ -2557,12 +2561,13 @@ void MixerView::drawEffectList(ImVec2 pos, ImVec2 size)
         draw->AddRectFilled(ImVec2(px, top), ImVec2(px + nameW, top + fieldH), Theme::ink(Theme::idleAlpha), Theme::px(7.0f));
         draw->AddRect(ImVec2(px, top), ImVec2(px + nameW, top + fieldH), Theme::ink(Theme::outlineAlpha), Theme::px(7.0f), Theme::px(2.0f));
         widgets::textLeft(ImVec2(px + Theme::px(12.0f), top), ImVec2(px + nameW, top + fieldH), (pickName + "_").c_str(), Theme::px(18.0f), Theme::ink(Theme::textAlpha));
+        const auto key = widgets::typing::append(pickName, longest, widgets::typing::letters);
         std::string typed = pickName;
         while (!typed.empty() && typed.back() == ' ') typed.pop_back();
         bool taken = false;
         for (const InsertPresets::Preset& p : insertPresets->of(pickType)) taken = taken || (p.mine && p.name == typed);
         ImGui::SetCursorScreenPos(ImVec2(px + nameW + gap, top));
-        if (widgets::button("lsaveit", taken ? "SAVE OVER" : "SAVE", ImVec2(buttonW, fieldH), !typed.empty(), typed.empty() || !slotHasIt) && !typed.empty() && slotHasIt) {
+        if ((widgets::button("lsaveit", taken ? "SAVE OVER" : "SAVE", ImVec2(buttonW, fieldH), !typed.empty(), typed.empty() || !slotHasIt) || key == widgets::typing::Key::enter) && !typed.empty() && slotHasIt) {
             if (insertPresets->save(pickType, typed, cellValues(slot))) {
                 slotPreset[slot] = {pickType, typed};
                 pickSaid = typed + " IS SAVED IN " + fx::typeInfo(pickType).name + "'S PRESETS";
@@ -2570,7 +2575,7 @@ void MixerView::drawEffectList(ImVec2 pos, ImVec2 size)
             pickSaving = false;
         }
         ImGui::SetCursorScreenPos(ImVec2(px + nameW + gap + buttonW + gap, top));
-        if (widgets::button("lcancel", "CANCEL", ImVec2(buttonW, fieldH))) pickSaving = false;
+        if (widgets::button("lcancel", "CANCEL", ImVec2(buttonW, fieldH)) || key == widgets::typing::Key::escape) pickSaving = false;
         static constexpr const char* rows[] = {"1234567890", "qwertyuiop", "asdfghjkl-", "zxcvbnm./+"};
         const float ky = top + fieldH + gap * 2.0f;
         const float keyW = (pw - 9.0f * gap) / 10.0f;

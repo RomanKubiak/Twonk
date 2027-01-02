@@ -3,6 +3,7 @@
 #include "Session.hpp"
 #include "UI/Theme.hpp"
 #include "UI/Widgets.hpp"
+#include "UI/Widgets/Typing.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -202,13 +203,15 @@ void SessionDialog::drawSave(ImVec2 pos, ImVec2 size)
     ImDrawList* list = ImGui::GetWindowDrawList();
     list->AddRectFilled(ImVec2(x, pos.y), fieldMax, Theme::ink(Theme::idleAlpha), Theme::px(7.0f));
     list->AddRect(ImVec2(x, pos.y), fieldMax, Theme::ink(Theme::outlineAlpha), Theme::px(7.0f), Theme::px(2.0f));
+    const auto key = widgets::typing::append(name, maxNameLength, "1234567890QWERTYUIOPASDFGHJKL-ZXCVBNM_");
     const std::string shown = name + "_";
     widgets::textLeft(ImVec2(x + Theme::px(12.0f), pos.y), fieldMax, shown.c_str(), Theme::px(19.0f), Theme::ink(Theme::textAlpha));
 
     const bool validName = SessionStore::validName(name);
     const bool overwrite = validName && store.exists(name);
     ImGui::SetCursorScreenPos(ImVec2(x + w - buttonW, pos.y));
-    if (widgets::button("sessionsave", overwrite ? "OVERWRITE" : "SAVE", ImVec2(buttonW, fieldH), true, !validName)) {
+    if (widgets::button("sessionsave", overwrite ? "OVERWRITE" : "SAVE", ImVec2(buttonW, fieldH), true, !validName) || (key == widgets::typing::Key::enter && validName && !overwrite)) {   // over another: only by the button
+
         store.save(name, session.capture());
         currentName = name;
         mode = Mode::closed;

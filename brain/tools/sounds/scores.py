@@ -175,6 +175,11 @@ example('acid-vcs3', 'acid', 'VCS3', 'VCS3', 'in circles, tin bells, a UFO', 138
         dict(label='TIN BELLS', seconds=5.5, score=['play acid vcs3', 'preset TIN BELLS'] + notes('E4 1, B3 1, G4 1.5, D4 1, A3 1, E3 4')),
         dict(label='UFO PARKING', seconds=5.5, score=['play acid vcs3', 'preset UFO PARKING', 'ramp 0 stickx .5', 'ramp 3 stickx .7', 'ramp 6 stickx .25', 'ramp 9 stickx .8', 'ramp 12 stickx .5'] + notes('- 1')), cell='vcs3')
 
+example('acid-mangler', 'acid', 'MANGLER', 'MANGLER', 'a tune of 42, an acid line, stairs', 125,
+        dict(label='42 MELODY', seconds=5.0, score=['play acid mangler', 'preset 42 MELODY'] + notes('- 1')),
+        dict(label='ACID SAW', seconds=5.5, score=['play acid mangler', 'preset ACID SAW', 'ramp 0 cutoff .2', 'ramp 8 cutoff .62'] + notes(','.join(['E2 .25, E2 .25, E3 .25, G2 .25, E2 .25, D3 .25, E2 .25, B2 .25'] * 5))),
+        dict(label='LONG STAIRS', seconds=5.5, score=['play acid mangler', 'preset LONG STAIRS', 'ramp 0 cutoff .5'] + notes('- 1')), cell='mangler')
+
 # ---- POLY ---------------------------------------------------------------------------------------------------------------
 
 example('poly-korgm1', 'poly', 'M1', 'M1', 'Piano, Organ 2, Universe', 122,

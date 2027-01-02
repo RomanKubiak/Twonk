@@ -63,7 +63,8 @@ bool combo(const char* id, int& index, int count, const ChoiceName& name, ImVec2
 /// @param size Size of that area.
 void drawChoicePicker(ImVec2 pos, ImVec2 size);
 /// @brief The on-screen QWERTY keyboard with its text field on top, typing into @p text
-///        (lower case; DEL, SPACE, CLEAR) - the long lists' search, for any text.
-void textKeyboard(ImVec2 pos, ImVec2 size, std::string& text);
+///        (lower case; DEL, SPACE, CLEAR) - the long lists' search, for any text. A computer's keyboard types into it too.
+/// @return 1 when that one's ENTER was hit, -1 for its ESC, else 0.
+int textKeyboard(ImVec2 pos, ImVec2 size, std::string& text);
 
 }  // namespace widgets

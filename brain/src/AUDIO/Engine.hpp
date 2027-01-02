@@ -193,6 +193,7 @@ public:
     SynthCell<Laika>& laika(int index);
     SynthCell<Lama>& lama(int index);
     SynthCell<Vcs3>& vcs3(int index);
+    SynthCell<Mangler>& mangler(int index);
     /// @}
     class NoteSampler& clipSampler();   ///< the same for the ARRANGE page's sound files
     unsigned stripsInUse() const;       ///< the racks' mixer tracks that sounds other than the racks' own are on, a bit each
@@ -325,8 +326,7 @@ public:
     /// @brief The other way: the frame heard at @p when (fractional; network sync).
     double frameHeardAt(std::chrono::steady_clock::time_point when) const;
     /// @brief A reader of the stereo master (slot 0 the loop recorder, 1 the streamer, 2 the
-    ///        Bluetooth headphones), or
-    ///        nullptr. Any thread; the tap must outlive its time here.
+    ///        Bluetooth headphones, 3 the computer on the network), or nullptr. Any thread; the tap must outlive its time here.
     void setMasterTap(int slot, class MasterTap* tap);
     /// @brief Events that reached the audio thread after their frame had been rendered (played
     ///        at once, late) since the last call, and in @p mostFrames the latest one's lateness.

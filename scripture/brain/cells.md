@@ -216,7 +216,7 @@ through once; `restartPipe` does the same and clears the cell's state (`laneRese
 ## Instruments (ABI 10)
 
 Six of the ACID page's synths are cells too: [proone](cells/proone.md), [wasp](cells/wasp.md),
-[pif](cells/pif.md), [laika](cells/laika.md), [lama](cells/lama.md), the singing monk, and [vcs3](cells/vcs3.md), the one of pins. They sit in no insert slot: each has its mixer track, its panel on
+[pif](cells/pif.md), [laika](cells/laika.md), [lama](cells/lama.md), the singing monk, [vcs3](cells/vcs3.md), the one of pins, and [mangler](cells/mangler.md), which plays a formula. They sit in no insert slot: each has its mixer track, its panel on
 the ACID page and its MIDI OUT destination, as it had when it ran inside the core.
 
 **They come and go.** An empty project has none of them, and none of the POLY page's: no cell runs. `+ ADD` on the
@@ -660,6 +660,7 @@ and calls:
 | `folder.run(f, file, globals)`, `folder.guard(fn, ...)` | run a script of the folder, seeing only `globals`; call a function of it, 300,000 steps at most. Both give its value, or nil and what is wrong |
 | `draw.pointer()` | x, y, down, pressed over the canvas, or nil; a drag that began on it is followed wherever it goes. While the first finger is elsewhere (on the keys below, say), the next one that went down on the canvas is told of here until it lifts |
 | `draw.fingers()` | {x1, y1, x2, y2, ...}: where every other finger is that went down on the canvas and holds. The kit's `keyboard` (neon.lua) plays with all of them |
+| `draw.typed()` | the letters typed on a computer's keyboard since the last frame, `"\b"` for backspace, `"\n"` for ENTER, `"\27"` for ESC. Ask for it only while a text field of the panel is open: the keys are notes and play/stop otherwise. The kit's `typing` does |
 | `draw.touches()` | {id, x, y, pressed, ...}: every finger that holds, `draw.pointer`'s first; `id` stays a finger's own until it lifts, `pressed` is true on its first frame. The kit's `tap`, `held`, `pad` and `keyboard` go by it, so a panel made with them can be played with several fingers at once; one that reads only `draw.pointer` has one. A panel with drags of its own gives each a `grab` and asks `held(id)` (OPENFILTER's curve), or sets `hands.one = true`: one finger for all but the keys (the 99€ rack) |
 
 Colours are "#rrggbb", "#rrggbbaa", the theme's "ink", "dim", "accent", "panel", "well" (a

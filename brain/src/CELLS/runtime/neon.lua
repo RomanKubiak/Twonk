@@ -495,7 +495,14 @@ end
 -- `taken` (names as keys) SAVE says so
 local function typing(it, x, y, w, h, c, taken)
   local said, kh, gap = nil, (h - 24) / 6, 8
+  for key in draw.typed():gmatch("[%w%-%.%+/ \b\n\27]") do   -- a computer's keyboard, when there is one
+    if key == "\b" then it.text = it.text:sub(1, -2)
+    elseif key == "\27" then said = "cancel"
+    elseif key == "\n" then said = it.text:find("%S") and "save" or said
+    elseif #it.text < 24 and (key ~= " " or it.text ~= "") then it.text = it.text .. key:upper() end
+  end
   local name = it.text:gsub("%s+$", "")
+  if said == "save" then it.text = name end
   rect(x, y, w, h, { colour = "#070716", fill = true })
   rect(x, y, w, h, { colour = c, thick = 2 })
   local bw = 210
