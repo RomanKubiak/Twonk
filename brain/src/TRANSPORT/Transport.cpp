@@ -8,7 +8,7 @@ void Transport::play()
     if (currentState == State::paused)
         clock.resume();
     else if (currentState == State::stopped)
-        clock.start();
+        clock.start(startTick);
     currentState = State::playing;
     publish();
 }

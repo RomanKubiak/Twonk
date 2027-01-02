@@ -137,6 +137,9 @@ public:
     /// @brief Switch the voice off altogether (not just muted): it renders nothing, its notes
     ///        are dropped, and the engine skips its mixer track - no CPU at all. Any thread.
     void setEnabled(bool on) { enabled.store(on, std::memory_order_relaxed); }
+    /// @brief The transport's ticks in which its pattern is heard (the ARRANGE page's clips of it); outside them each step is a
+    ///        rest. Everything, as it is made. Any thread.
+    void setWindow(double from, double to) { heardFrom.store(from, std::memory_order_relaxed), heardTo.store(to, std::memory_order_relaxed); }
     bool isEnabled() const { return enabled.load(std::memory_order_relaxed); }   ///< as @ref setEnabled left it. Any thread
 
 private:
@@ -151,6 +154,7 @@ private:
     std::uint32_t appliedGeneration = 0;              ///< audio thread
     bool running = false;                             ///< audio thread: the sequencer as it is
     double appliedTempo = 0.0;                        ///< audio thread
+    std::atomic<double> heardFrom{-1e18}, heardTo{1e18};   ///< see @ref setWindow
     std::atomic<bool> enabled{true};
     bool wasEnabled = true;                           ///< audio thread: as it was last block
     unsigned int quietFrames = 0;                     ///< audio thread: silent output since the stop

@@ -103,6 +103,8 @@ public:
         virtual void sourceStarts(const std::string& key) { (void)key; }      ///< a clip of it was started: a sequencer with a switch of its own is on
         virtual void start() = 0;   ///< the transport
     };
+    static std::string packed(const std::string& s);     ///< @brief A name without spaces, as a session line has it: "TR%20909".
+    static std::string unpacked(const std::string& s);   ///< @brief @ref packed's back.
     void connect(Ports& to) { ports = &to; }   ///< before anything else; not owned
 
     // --- the grid -------------------------------------------------------------------------------------
@@ -133,6 +135,7 @@ public:
     ///        Keys: "notes:<owner>", "roll:<voice>", "seq:<owner>", "drums:<tab>".
     bool passes(const std::string& key, double tick) const;
     bool hasSources() const;           ///< whether any clip is of a source: else everything passes
+    bool owns(const std::string& key) const;   ///< whether any clip is of that source
     /// @brief A parameter's own value while a curve holds it elsewhere, in its units: what a session is to have.
     std::optional<float> standing(const std::string& parameter) const;
 

@@ -19,6 +19,8 @@ public:
 
     void play();        ///< @brief Start (or resume) playback.
     void pause();       ///< @brief Pause, holding the position.
+    /// @brief Where @ref play starts from when it was stopped: 0, or a place in the song (Arrange).
+    void setStart(double tick) { startTick = tick; }
     void togglePlay();  ///< @brief Play if stopped/paused, else pause.
     void stop();        ///< @brief Stop and rewind to the start.
     /// @brief Play on a line from elsewhere (Clock::startAt).
@@ -55,6 +57,7 @@ public:
 
 private:
     void publish();
+    double startTick = 0.0;                         ///< see @ref setStart
     Clock clock;                                    ///< Backing tempo clock.
     TransportLine* line = nullptr;                  ///< The audio thread's copy of the line.
     std::uint32_t published = ~0u;                  ///< The clock's version last published.

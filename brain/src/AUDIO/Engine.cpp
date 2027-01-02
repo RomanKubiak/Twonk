@@ -116,6 +116,7 @@ struct Engine::Impl {
     DrumSynth drums;                        ///< The drum synth voices.
     std::array<Tb303, tb303Count> tb303;    ///< The 303s, each with its acid sequencer.
     std::vector<float> tb303Buffer = std::vector<float>(8192);    ///< one voice's block
+    NoteSampler clipSampler;                                      ///< the ARRANGE page's sound files
     NoteSampler noteSampler;                                      ///< the sounds linked to the roll's notes
     Looper looper;                                                ///< the LOOP page
     ModEngine mods;                                               ///< the MOD page's LFOs and envelopes
@@ -553,10 +554,13 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
     clock.lap(4);  // acid (the 303s)
     // the looper's racks, each through its own mixer track
     impl->noteSampler.begin(blockStart, static_cast<double>(device->sampleRate));
+    impl->clipSampler.begin(blockStart, static_cast<double>(device->sampleRate));
     for (int r = 0; r < Looper::maxRacks; ++r) {
         const ma_uint32 n = std::min<ma_uint32>(frameCount, static_cast<ma_uint32>(impl->loopLeft.size()));
         impl->looper.render(r, impl->loopLeft.data(), impl->loopRight.data(), n);   // silence when it has nothing
-        if (!impl->noteSampler.render(r, impl->loopLeft.data(), impl->loopRight.data(), n) && !impl->looper.rackActive(r))   // and what notes of the roll started
+        const bool notes = impl->noteSampler.render(r, impl->loopLeft.data(), impl->loopRight.data(), n);   // and what notes of the roll started
+        const bool clips = impl->clipSampler.render(r, impl->loopLeft.data(), impl->loopRight.data(), n);   // and the song's files
+        if (!notes && !clips && !impl->looper.rackActive(r) && impl->mixer.restsWhenSilent(ChannelMixer::loopTrack(r)))   // its effects ring out first
             continue;
         impl->mixer.addTrack(ChannelMixer::loopTrack(r), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
     }
@@ -1239,6 +1243,11 @@ void Engine::setTb303Enabled(int voice, bool on)
     if (voice >= 0 && voice < tb303Count) impl->tb303[static_cast<std::size_t>(voice)].setEnabled(on);
 }
 
+void Engine::setTb303Window(int voice, double from, double to)
+{
+    if (voice >= 0 && voice < tb303Count) impl->tb303[static_cast<std::size_t>(voice)].setWindow(from, to);
+}
+
 Drone& Engine::drone(int index)
 {
     return impl->drones[static_cast<std::size_t>(std::clamp(index, 0, droneCount - 1))];
@@ -1295,6 +1304,8 @@ ModEngine& Engine::mods()
 }
 
 NoteSampler& Engine::noteSampler() { return impl->noteSampler; }
+NoteSampler& Engine::clipSampler() { return impl->clipSampler; }
+unsigned Engine::stripsInUse() const { return impl->noteSampler.used | impl->clipSampler.used; }
 Looper& Engine::looper()
 {
     return impl->looper;

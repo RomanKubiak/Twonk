@@ -44,6 +44,8 @@
 #include "CHIP/ChipView.hpp"
 #include "POLY/PolyView.hpp"
 #include "TON4BLE/Ton4bleView.hpp"
+#include "ARRANGE/ArrangeView.hpp"
+#include "ARRANGE/ClipAudio.hpp"
 #include "99E/Rack99View.hpp"
 #include "MOD/CoreModView.hpp"
 #include "CTRLR/CtrlrView.hpp"
@@ -554,7 +556,7 @@ private:
     NotesView notesView{noteSources};
     // --- the TON4BLE page (AppTon4ble.cpp) ---
     /// @brief What the clips play and turn.
-    struct ClipPorts final : Ton4ble::Ports {
+    struct ClipPorts : Arrange::Ports {
         App& app;
         std::map<std::string, int> sent;   ///< a MIDI controller's last value, plus one
         explicit ClipPorts(App& a) : app(a) {}
@@ -565,6 +567,15 @@ private:
         void putBack(const std::string& key, float value) override;
         void sourceStarts(const std::string& key) override;
         void start() override;
+        /// @name The song's only
+        /// @{
+        void message(const Ton4ble::Target&, const std::vector<unsigned char>&, std::uint64_t) override {}
+        void clips(int, int, int) override {}
+        double seconds(const std::string&) override { return 0.0; }
+        bool play(const Arrange::Sound&) override { return false; }
+        void stop(std::uint64_t, std::uint64_t) override {}
+        void ended() override {}
+        /// @}
     } clipPorts{*this};
     Ton4ble ton4ble;
     Ton4bleView ton4bleView{ton4ble};
@@ -574,6 +585,32 @@ private:
     std::vector<int> kitTracks(const std::string& name) const;   ///< @brief The tracks of a tab of the DRUMS page, "MAIN" too.
     std::vector<Ton4bleView::Source> clipSources();
     std::string copyToClip(const std::string& key) const;
+    // --- the ARRANGE page (AppArrange.cpp) ---
+    /// @brief What the song plays, turns and starts: the clips' ways, and its own.
+    struct SongPorts final : ClipPorts {
+        using ClipPorts::ClipPorts;
+        void message(const Ton4ble::Target& to, const std::vector<unsigned char>& bytes, std::uint64_t frame) override;
+        void clips(int what, int a, int b) override;
+        double seconds(const std::string& file) override;
+        bool play(const Arrange::Sound& s) override;
+        void stop(std::uint64_t key, std::uint64_t frame) override;
+        void ended() override;
+    } songPorts{*this};
+    Arrange arrange;
+    ClipAudio clipAudio;                     ///< the song's sound files
+    ArrangeView arrangeView{arrange};
+    bool playAgain = false;                  ///< @ref locate stopped it: on from the cursor, a frame later
+    std::map<std::string, float> runHeld;    ///< the ACID sequencers' RUN switches the song holds, as they stood
+    void attachArrange();
+    void pumpArrange();                      ///< @brief The song, up to a little ahead of the audio; after the clips.
+    void holdSources(const TransportLine::Snapshot& line, std::int64_t now);   ///< @brief Sequencers that play by themselves: heard or not.
+    const std::vector<std::string>& runSwitches();   ///< @brief The ACID synths' sequencers' RUN parameters.
+    bool heardAt(const std::string& key, double tick) const;   ///< @brief Whether neither a clip nor the song holds that sequencer back then.
+    bool sourcesHeld() const;                ///< whether anything is held back at all
+    void locate(double tick);                ///< @brief The song from there, at once if it plays.
+    int drumNote(int track);                 ///< @brief The note that plays a drum track, -1 none of its own.
+    bool patternNotes(const std::string& key, Arrange::Clip& out, Ton4ble::Target& to);   ///< @brief What a sequencer holds, as notes.
+    void systemMessage(int target, const std::vector<unsigned char>& bytes, double delay);   ///< @brief A SysEx to a Seq1601::Target.
     TascamView tascamView{mixerView};   ///< The Tascam's own mixer, a page of MIX.
     /// @brief The MIX tab: the core's mixer, the twonk mixer, the Tascam's and the routing.
     TabGroupView mixGroup{"MIX", "mix", {{IM_COL32(52, 110, 190, 255), IM_COL32(110, 170, 225, 255)}, 2}, {&mixerView, &mxrView, &tascamView, &routingView}};

@@ -137,6 +137,11 @@ add_executable(twonk
     src/TON4BLE/Ton4ble.cpp
     src/TON4BLE/Ton4bleView.cpp
     src/CORE/AppTon4ble.cpp
+    src/ARRANGE/Arrange.cpp
+    src/ARRANGE/ArrangeView.cpp
+    src/ARRANGE/ArrangeEdit.cpp
+    src/ARRANGE/ClipAudio.cpp
+    src/CORE/AppArrange.cpp
     src/CHIP/ChipEsq1.cpp
     src/CHIP/ChipPanels.cpp
     src/CHIP/ChipEsqEditor.cpp

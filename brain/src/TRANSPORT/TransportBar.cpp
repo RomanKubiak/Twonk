@@ -1,5 +1,7 @@
 #include "TransportBar.hpp"
 
+#include "ARRANGE/Arrange.hpp"
+
 #include "UI/DeviceIcons.hpp"
 #include <functional>
 #include "NETWORK/Network.hpp"
@@ -38,8 +40,9 @@ const char* stateName(Transport::State state)
 }
 
 TransportBar::TransportBar(Transport& transport, Sequencer& sequencer, Parameters& params, SessionDialog& dialog,
-                           const SessionStore& store, const OdysseyLink& link)
-    : transport(transport)
+                           const SessionStore& store, const OdysseyLink& link, const Arrange& song)
+    : song(song)
+    , transport(transport)
     , sequencer(sequencer)
     , params(params)
     , dialog(dialog)
@@ -86,6 +89,13 @@ void TransportBar::draw(ImVec2 pos, float width)
     if (widgets::iconButton("stop", widgets::Icon::stop, ImVec2(Theme::px(50.0f), controlHeight)))
         transport.stop();
     x += Theme::px(50.0f) + gap;
+
+    // what PLAY plays: round and round, or the ARRANGE page's song from its cursor
+    if (Parameter* mode = params.find("transport.song")) {
+        ImGui::SetCursorScreenPos(ImVec2(x, y));
+        if (widgets::button("songmode", mode->boolValue() ? "SONG" : "LOOP", ImVec2(Theme::px(66.0f), controlHeight), mode->boolValue())) mode->set(mode->boolValue() ? 0.0f : 1.0f);
+        x += Theme::px(66.0f) + gap;
+    }
 
     // open / save; the save hexagon lights up while the SD card write is pending
     const ImVec2 hexSize(controlHeight * 0.95f, controlHeight);
@@ -168,8 +178,13 @@ void TransportBar::draw(ImVec2 pos, float width)
     // The readouts: a block a device, all one size, in the device's colour - darker while it is
     // not there, its first line yellow when something is up. What does not fit is left out.
     char positionText[24];
-    std::snprintf(positionText, sizeof positionText, "%03d.%d.%d", sequencer.bar(), sequencer.beat(),
-                  sequencer.sixteenth());
+    if (song.on()) {   // the song's own bars
+        const double at = song.heard() >= 0.0 ? song.heard() : song.cursor;
+        const int n = static_cast<int>(at / (Arrange::beat / 4.0) + 1e-6);
+        std::snprintf(positionText, sizeof positionText, "%03d.%d.%d", n / 16 + 1, n / 4 % 4 + 1, n % 4 + 1);
+    } else {
+        std::snprintf(positionText, sizeof positionText, "%03d.%d.%d", sequencer.bar(), sequencer.beat(), sequencer.sixteenth());
+    }
     const float bigSize = Theme::px(26.0f);
     const ImVec2 positionSize(monoWidth(positionText, bigSize), bigSize);
     const float right = pos.x + width - pad;

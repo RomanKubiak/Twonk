@@ -22,6 +22,7 @@ A dark picture with a pink triangle is a sound example: tap it to hear it. An ef
 | [notes](notes.md) | NOTES | the melodic sequencers |
 | [roll](roll.md) | NOTES | the piano roll |
 | [ton4ble](ton4ble.md) | TON4BLE | clips started on the beat, sets of them, songs recorded from playing them |
+| [arrange](arrange.md) | ARRANGE | the whole song on tracks: clips, sound files, events, curves |
 | [chip](chip.md) | CHIP | the sound chips |
 | [loop](loop.md) | LOOP | recording and slicing loops |
 | [ctrlr](ctrlr.md) | CTRLR | panels for outboard instruments |
@@ -48,6 +49,7 @@ From left to right:
 |---|---|
 | play / pause | starts the music, or holds it where it is. Lit while it plays |
 | stop | stops and goes back to the beginning |
+| LOOP / SONG | what PLAY plays: everything round and round, or the song of the [ARRANGE](arrange.md) page |
 | folder | opens a session |
 | disk | saves the session. Lit while something is still being written: wait until it goes dark before you switch off |
 | tempo | drag sideways: 40 to 300 BPM, in whole numbers. It does not jump to your finger |

@@ -52,6 +52,11 @@ void App::SeqNotes::shortAt(int target, int status, int data1, int data2, std::u
     // the board, the 303s and the CHIP slots take notes only
 }
 
+void App::systemMessage(int target, const std::vector<unsigned char>& bytes, double delay)
+{
+    if (const auto [dest, channel] = hubTarget(target); dest >= 0) midiHub.send(dest, bytes, delay);
+}
+
 void App::ArpNotes::on(const KeyArp& arp, int note, int velocity, std::uint64_t frame)
 {
     if (arp.target >= 0) {

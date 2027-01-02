@@ -53,6 +53,8 @@ struct Modded303 : rosic::Open303 {
     double sub = 0.0;           ///< sub oscillator level
     double oscGain = 1.0;       ///< 0: the TD-3-MO's WAVE OFF
     bool accentAll = false;     ///< the red ACCENT button held
+    bool byHand = false;        ///< heldNote came from outside the pattern
+    bool rests = false, nextRests = false;   ///< the next step, and the one after it, are outside Tb303::setWindow
     int muffle = 0;             ///< muffler: 0 off, 1, 2
     double subPhase = 0.0;
 
@@ -71,10 +73,10 @@ struct Modded303 : rosic::Open303 {
     {
         if (on) {
             triggerNote(rosic::clip(note, 0, 127), accentAll);
-            heldNote = note;
+            heldNote = note, byHand = true, noteOffCountDown = INT_MAX;   // no rest of the pattern ends it
         } else if (note == heldNote || note == currentNote) {
             releaseNote(currentNote);
-            heldNote = -1;
+            heldNote = -1, byHand = false;
         }
     }
 };
@@ -157,6 +159,7 @@ void Modded303::fireStep()
     // SHUFFLE: the even steps longer and the odd ones shorter by the same, so a pair keeps time
     const double len = stepSamples * (seqStep % 2 == 0 ? 1.0 + swing : 1.0 - swing);
     countdown += len;
+    const bool follows = next.gate && !nextRests, ties = next.tie && !nextRests;
     const double gateLen = len * 0.5;   // the 303's gate is half a step
     last.steps++;
     last.stepSeconds = len / sampleRate;
@@ -164,14 +167,21 @@ void Modded303::fireStep()
     last.accent = accented;
     last.slide = st.slide;
     last.tie = st.tie;
-    if (st.tie && heldNote >= 0) {      // TIE: the note goes on through this step
+    if (byHand && heldNote >= 0 && (rests || !st.gate || st.tie)) {   // a note from outside goes on through rests
+        slideToNextNote = false;
         last.gate = true;
         last.note = heldNote;
-        noteOffCountDown = (next.tie || (st.slide && next.gate)) ? INT_MAX : static_cast<int>(gateLen);
-        slideToNextNote = st.slide && next.gate;
         return;
     }
-    if (!st.gate) {                     // a rest
+    byHand = false;
+    if (st.tie && heldNote >= 0 && !rests) {   // TIE: the note goes on through this step
+        last.gate = true;
+        last.note = heldNote;
+        noteOffCountDown = (ties || (st.slide && follows)) ? INT_MAX : static_cast<int>(gateLen);
+        slideToNextNote = st.slide && follows;
+        return;
+    }
+    if (!st.gate || rests) {            // a rest, or held back
         if (heldNote >= 0)
             releaseNote(currentNote);
         heldNote = -1;
@@ -189,9 +199,9 @@ void Modded303::fireStep()
     last.gate = true;
     last.note = key;
     // held on into the next step when it slides there or ties to it, else let go half way
-    const bool slides = st.slide && next.gate;
+    const bool slides = st.slide && follows;
     slideToNextNote = slides;
-    noteOffCountDown = (slides || next.tie) ? INT_MAX : static_cast<int>(gateLen);
+    noteOffCountDown = (slides || ties) ? INT_MAX : static_cast<int>(gateLen);
 }
 
 namespace {
@@ -524,6 +534,9 @@ void Tb303::render(float* out, unsigned int frames, const float* input, std::uin
         synth->countdown = ahead + 1.0;   // fires on the sample where it reaches 0: sample `ahead`
         const int length = std::max(1, synth->length);
         synth->seqStep = static_cast<int>(((n - 1) % length + length) % length);   // the step before it
+        const double opens = heardFrom.load(std::memory_order_relaxed) - 0.01, shuts = heardTo.load(std::memory_order_relaxed) - 0.01;
+        const auto outside = [&](std::int64_t k) { const double tick = 6.0 * static_cast<double>(k); return tick < opens || tick >= shuts; };
+        synth->rests = outside(n), synth->nextRests = outside(n + 1);
     }
     float loudest = 0.0f;
     int nextDue = 0;

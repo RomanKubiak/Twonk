@@ -32,9 +32,9 @@ App::App(Options options)
     , stripRoutes(modMatrix)
     , stripPad(xyPad, params, 2)
     , settingsView(engine, odyssey, prefs, controlProbe, adcCalibration)
-    , transportBar(transport, sequencer, params, sessionDialog, sessionStore, odyssey)
-    , positionBar(sequencer)
-    , menuBar({&x0xView, &acidView, &polyView, &rack99View, &notesView, &ton4bleView, &chipView, &looperView, &ctrlrView, &coreModView, &droneView, &mixGroup, &videoView, &settingsView})
+    , transportBar(transport, sequencer, params, sessionDialog, sessionStore, odyssey, arrange)
+    , positionBar(sequencer, arrange, [this](double tick) { locate(tick); })
+    , menuBar({&x0xView, &acidView, &polyView, &rack99View, &notesView, &ton4bleView, &arrangeView, &chipView, &looperView, &ctrlrView, &coreModView, &droneView, &mixGroup, &videoView, &settingsView})
 {
 }
 
@@ -163,9 +163,13 @@ bool App::init()
     videoView.sourcePath = [this](int source) { return parampath::text(sourcePath(modSources.at(source))); };
     session.setStanding([this](const std::string& id) {
         const std::optional<float> held = rollNotes.links.standing(id);
-        return held ? held : ton4ble.standing(id);
+        if (held) return held;
+        if (const auto run = runHeld.find(id); run != runHeld.end()) return std::optional<float>(run->second);
+        const std::optional<float> curve = arrange.standing(id);
+        return curve ? curve : ton4ble.standing(id);
     });
     attachClips();
+    attachArrange();
     cellRack.others = [this](std::vector<CellRack::Status>& out) {   // the sequencers, in CONFIG's list of cells
         for (const auto& source : noteSources.all()) {
             const CellHost* host = source->host();
@@ -474,6 +478,7 @@ void App::shutdown()
     // whatever it was last told to: a note left gated here sounds until someone
     // power-cycles it, and restarting this service would do exactly that.
     ton4ble.silence();
+    arrange.silence();
     noteSources.silence();
     synthPlayer.silence(rollNotes);
     rollNotes.stopped();
@@ -671,6 +676,7 @@ void App::drawFrame()
     }
     chipView.frame();   // a --chip-demo waiting for the restored session
     if (static bool shown = false; !shown && std::getenv("TWONK_TON4BLE") && !options.screenshotPath.empty()) shown = true, ton4bleView.demo();
+    if (static bool shown = false; !shown && std::getenv("TWONK_ARRANGE") && !options.screenshotPath.empty()) shown = true, arrangeView.demo();
     {   // the visualizer's touch screen (the C2's) plays the pad too
         static std::uint32_t touchSeen = 0;
         float tx = 0.0f, ty = 0.0f;
@@ -781,12 +787,14 @@ void App::drawFrame()
     pollMedia();
     updateSessions();
     pumpClips();   // first: which sequencers are heard
+    pumpArrange();
     triggerSteps();
     playSources();
     pumpArps();
     if (wasPlaying && !transport.isPlaying())
         rollNotes.stopped(), midiHub.allNotesOff();   // nothing hangs on the hardware after STOP
     wasPlaying = transport.isPlaying();
+    if (playAgain) playAgain = false, transport.setStart(arrange.on() ? arrange.cursor : 0.0), transport.play();
     decayEnvelopes();
     modSources.update(transport, sequencer, hitEnv, trackEnv, engine.levels());
     tb303Outputs();

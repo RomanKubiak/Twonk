@@ -327,6 +327,7 @@ std::string Session::captureSynth() const
     // the board's patches are not written: they are the CTRLR page's ODDY instances' parameters now
     if (noteSources) out += noteSources->capture();
     if (ton4ble) out += ton4ble->capture();
+    if (arrange) out += arrange->capture();
     return out;
 }
 
@@ -381,7 +382,7 @@ void Session::applyEmpty()
     // The tempo is a setting of the room, not of the song, so it stays.
     for (int i = 0; i < params.count(); ++i) {
         Parameter& param = params.at(i);
-        if (param.id().rfind("transport.", 0) == 0 || param.id().rfind("ctrlr.", 0) == 0)
+        if (param.id() == "transport.tempo" || param.id().rfind("ctrlr.", 0) == 0)
             continue;   // the room's tempo, and the outboard gear's settings: kept unless the file says
         setIfChanged(param, param.defaultValue());
     }
@@ -433,6 +434,7 @@ void Session::apply(const std::string& body)
     }
     patches.reset();
     patchLines = 0;
+    if (arrange) arrange->apply(body);
     if (ton4ble) ton4ble->apply(body);   // first: what its curves hold is let go before the session's values come
     if (noteSources) noteSources->apply(body);   // which there are, and what they hold: their parameters come with the rest
     if (mods)

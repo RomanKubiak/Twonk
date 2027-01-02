@@ -28,7 +28,7 @@ public:
     /// @brief Set the tempo, held to 20 .. 300 BPM, and re-anchor at the current position.
     void setTempo(double bpm);
     double tempo() const { return bpm; }   ///< BPM
-    void start();   ///< @brief Reset to tick 0 and run, tick 0 a lead ahead.
+    void start(double tick = 0.0);   ///< @brief Run from @p tick, that tick a lead ahead.
     void stop();    ///< @brief Stop and reset to tick 0.
     void pause();   ///< @brief Hold the current tick.
     void resume();  ///< @brief Continue from the held tick, a lead ahead.

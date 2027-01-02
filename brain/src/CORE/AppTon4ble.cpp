@@ -85,9 +85,9 @@ std::vector<int> App::kitTracks(const std::string& name) const
 
 bool App::clipLets(const std::string& key, std::uint64_t frame) const
 {
-    if (!ton4ble.hasSources()) return true;
+    if (!sourcesHeld()) return true;
     const TransportLine::Snapshot line = transport.snapshot();
-    return ton4ble.passes(key, line.tickAt(frame ? static_cast<double>(frame) : static_cast<double>(transport.now())));
+    return heardAt(key, line.tickAt(frame ? static_cast<double>(frame) : static_cast<double>(transport.now())));
 }
 
 void App::pumpClips()
@@ -112,6 +112,13 @@ std::vector<Ton4bleView::Source> App::clipSources()
     }
     if (!kitTracks("MAIN").empty()) out.push_back({"drums:MAIN", "DRUMS MAIN", false});
     for (const DrumTab& tab : drumTabs.tabs) out.push_back({"drums:" + tab.name, "DRUMS " + tab.name, false});
+    for (int v = 0; v < Engine::tb303Count; ++v)
+        if (const Parameter* on = params.find("tb303." + std::to_string(v + 1) + ".power"); on && on->boolValue()) out.push_back({"tb303:" + std::to_string(v + 1), "TB-303 " + std::to_string(v + 1), false});
+    if (Seq1601::targetOffered(Seq1601::mc202)) out.push_back({"mc202:1", "MC-202", false});
+    for (const std::string& id : runSwitches()) {   // the ACID synths' own
+        const std::string who = id.substr(0, id.size() - 6);
+        if (const Parameter* here = params.find(who + ".here"); here && here->boolValue()) out.push_back({"run:" + who, pathNames().place(who) + " STEPS", false});
+    }
     return out;
 }
 
@@ -142,7 +149,7 @@ void App::attachClips()
 {
     ton4ble.connect(clipPorts);
     session.setTon4ble(&ton4ble);
-    synthPlayer.lets = [this](int voice, double tick) { return ton4ble.passes("roll:" + std::to_string(voice + 1), tick); };
+    synthPlayer.lets = [this](int voice, double tick) { return heardAt("roll:" + std::to_string(voice + 1), tick); };
     noteSources.lets = [this](const NoteSource& s, std::uint64_t frame) { return clipLets("notes:" + s.owner(), frame); };
     Ton4bleView::World& w = ton4bleView.world;
     w.targets = [this] {

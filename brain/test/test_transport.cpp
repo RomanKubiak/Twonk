@@ -161,6 +161,37 @@ int main()
         check("in blocks of any size each step falls in the block holding its frame", inBlock);
     }
 
+    // held back: its steps are heard in a stretch of ticks only; and a note from outside goes on through its rests
+    for (const bool outside : {false, true}) {
+        TransportLine ln;
+        TransportLine::Snapshot sn;
+        sn.running = true, sn.anchorFrame = 0, sn.anchorTick = 96.0, sn.bpm = 120.0, sn.rate = 48000.0;   // from bar 2
+        ln.publish(sn);
+        Tb303 tb;
+        tb.setSampleRate(48000.0);
+        tb.setLine(&ln);
+        tb.setParam(Tb303::length, 16.0f);
+        Tb303::Step step;
+        step.gate = !outside;
+        for (int st = 0; st < Tb303::steps; ++st) tb.setStep(st, step);
+        if (outside) tb.liveNote(48, true, 6000), tb.liveNote(48, false, 42000);
+        else tb.setWindow(120.0, 144.0);
+        std::vector<float> out(500);
+        std::vector<double> loud;   // of each 16th
+        for (std::uint64_t frame = 0; frame < 96000; frame += 500) {
+            tb.render(out.data(), 500, nullptr, frame);
+            if (frame % 6000 == 0) loud.push_back(0.0);
+            for (const float v : out) loud.back() = std::max(loud.back(), std::fabs(static_cast<double>(v)));
+        }
+        bool ok = true;
+        for (std::size_t k = 0; k < loud.size() && k < 16; ++k) {
+            if (outside ? k >= 2 && k <= 5 : k >= 5 && k <= 7) ok = ok && loud[k] > 0.01;
+            if (outside ? k < 1 || k > 9 : k < 4 || k > 10) ok = ok && loud[k] < 0.01;
+        }
+        check(outside ? "a note from outside sounds on through the 303's rests, till it is let go" : "the 303's pattern is heard in its window only", ok);
+        if (!ok) { for (double v : loud) std::printf(" %.3f", v); std::printf("\n"); }
+    }
+
     // ---- the looper's beat from the line
     {
         TransportLine ln;

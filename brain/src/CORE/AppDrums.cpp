@@ -76,7 +76,7 @@ void App::triggerSteps()
     if (trackEnv.size() != tracks.size())
         trackEnv.assign(tracks.size(), 0.0f);
     const double ticksPerFrame = line.ticksPerFrame();
-    const bool held = ton4ble.hasSources();
+    const bool held = sourcesHeld();
     for (; nextTick <= last; ++nextTick) {
         const std::int64_t tick = nextTick;
         for (std::size_t i = 0; i < tracks.size(); ++i) {
@@ -97,9 +97,9 @@ void App::triggerSteps()
                                             [&](const plock::Lane& l) { return l.step[static_cast<std::size_t>(step)].on; });
             if ((!tracks[i].step(step) && !locked) || tracks[i].isMuted() || !sequencer.isActive(static_cast<int>(i)))
                 continue;
-            if (held) {   // a clip of the TON4BLE page says when its kit is heard
+            if (held) {   // a clip of the TON4BLE page or the song says when its kit is heard
                 const int tab = drumTabs.tabOf(static_cast<int>(i));
-                if (!ton4ble.passes("drums:" + (tab < 0 ? std::string("MAIN") : drumTabs.tabs[static_cast<std::size_t>(tab)].name), static_cast<double>(boundary))) continue;
+                if (!heardAt("drums:" + (tab < 0 ? std::string("MAIN") : drumTabs.tabs[static_cast<std::size_t>(tab)].name), static_cast<double>(boundary))) continue;
             }
 
             const int track = static_cast<int>(i);
@@ -177,6 +177,7 @@ void App::schedule303Midi(std::int64_t n, const TransportLine::Snapshot& line)
     // way (step n % LENGTH, SHUFFLE on the odd ones), so its MIDI leaves with its sound instead
     // of a UI frame after it.
     for (int v = 0; v < Engine::tb303Count; ++v) {
+        if (!heardAt("tb303:" + std::to_string(v + 1), 6.0 * static_cast<double>(n))) continue;
         const std::string p = "tb303." + std::to_string(v + 1);
         const Parameter* dest = params.find(p + ".midi.dest");
         const Parameter* power = params.find(p + ".power");
@@ -552,24 +553,9 @@ void App::liveDrums(int note, int velocity) { playTracks(x0xView.liveTracks(), n
 
 void App::playTracks(const std::vector<int>& tracks, int note, int velocity, std::uint64_t at)
 {
-    const auto noteOf = [&](int track) {
-        switch (Sequencer::kindOf(track)) {
-        case Sequencer::Kind::sampler: {
-            const int machine = packs.clampMachine(params.at(trackParamIndex(track, pMachine)).intValue());
-            const int sound = machine < 0 ? -1 : packs.clampSound(machine, params.at(trackParamIndex(track, pSound)).intValue());
-            return sound < 0 ? -1 : packs.machines()[static_cast<std::size_t>(machine)].sounds[static_cast<std::size_t>(sound)].note;
-        }
-        case Sequencer::Kind::midi: return params.at(trackParamIndex(track, pMidiNote)).intValue();
-        case Sequencer::Kind::machine: {
-            const drm::Sound* sound = drm::soundOf(Sequencer::slotOf(track));
-            return sound ? sound->note : -1;
-        }
-        default: return -1;
-        }
-    };
     std::vector<int> hit;
     for (int t : tracks)
-        if (noteOf(t) == note) hit.push_back(t);
+        if (drumNote(t) == note) hit.push_back(t);
     if (hit.empty() && note >= 36 && note - 36 < static_cast<int>(tracks.size())) hit.push_back(tracks[static_cast<std::size_t>(note - 36)]);
     const std::uint64_t frame = at ? at : engine.framesRendered();
     for (int t : hit) {

@@ -33,6 +33,8 @@ When the transport goes back to its start, what played begins again there.
 | `seq:<owner>` (`poly.1`, `chip.3`) | `App::PolyNotes` |
 | `drums:<tab>` | `App::triggerSteps` |
 
+The 303s, the MC-202 and the ACID synths' steps are held back in `App::holdSources` ([arrange.md](arrange.md)).
+
 Note-offs always pass. A new kind of sequencer needs a key in `App::clipSources` and that question where it plays.
 
 ## Curves

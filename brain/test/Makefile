@@ -15,7 +15,7 @@ cell = $(wildcard ../src/*/$(shell echo $(1) | tr a-z A-Z))
 
 TESTS = test_locks test_xypad test_clockin test_keyarp test_recorder test_keytrigger test_seqcell test_pads test_headphones test_thermal test_mediawatch test_insert_presets test_external test_groove test_blast test_rack test_drumcell test_drum_cells test_synth test_seq test_session test_presets test_linkwatch test_effects \
         test_modmatrix test_paths test_looper test_chip test_ctrlr test_vacmod test_transport test_mixer test_mod \
-        test_drone test_swarmatron test_proone test_proone_board test_mc202 test_wasp test_pif test_lama test_vcs3 test_polyseq test_ton4ble test_additive test_schaltwerk \
+        test_drone test_swarmatron test_proone test_proone_board test_mc202 test_wasp test_pif test_lama test_vcs3 test_polyseq test_ton4ble test_arrange test_additive test_schaltwerk \
         test_2k2m test_spring test_hive test_alienator test_mididecode test_videofx test_cell test_cellui \
         test_cellrack test_alienator_cell test_vacmod_cell test_2k2m_cell test_spring_cell test_bbd \
         test_inserts_cell test_screens test_synth_cell test_roll test_drop test_grains test_tresonator test_glitch test_openrig test_sher test_tuner test_resonator test_comb test_delay test_riot test_endless test_choruz test_fcomp test_pulteq test_openfilter test_insert_sounds test_slicer test_ps101 test_filter test_metasonix test_lemus test_arcade test_machina test_machina_cell
@@ -818,7 +818,7 @@ clean:
 	rm -f test_lex224 lex224_test sections_lx.o rom_lx.o
 	rm -f test_lemus comp3630_test bbe362_test sections_a3.o sections_be.o
 	rm -f test_machina test_machina_cell machina_test sections_ma.o test_synth_cell test_drop drop_test test_grains grains_test test_tresonator tresonator_test sections_tr.o test_glitch glitch_test sections_gl.o test_openrig openrig_test sections_or.o test_sher sher_test sections_sh.o sher_dsp.o test_tuner tuner_test sections_tu.o
-	rm -f test_arcade test_clockin test_keyarp test_recorder test_keytrigger test_seqcell test_pads test_headphones test_thermal test_seqinputs test_mediawatch test_midihotplug test_midiclock test_liveplay test_rtmidi.o test_screens test_cell test_cellui test_cellrack stardust_lpd_test sections.o alienator_test sections_al.o test_alienator_cell vacmod_test sections_vm.o test_vacmod_cell tube2k2m_test sections_tb.o test_2k2m_cell spring_test sections_sp.o bbd_test sections_bb.o test_spring_cell test_bbd test_inserts_cell $(INSERT_CELLS) sections_empty.o test_blast test_rack test_drumcell test_drum_cells drumcells/* geonkick.a geonkickobj/*.o test_mididecode test_net test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_lama test_vcs3 test_polyseq test_ton4ble test_additive bench_additive test_schaltwerk test_spring test_hive test_mod test_mixer test_transport open303.a open303obj/*.o test_vacmod test_ctrlr lua.a luaobj/*.o test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip chipemu.a chipobj/*.o
+	rm -f test_arcade test_clockin test_keyarp test_recorder test_keytrigger test_seqcell test_pads test_headphones test_thermal test_seqinputs test_mediawatch test_midihotplug test_midiclock test_liveplay test_rtmidi.o test_screens test_cell test_cellui test_cellrack stardust_lpd_test sections.o alienator_test sections_al.o test_alienator_cell vacmod_test sections_vm.o test_vacmod_cell tube2k2m_test sections_tb.o test_2k2m_cell spring_test sections_sp.o bbd_test sections_bb.o test_spring_cell test_bbd test_inserts_cell $(INSERT_CELLS) sections_empty.o test_blast test_rack test_drumcell test_drum_cells drumcells/* geonkick.a geonkickobj/*.o test_mididecode test_net test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_lama test_vcs3 test_polyseq test_ton4ble test_arrange test_additive bench_additive test_schaltwerk test_spring test_hive test_mod test_mixer test_transport open303.a open303obj/*.o test_vacmod test_ctrlr lua.a luaobj/*.o test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip chipemu.a chipobj/*.o
 
 .PHONY: test build clean $(addprefix run-,$(TESTS))
 
@@ -840,6 +840,10 @@ test_keyarp: test_keyarp.cpp ../src/NOTES/KeyArp.cpp ../src/NOTES/KeyArp.hpp ../
 POLYSEQ_SRC = ../src/POLY/PolySeq.cpp ../src/NOTES/KeyArp.cpp ../src/NOTES/NoteRecorder.cpp ../src/NOTES/StepSeq.cpp ../src/ROLL/SynthPattern.cpp ../src/CORE/Parameters.cpp
 test_polyseq: test_polyseq.cpp $(POLYSEQ_SRC) ../src/POLY/PolySeq.hpp ../src/NOTES/KeyArp.hpp ../src/NOTES/NoteRecorder.hpp ../src/TRANSPORT/TransportLine.hpp
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -I../third_party/imgui -o $@ test_polyseq.cpp $(POLYSEQ_SRC)
+
+# the song of the ARRANGE page: its tracks played along the transport, the cycle, what it holds back, sounds, curves, the session
+test_arrange: test_arrange.cpp ../src/ARRANGE/Arrange.cpp ../src/ARRANGE/Arrange.hpp ../src/TON4BLE/Ton4ble.cpp ../src/TON4BLE/Ton4ble.hpp $(POLYSEQ_SRC)
+	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -I../third_party/imgui -o $@ test_arrange.cpp ../src/ARRANGE/Arrange.cpp ../src/TON4BLE/Ton4ble.cpp $(POLYSEQ_SRC)
 
 # the clips of the TON4BLE page: launched, followed, held back, recorded as songs
 test_ton4ble: test_ton4ble.cpp ../src/TON4BLE/Ton4ble.cpp ../src/TON4BLE/Ton4ble.hpp $(POLYSEQ_SRC) ../src/POLY/PolySeq.hpp ../src/NOTES/KeyArp.hpp ../src/TRANSPORT/TransportLine.hpp

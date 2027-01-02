@@ -305,7 +305,7 @@ void MixerView::drawBody(ImVec2 pos, ImVec2 size)
     for (int v = 0; v < ChannelMixer::tb303Tracks; ++v)   // and the 303s
         shown.push_back(ChannelMixer::tb303Track(v));
     for (int r = 0; r < Looper::maxRacks; ++r)            // and the looper's racks in use
-        if (engine.looper().rackActive(r) || (engine.noteSampler().used >> r & 1u) != 0)   // or used by the roll's notes
+        if (engine.looper().rackActive(r) || (engine.stripsInUse() >> r & 1u) != 0)   // or used by the roll's notes, or the song's files
             shown.push_back(ChannelMixer::loopTrack(r));
     for (int c = 0; c < ChipRack::slots; ++c)             // and the CHIP slots with a chip in
         if (engine.chips().type(c) != chip::Type::none)

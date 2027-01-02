@@ -50,12 +50,12 @@ void Clock::setTempo(double newBpm)
     ++changes;
 }
 
-void Clock::start()
+void Clock::start(double tick)
 {
     lastRate = rate();
-    anchorTick = 0.0;
+    anchorTick = tick;
     anchorFrame = now() + static_cast<std::int64_t>(leadSeconds * lastRate);
-    currentTick = 0;
+    currentTick = static_cast<int64_t>(tick);
     running = true;
     ++changes;
 }

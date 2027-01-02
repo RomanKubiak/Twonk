@@ -2,6 +2,10 @@
 
 #include "DRUMS/Sequencer.hpp"
 
+#include <functional>
+
+class Arrange;
+
 #include <cstdint>
 
 #include "imgui.h"
@@ -18,7 +22,9 @@
 class PositionBar {
 public:
     /// @brief Construct bound to the sequencer it reads (not owned; must outlive the bar).
-    explicit PositionBar(Sequencer& sequencer);
+    /// @param song    The ARRANGE page's, whose whole length is shown beside the pages while SONG is on; a tap goes there.
+    /// @param locate  Takes the song to a tick.
+    PositionBar(Sequencer& sequencer, const Arrange& song, std::function<void(double)> locate);
 
     /// @brief Row height in pixels.
     static float height();
@@ -29,5 +35,7 @@ public:
     void draw(ImVec2 pos, float width);
 
 private:
+    const Arrange& song;                     ///< not owned
+    std::function<void(double)> locate;
     Sequencer& sequencer;  ///< Sequencer providing the page and position (not owned).
 };

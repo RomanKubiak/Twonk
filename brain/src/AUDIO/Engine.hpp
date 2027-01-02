@@ -149,6 +149,8 @@ public:
     Tb303::Status tb303Status(int voice) const;
     /// @brief A 303 switched on or off (off: not rendered or mixed at all). Any thread.
     void setTb303Enabled(int voice, bool on);
+    /// @brief The ticks in which 303 @p voice's pattern is heard (Tb303::setWindow). Any thread.
+    void setTb303Window(int voice, double from, double to);
     /// @brief Run the 303s' sequencers with the transport, at its tempo @p bpm (the drum synth's LFOs
     ///        take the tempo too). Any thread.
     void setTb303Transport(bool running, double bpm);
@@ -192,6 +194,8 @@ public:
     SynthCell<Lama>& lama(int index);
     SynthCell<Vcs3>& vcs3(int index);
     /// @}
+    class NoteSampler& clipSampler();   ///< the same for the ARRANGE page's sound files
+    unsigned stripsInUse() const;       ///< the racks' mixer tracks that sounds other than the racks' own are on, a bit each
     class NoteSampler& noteSampler();   ///< the sounds linked to the piano roll's notes, on the racks' mixer tracks
     SlicerCell& slicerCell();    ///< the LOOP page's SLICER, its cell (mixer track ChannelMixer::slicerTrack)
     Slicer& slicer();            ///< ... and its kit (the control thread's)

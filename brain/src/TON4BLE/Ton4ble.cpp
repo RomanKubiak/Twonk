@@ -17,8 +17,23 @@ constexpr double hair = 1e-6;
 constexpr double lengthBars[Ton4ble::lengths] = {0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0};
 constexpr double quantBars[Ton4ble::quants] = {1.0 / 16.0, 0.25, 0.5, 1.0, 2.0, 4.0};
 
-/// @brief A name without spaces, as a session line has it: "TR%20909".
-std::string packed(const std::string& s)
+std::string number(double v)
+{
+    char t[32];
+    std::snprintf(t, sizeof t, "%.6g", v);
+    return t;
+}
+std::string scaleWord(int s) { return Ton4ble::packed(std::string(KeyArp::scaleAt(s).group) + "/" + KeyArp::scaleAt(s).name); }
+std::uint64_t mixed(std::int64_t n)
+{
+    std::uint64_t x = static_cast<std::uint64_t>(n + 1) * 0x9E3779B97F4A7C15ull;
+    x ^= x >> 31, x *= 0xBF58476D1CE4E5B9ull;
+    return x ^ x >> 29;
+}
+std::uint64_t wholeFrame(double f) { return static_cast<std::uint64_t>(std::max(1.0, std::round(f))); }
+}  // namespace
+
+std::string Ton4ble::packed(const std::string& s)
 {
     std::string out;
     for (const char c : s) {
@@ -29,7 +44,7 @@ std::string packed(const std::string& s)
     }
     return out;
 }
-std::string unpacked(const std::string& s)
+std::string Ton4ble::unpacked(const std::string& s)
 {
     std::string out;
     for (std::size_t i = 0; i < s.size(); ++i) {
@@ -38,21 +53,6 @@ std::string unpacked(const std::string& s)
     }
     return out;
 }
-std::string number(double v)
-{
-    char t[32];
-    std::snprintf(t, sizeof t, "%.6g", v);
-    return t;
-}
-std::string scaleWord(int s) { return packed(std::string(KeyArp::scaleAt(s).group) + "/" + KeyArp::scaleAt(s).name); }
-std::uint64_t mixed(std::int64_t n)
-{
-    std::uint64_t x = static_cast<std::uint64_t>(n + 1) * 0x9E3779B97F4A7C15ull;
-    x ^= x >> 31, x *= 0xBF58476D1CE4E5B9ull;
-    return x ^ x >> 29;
-}
-std::uint64_t wholeFrame(double f) { return static_cast<std::uint64_t>(std::max(1.0, std::round(f))); }
-}  // namespace
 
 const char* Ton4ble::kindName(int k)
 {
@@ -363,6 +363,11 @@ bool Ton4ble::passes(const std::string& key, double t) const
             if (s.row == i / columns && t >= s.from - 0.01 && t < s.to - 0.01) return true;
     }
     return !owned;
+}
+
+bool Ton4ble::owns(const std::string& key) const
+{
+    return std::any_of(cells.begin(), cells.end(), [&](const std::unique_ptr<Clip>& c) { return c && c->kind == source && c->from == key; });
 }
 
 bool Ton4ble::hasSources() const

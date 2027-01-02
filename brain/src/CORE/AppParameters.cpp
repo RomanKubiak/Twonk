@@ -98,6 +98,7 @@ void App::registerParameters()
     modSources.build(params, tracks);
     registerModSignals();
     registerEvolverParameters();   // after the mod sources: a SysEx stream per frame is no modulation target
+    params.add("transport.song", "Song Mode", ParamKind::boolean, 0, 1, 1, 0, ParamRole::none, -1);   // the ARRANGE page's song, or round and round
     appliedGen.assign(static_cast<std::size_t>(params.count()), 0);
     modSourcesFrom = params.count();   // what is added from here on (the CTRLR instances) is a mod source again
 }
@@ -258,7 +259,7 @@ bool App::mixerStripShown(int track)
     // as MixerView lists them: the 303s always, a rack while it is there, a CHIP slot with a chip in it
     if (ChannelMixer::isLoopTrack(track)) {
         const int r = track - ChannelMixer::loopTrack(0);
-        return engine.looper().rackActive(r) || (engine.noteSampler().used >> r & 1u) != 0;   // or used by the roll's notes
+        return engine.looper().rackActive(r) || (engine.stripsInUse() >> r & 1u) != 0;   // or used by the roll's notes, or the song's files
     }
     if (ChannelMixer::isChipTrack(track)) return engine.chips().type(track - ChannelMixer::chipTrack(0)) != chip::Type::none;
     if (const synths::Id synth = ChannelMixer::synthOf(track); synth.kind >= 0) return synths::here(synth.kind, synth.index);

@@ -116,12 +116,15 @@ private:
     SynthPatches& patches; ///< The odyssey patches (not owned).
     int patchLines = 0;    ///< see legacyPatchLines
     SessionPart* ton4ble = nullptr;       ///< The TON4BLE page's clips and songs (not owned).
+    SessionPart* arrange = nullptr;       ///< The ARRANGE page's song (not owned).
     SessionPart* noteSources = nullptr;   ///< The NOTES page's sequencers (not owned).
 public:
     /// @brief The note sequencers, which make their own lines.
     void setNoteSources(SessionPart* s) { noteSources = s; }
     /// @brief Its clips and songs are kept with the session. Not owned.
     void setTon4ble(SessionPart* s) { ton4ble = s; }
+    /// @brief The ARRANGE page's song, the same.
+    void setArrange(SessionPart* s) { arrange = s; }
 private:
     ModMatrix* mods = nullptr;  ///< The modulation routes, if the app has them (not owned).
     class Tb303Bank* tb303 = nullptr;   ///< The 303s' patterns, if the app has them (not owned).

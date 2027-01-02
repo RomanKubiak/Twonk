@@ -100,7 +100,7 @@ When the curve stops, the knob goes back to where it was. Your session keeps the
 ![A source](images/ton4ble-source.png)
 
 A source is something you already have: a voice of the piano roll, a 1601, SCHALTWERK, HIVE or DARK TIME, the sequencer
-of a POLY synth or a chip, or the steps of a tab on the DRUMS page. **Once a clip has it, it is only heard while that
+of a POLY synth or a chip, a 303, the MC-202, the steps of an ACID synth, or a tab on the DRUMS page. **Once a clip has it, it is only heard while that
 clip plays.** Delete the clip and it plays always, as before.
 
 You go on writing it on its own page. It runs with the transport, so it comes in at the place where it is then, not
