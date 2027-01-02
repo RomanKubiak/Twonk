@@ -173,8 +173,8 @@ std::string Session::captureCore() const
     }
     if (tb303)
         out += tb303->capture(params);   // the 303s' patterns, the edited ones included
-    if (mc202)
-        out += mc202->capture();   // the MC-202's two channels of notes
+    if (const Parameter* here = params.find("mc202.1.here"); mc202 && (!here || here->boolValue()))
+        out += mc202->capture();   // the MC-202's two channels of notes, while it is there
     out += KeyArp::capture();   // the keyboards' arpeggiators
     out += PolySeq::capture();   // the POLY and the CHIP page's sequencers
     out += "order";   // the x0x screen's order across the kinds
@@ -497,7 +497,8 @@ void Session::apply(const std::string& body)
         xyPad->clear();   // nor the pad's take
     if (tb303)
         tb303->clear();   // a file never inherits the patterns loaded before it
-    bool mc202Seen = false;   // an older file, with no MC-202 in it, leaves its factory sequence
+    bool mc202Seen = false;
+    if (mc202) mc202->factory();   // nor the MC-202's sequence
     while (std::getline(in, line)) {
         if (line.rfind("drivemodels ", 0) == 0)
             continue;   // from when the DRIVE inserts' values were the core's
@@ -529,7 +530,6 @@ void Session::apply(const std::string& body)
         if (tb303 && tb303->apply(line))
             continue;
         if (mc202 && line.rfind("mc202 ", 0) == 0) {
-            if (!mc202Seen) mc202->clearAll();
             mc202Seen = true;
             mc202->apply(line);
             continue;
@@ -758,6 +758,15 @@ void Session::apply(const std::string& body)
         const int six = odyssey::choiceOf(old.value, 6);
         const int index = old.id == odyssey::Param::lfoDiv ? odyssey::legacyLfoDivision(six) : odyssey::legacyDivision(six);
         patches.set(old.voice, target, odyssey::paramFromValue(*to, static_cast<float>(index)));
+    }
+    if (Parameter* here = params.find("mc202.1.here"); here && mc202Seen && !here->boolValue()) {
+        // from when the MC-202 was always there: it still is if anything was done with it, switched on or not
+        bool used = mc202->capture() != Mc202().capture();
+        for (int i = 0; i < params.count() && !used; ++i) {
+            const Parameter& p = params.at(i);
+            used = p.id().rfind("mc202.1.", 0) == 0 && !p.retired() && p.value() != p.defaultValue();
+        }
+        if (used) here->set(1.0f);
     }
     for (int v = 0; v < SynthPlayer::voiceCount; ++v)
         if (!rolls[static_cast<std::size_t>(v)].empty()) synth.pattern(v).replace(std::move(rolls[static_cast<std::size_t>(v)]));

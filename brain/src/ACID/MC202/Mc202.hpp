@@ -78,6 +78,7 @@ public:
     std::string capture() const;
     /// @brief Take one session line, replacing its channel's notes. UI thread. @return whether it was one of these.
     bool apply(const std::string& line);
+    void factory();    ///< the sequence a new one starts with: a short acid line on CH-1, CH-2 empty. UI thread
     void clearAll();   ///< both channels empty. UI thread
 
     Mc202();

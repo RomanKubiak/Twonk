@@ -2,7 +2,7 @@
 
 [Manual](README.md) · before: [DRUMS](drums.md) · next: [POLY](poly.md)
 
-ACID is for one note at a time: basslines, leads, squelches. Four TB-303s and an MC-202 are always here. You can add six kinds of
+ACID is for one note at a time: basslines, leads, squelches. Four TB-303s are always here. You can add an MC-202 and six kinds of
 other synth, up to four of each. Every one has its own sequencer and its own strip on the [mixer](mix.md).
 
 ![Four 303s, each with its own pattern](images/acid.png)
@@ -22,7 +22,7 @@ If you would rather not write a line, tap **RANDOM**, then **APPLY**.
 
 | Element | What it does |
 |---|---|
-| **303 x4**, **MC-202** | the instruments that are always there |
+| **303 x4** | the instruments that are always there |
 | **+ ADD** | the list of synths to add. One you add is switched on at once |
 | lamp on an added synth's tab | lit: it is on |
 | **REMOVE** | takes the added synth away with all its settings. It asks once more |
@@ -136,7 +136,8 @@ When you like a pattern, switch APPLY off. Then go to STEPS and change what you 
 [![Listen: MC-202, square and sub, gliding](sounds/acid-mc202.avif)](sounds/acid-mc202.webm)
 
 One voice with a warm filter, and a sequencer that knows the length of each note instead of a grid of steps. Good for long
-notes, slow lines and rhythms that the 303 cannot play. Switch it on with **POWER** at the left.
+notes, slow lines and rhythms that the 303 cannot play. Add it with **+ ADD**: it comes switched on, with a short line to
+start from. There can be one. **POWER** at the left switches it off and on; **REMOVE** takes it away with its sequence.
 
 ### The sound
 

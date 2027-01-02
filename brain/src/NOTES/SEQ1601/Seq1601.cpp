@@ -37,6 +37,7 @@ std::string Seq1601::targetName(int target)
 bool Seq1601::targetOffered(int target)
 {
     if (const synths::Id s = synthOf(target); s.kind >= 0) return synths::here(s.kind, s.index);
+    if (target == mc202) return synths::now().mc202;
     if (target >= rack1) return target < targetCount && e99::now().here;
     if (target >= fx1) return fxlines::used(target - fx1);
     if (target >= chip1 && target <= chip8) return synths::now().chip[static_cast<std::size_t>(target - chip1)];

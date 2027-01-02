@@ -313,7 +313,7 @@ void MixerView::drawBody(ImVec2 pos, ImVec2 size)
     for (int d = 0; d < ChannelMixer::droneTracks; ++d)   // and the drones while they are on
         if (const Parameter* on = params.find("drone." + std::to_string(d + 1) + ".on"); on && on->boolValue())
             shown.push_back(ChannelMixer::droneTrack(d));
-    if (const Parameter* on = params.find("mc202.1.on"); on && on->boolValue())   // and the MC-202 while it is on
+    if (synths::now().mc202)   // and the MC-202 while it is there
         shown.push_back(ChannelMixer::mc202Track());
     if (const Parameter* on = params.find("partials.1.on"); on && on->boolValue())   // and PARTIALS while it is on
         shown.push_back(ChannelMixer::partialsTrack());

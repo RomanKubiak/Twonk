@@ -128,7 +128,7 @@ test_synth: test_synth.cpp link_stub.cpp ../src/ROLL/SynthPattern.cpp ../src/ROL
 SESSION_SRC = ../src/MOD/ModMatrix.cpp ../src/SESSION/Session.cpp ../src/NOTES/KeyArp.cpp ../src/POLY/PolySeq.cpp ../src/ROLL/NoteLinks.cpp ../src/NOTES/NoteRecorder.cpp ../src/NOTES/StepSeq.cpp ../src/ACID/TB303/Tb303Bank.cpp ../src/ACID/MC202/Mc202.cpp ../src/NOTES/SEQ1601/Seq1601.cpp ../src/DRUMS/Sequencer.cpp ../src/DRUMS/Groove.cpp ../src/DRUMS/Track.cpp ../src/CORE/Parameters.cpp \
               ../src/SAMPLER/SamplePacks.cpp ../src/VJ/VideoControl.cpp ../src/MOD/ModSources.cpp \
               ../src/VJ/OscSender.cpp ../src/CTRLR/SynthPatches.cpp ../src/ROLL/SynthPattern.cpp \
-              ../src/ROLL/SynthPlayer.cpp ../src/MOD/XyPad.cpp
+              ../src/ROLL/SynthPlayer.cpp ../src/MOD/XyPad.cpp ../src/CELLS/Synths.cpp
 
 test_session: test_session.cpp link_stub.cpp $(SESSION_SRC) $(wildcard ../src/*/*.hpp ../src/*/*/*.hpp)
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -I../third_party/imgui -o $@ test_session.cpp link_stub.cpp $(SESSION_SRC)

@@ -274,10 +274,7 @@ bool App::mixerStripShown(int track)
         const Parameter* on = params.find("partials.1.on");
         return on && on->boolValue();
     }
-    if (ChannelMixer::isMc202Track(track)) {   // the MC-202 while it is on
-        const Parameter* on = params.find("mc202.1.on");
-        return on && on->boolValue();
-    }
+    if (ChannelMixer::isMc202Track(track)) return synths::now().mc202;   // the MC-202 while it is there
     if (ChannelMixer::isDroneTrack(track)) {   // a drone while it is on
         const Parameter* on = params.find("drone." + std::to_string(track - ChannelMixer::droneTrack(0) + 1) + ".on");
         return on && on->boolValue();
@@ -696,6 +693,7 @@ void App::registerMixerParameters(int tracks)
         params.add(p + ".mute", "Mute", ParamKind::boolean, 0, 1, 1, 0, ParamRole::mc202Mix, 0);
         params.add(p + ".solo", "Solo", ParamKind::boolean, 0, 1, 1, 0, ParamRole::mc202Mix, 0);
         const auto role = ParamRole::mc202Param;
+        params.add(p + ".here", "Here", ParamKind::boolean, 0, 1, 1, 0, ParamRole::none, 0);
         params.add(p + ".on", "Power", ParamKind::boolean, 0, 1, 1, 0, role, 0);
         for (int c = 0; c < Mc202::controlCount; ++c) {
             const Mc202::Spec& sp = Mc202::spec(c);

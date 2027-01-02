@@ -48,6 +48,7 @@ inline std::string owner(int kind, int index) { return std::string(prefix(kind))
 struct Now {
     std::array<std::array<bool, each>, kinds> here{};   ///< By kind and instance.
     std::array<std::string, each> polyName;   ///< "JD-990"
+    bool mc202 = false;   ///< The ACID page's MC-202 ("mc202.1.here"): not a cell, one at most, but it comes and goes as they do.
     std::array<bool, 8> chip{};   ///< The CHIP page's slots with a chip in ("chip.N.type").
 };
 /// @brief The one there is. The control thread, only.
@@ -78,6 +79,10 @@ bool refresh(Parameters& params);
 /// @brief A new one of @p kind, on; of the POLY page's the synth @p synth (CellRack::polyNames).
 /// @return its index, or -1: there are @ref each.
 int add(Parameters& params, int kind, int synth = 1);
+/// @brief The MC-202: there, and on.
+void addMc202(Parameters& params);
+/// @brief Take the MC-202 away, as @ref remove; its sequence is the caller's (Mc202::factory).
+void removeMc202(Parameters& params);
 /// @brief Take it away: every value of its own back to where it started, its strip's effects too.
 void remove(Parameters& params, int kind, int index);
 

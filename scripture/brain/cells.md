@@ -222,8 +222,10 @@ page brings one, `REMOVE` (tapped twice) takes it away with everything it was se
 There can be four of each ACID synth, and four on the POLY page, whichever they are: the ceiling is `synths::each` in
 [Synths.hpp](../../brain/src/CELLS/Synths.hpp), as each has a mixer track, a MIDI destination and a sequencer target of
 its own (WASP, WASP 2...). The numbers past the first of each kind come after all the older ones, which old sessions
-count on. `<owner>.here` says one is there; a session from before it has those that were switched on. The 303s and
-the MC-202 are not cells: they run in the core and their tabs stay.
+count on. `<owner>.here` says one is there; a session from before it has those that were switched on. The 303s
+and the MC-202 are not cells: they run in the core. The 303s' tab stays; the MC-202 is added and removed as the others are
+(`synths::addMc202`, `mc202.1.here`), one at most. A session from when it was always there keeps it if it was on or anything
+of it was changed.
 
 | Part | Where |
 |---|---|

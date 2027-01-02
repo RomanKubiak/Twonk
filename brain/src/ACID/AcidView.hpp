@@ -19,7 +19,7 @@
 /// @file AcidView.hpp
 /// @brief The ACID page: a tab for each instrument, and what is under it.
 
-/// @brief The ACID page: the four 303s on one page and the MC-202, which are always there, and as many
+/// @brief The ACID page: the four 303s on one page, which are always there, an MC-202, and as many
 ///        Pro-Ones, Wasps, PIFs, Laikas, Acid Lamas and VCS3s as were added (Synths.hpp), a tab each.
 class AcidView : public View {
 public:
@@ -32,11 +32,11 @@ public:
     void draw(ImVec2 pos, ImVec2 size) override;
     /// @brief The instrument under the tab chosen; of the 303s, the one last touched.
     LiveTarget liveTarget() const override;
-    /// @brief "MC-202", "WASP 2"; a kind of which there is none is added.
+    /// @brief "MC-202", "WASP 2"; one of which there is none is added.
     bool selectInside(const char* name) override;
 
 private:
-    /// @brief The tab chosen: a synth that comes and goes, or one of those always there.
+    /// @brief The tab chosen: a synth that is a cell, or one the core runs: the 303s, always there, and the MC-202.
     enum Fixed { tb303s = -2, mc202 = -1 };
     struct Which {
         int kind = tb303s;   ///< Fixed, or a synths::Kind
@@ -45,6 +45,7 @@ private:
     };
     Which current() const;              ///< the one chosen, the 303s when it is gone
     std::vector<Which> all() const;     ///< in the tabs' order
+    static bool goes(Which w) { return w.kind != tb303s; }   ///< whether it can be removed
     void choose(Which w) { which = w, tabs.chosen(); }
     void drawSynth(Which w, ImVec2 at, ImVec2 room);
     /// @brief The recording row under a synth's step sequencer: takes its height off @p room.

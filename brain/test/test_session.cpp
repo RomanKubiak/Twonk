@@ -601,6 +601,36 @@ int main()
         ck("a clean start does too", session.capture().find("\narp ") == std::string::npos);
     }
 
+    {   // the MC-202 comes and goes; a session from when it was always there keeps the one it used
+        Mc202 mc;
+        session.setMc202(&mc);
+        const std::string factory = mc.capture();
+        Parameter& here = params.add("mc202.1.here", "Here", ParamKind::boolean, 0, 1, 1, 0, ParamRole::none, 0);
+        Parameter& on = params.add("mc202.1.on", "Power", ParamKind::boolean, 0, 1, 1, 0, ParamRole::none, 0);
+        session.applyEmpty();
+        ck("an empty session has no MC-202", !here.boolValue() && session.capture().find("\nmc202 ") == std::string::npos);
+        session.apply(factory);
+        ck("an old session that left it alone has none", !here.boolValue());
+        session.apply(factory + "param mc202.1.on 1\n");
+        ck("one that had it on keeps it", here.boolValue());
+        on.set(0.0f), here.set(0.0f);
+        session.apply("mc202 0 40.24.12.0\nmc202 1\n");
+        ck("and one with a line of its own, switched off", here.boolValue() && mc.channel(0).count == 1);
+        const std::string kept = session.capture();
+        session.applyEmpty();
+        ck("a new session after it starts from the first line again", !here.boolValue() && mc.capture() == factory);
+        session.apply(kept);
+        ck("its session brings it back", here.boolValue() && mc.channel(0).count == 1 && mc.channel(0).notes[0].pitch == 40);
+        synths::refresh(params);
+        ck("it is offered to the sequencers", synths::now().mc202 && Seq1601::targetOffered(Seq1601::mc202));
+        synths::removeMc202(params);
+        ck("removed, it is not", !synths::now().mc202 && !here.boolValue() && !Seq1601::targetOffered(Seq1601::mc202));
+        synths::addMc202(params);
+        ck("added, it is there and on", synths::now().mc202 && here.boolValue() && on.boolValue());
+        synths::removeMc202(params);
+        session.setMc202(nullptr);
+    }
+
     {   // the X/Y pad: a ball left flying is no change to save, nor what it drives; a setting is
         XyPad::registerParams(params);
         params.add("test.driven", "Driven", ParamKind::real, 0, 1, 0.01f, 0.0f, ParamRole::none, 0);

@@ -74,17 +74,24 @@ float Mc202::lfoHz(float k) { return 0.1f * std::pow(300.0f, clamp01(k)); }     
 Mc202::Mc202()
 {
     for (int c = 0; c < controlCount; ++c) controls[static_cast<std::size_t>(c)].store(spec(c).def);
-    // a short acid line to start with on CH-1, as the unit plays its sample tape
-    static const std::uint8_t line[16] = {36, 36, 48, 36, 39, 36, 46, 36, 36, 43, 36, 48, 41, 36, 46, 39};
-    Channel& c1 = seq[0];
-    for (int i = 0; i < 16; ++i) {
-        Note& n = c1.notes[static_cast<std::size_t>(i)];
-        n.pitch = line[i];
-        n.step = 12;
-        n.gate = (i % 4 == 3) ? 12 : 6;
-        n.flags = (i % 4 == 0 ? accentFlag : 0) | (i == 7 || i == 14 ? portaFlag : 0);
-    }
-    c1.count = 16;
+    factory();
+}
+
+void Mc202::factory()
+{
+    // as the unit plays its sample tape
+    static constexpr std::uint8_t line[16] = {36, 36, 48, 36, 39, 36, 46, 36, 36, 43, 36, 48, 41, 36, 46, 39};
+    edit(0, [](Channel& c) {
+        for (int i = 0; i < 16; ++i) {
+            Note& n = c.notes[static_cast<std::size_t>(i)];
+            n.pitch = line[i];
+            n.step = 12;
+            n.gate = (i % 4 == 3) ? 12 : 6;
+            n.flags = (i % 4 == 0 ? accentFlag : 0) | (i == 7 || i == 14 ? portaFlag : 0);
+        }
+        c.count = 16;
+    });
+    edit(1, [](Channel& c) { c.count = 0; });
 }
 
 void Mc202::prepare(unsigned int sampleRate)

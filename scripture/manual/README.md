@@ -16,7 +16,7 @@ A dark picture with a pink triangle is a sound example: tap it to hear it. An ef
 |---|---|---|
 | [README](README.md) | | this page: the screen, the gestures, the first ten minutes, sessions |
 | [drums](drums.md) | DRUMS | kits, drum synths, drum machines, steps, groove, parameter locks |
-| [acid](acid.md) | ACID | four 303s, MC-202, and mono synths to add |
+| [acid](acid.md) | ACID | four 303s; an MC-202 and other mono synths to add |
 | [poly](poly.md) | POLY | the big synths: M1, VIRUS C, VALVE, PRO-600, DEXED, JD-990 |
 | [rack99](rack99.md) | 99€ | the modular rack |
 | [notes](notes.md) | NOTES | the melodic sequencers |

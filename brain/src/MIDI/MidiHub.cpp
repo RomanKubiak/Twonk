@@ -254,7 +254,9 @@ std::string MidiHub::deviceKey(int slot, const char* field)
 
 std::vector<int> MidiHub::outputChoices(int current)
 {
-    std::vector<int> out = {off, oddy, evo, chip, droneOut, schaltwerkIn, mc202Out, slicerOut};
+    std::vector<int> out = {off, oddy, evo, chip, droneOut, schaltwerkIn};
+    if (synths::now().mc202) out.push_back(mc202Out);
+    out.push_back(slicerOut);
     for (int k = 0; k < synths::kinds; ++k)   // the synths there are
         for (int i = 0; i < synths::each; ++i)
             if (synths::here(k, i)) out.push_back(synthOut(k, i));

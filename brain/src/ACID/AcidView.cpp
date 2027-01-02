@@ -53,14 +53,19 @@ AcidView::AcidView(Tb303View& t, Engine& engine, Parameters& params) : tb303(t),
 
 std::vector<AcidView::Which> AcidView::all() const
 {
-    std::vector<Which> out = {{tb303s, 0}, {mc202, 0}};
+    std::vector<Which> out = {{tb303s, 0}};
+    if (synths::now().mc202) out.push_back({mc202, 0});
     for (int k = 0; k < synths::poly; ++k)
         for (int i = 0; i < synths::each; ++i)
             if (synths::here(k, i)) out.push_back({k, i});
     return out;
 }
 
-AcidView::Which AcidView::current() const { return which.kind < 0 || synths::here(which.kind, which.index) ? which : Which{}; }
+AcidView::Which AcidView::current() const 
+{
+    const bool there = which.kind == mc202 ? synths::now().mc202 : which.kind < 0 || synths::here(which.kind, which.index);
+    return there ? which : Which{};
+}
 
 template <class Cell> void AcidView::recordRow(const std::string& owner, Cell& cell, ImVec2 at, ImVec2& room)
 {
@@ -88,19 +93,22 @@ void AcidView::draw(ImVec2 pos, ImVec2 size)
         std::string name = w.kind == tb303s ? "303  x4" : w.kind == mc202 ? "MC-202" : synths::name(w.kind, w.index);
         if (russian && w.kind == synths::pif) name.replace(0, 3, "ПИФ");
         if (russian && w.kind == synths::laika) name.replace(0, 5, "ЛАЙКА");
-        const int on = w.kind >= 0 ? engine.synth(w.kind, w.index).control(cell::ctlOn) >= 0.5f ? 2 : 1 : 0;   // its power
+        const int on = w.kind == mc202 ? engine.mc202().on.load(std::memory_order_relaxed) ? 2 : 1 : w.kind >= 0 ? engine.synth(w.kind, w.index).control(cell::ctlOn) >= 0.5f ? 2 : 1 : 0;   // its power
         names.push_back({std::move(name), on});
         if (w == now) at = static_cast<int>(k);
     }
     const float pad = Theme::px(4), w = Theme::px(130), rowH = Theme::px(34);
-    const std::string name = now.kind >= 0 ? synths::name(now.kind, now.index) : "";
-    tabs.draw("acid", pos, size.x, names, at, now.kind >= 0 ? name.c_str() : nullptr, now.kind >= 0 && !tabs.adding ? 2.0f * (w + pad) : 0.0f);
+    const std::string name = now.kind == mc202 ? "MC-202" : now.kind >= 0 ? synths::name(now.kind, now.index) : "";
+    tabs.draw("acid", pos, size.x, names, at, goes(now) ? name.c_str() : nullptr, now.kind >= 0 && !tabs.adding ? 2.0f * (w + pad) : 0.0f);
     if (tabs.tapped >= 0) {
         choose(list[static_cast<std::size_t>(tabs.tapped)]);
         now = current();
     }
-    if (tabs.removed && now.kind >= 0) {
-        synths::remove(params, now.kind, now.index);
+    if (tabs.removed && goes(now)) {
+        if (now.kind == mc202) {
+            synths::removeMc202(params);
+            engine.mc202().factory();
+        } else synths::remove(params, now.kind, now.index);
         choose(list[static_cast<std::size_t>(at) + 1 < list.size() ? static_cast<std::size_t>(at) + 1 : static_cast<std::size_t>(at) - 1]);
         return;
     }
@@ -114,9 +122,14 @@ void AcidView::draw(ImVec2 pos, ImVec2 size)
             const char* const kind[synths::poly] = {"PRO-ONE", "WASP", russian ? "ПИФ" : "PIF", russian ? "ЛАЙКА" : "LAIKA", "ACID LAMA", "VCS3"};
             kinds.push_back({kind[k], std::string(what[k]) + (n > 0 ? "  -  " + std::to_string(n) + " here" : "") + (n == synths::each ? ", as many as there can be" : ""), n < synths::each});
         }
-        const std::string title = "ADD A SYNTH  -  up to " + std::to_string(synths::each) + " of each";
+        const bool one = synths::now().mc202;
+        kinds.push_back({"MC-202", std::string("the Roland MC-202 of 1983: one voice and its MicroComposer") + (one ? "  -  1 here, as many as there can be" : ""), !one});
+        const std::string title = "ADD A SYNTH  -  up to " + std::to_string(synths::each) + " of each, one MC-202";
         if (const int k = tabs.drawAdd(from, room, title.c_str(), kinds); k >= 0)
-            if (const int i = synths::add(params, k); i >= 0) choose({k, i});
+            if (k == synths::poly) {   // the last of the list
+                synths::addMc202(params);
+                choose({mc202, 0});
+            } else if (const int i = synths::add(params, k); i >= 0) choose({k, i});
         return;
     }
     if (now.kind == tb303s) tb303.draw(from, room);
@@ -169,6 +182,7 @@ void AcidView::drawSynth(Which w, ImVec2 at, ImVec2 room)
 bool AcidView::selectInside(const char* name)
 {
     if (strcasecmp(name, "MC-202") == 0) {
+        if (!synths::now().mc202) synths::addMc202(params);
         choose({mc202, 0});
         return true;
     }
