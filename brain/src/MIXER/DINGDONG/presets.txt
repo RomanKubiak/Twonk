@@ -1,0 +1,85 @@
+# DING DONG's own presets, for the effect list. "preset NAME", then "id value"; a value not named is its default.
+preset Church Bells
+freq 0.62
+carrier 0.6
+preset Ding Dong
+freq 0.72
+carrier 0.45
+mix 0.6
+preset Robot at the Door
+freq 0.16
+carrier 0.9
+wave 0
+gain 0.6
+preset Tremolo Under
+freq 0
+carrier 0.8
+gain 0.55
+mix 0.8
+preset Warm Knee
+freq 0.44
+carrier 0.16
+signal 1
+gain 0.8
+match 0.4
+preset Gong
+freq 0.5
+spread 0.35
+carrier 0.7
+preset Wide Metal
+freq 0.68
+spread 0.6
+wave 1
+preset Harsh Square
+freq 0.55
+wave 3
+carrier 0.8
+gain 0.4
+preset Radio Between Stations
+freq 0.82
+diodes 2
+carrier 0.3
+match 0.9
+null 0.62
+gain 0.7
+preset Silicon Grit
+diodes 2
+freq 0.58
+carrier 0.32
+signal 1
+gain 0.8
+preset Clean Schottky
+diodes 1
+freq 0.6
+carrier 0.7
+match 0
+preset Leaky Carrier
+match 1
+null 0.3
+freq 0.52
+gain 0.6
+preset Saturated Iron
+freq 0.05
+carrier 1
+signal 1
+gain 0.7
+wave 1
+preset Follow the Keys
+source 1
+interval 0
+glide 0
+carrier 0.6
+preset Fifth over the Keys
+source 1
+interval 7
+glide 0.4
+carrier 0.6
+mix 0.7
+preset Two Octaves Up, Half
+source 1
+interval 24
+mix 0.5
+preset Times Another Track
+source 2
+carrier 1
+gain 0.8

@@ -9,8 +9,8 @@ of them. How they sit in a strip is in [MIX](mix.md#the-effects-of-a-strip).
 |---|---|
 | FILTER | [FILTER](#filter), [EQ](#eq), [PULTEQ](#pulteq), [OPENFILTER](#openfilter), [SHER](#sher) |
 | DYNAMICS | [COMP](#comp), [STARDUST](#stardust), [2K2M](#2k2m), [3630](#3630), [BBE 362](#bbe-362), [RIOT](#riot), [ENDLESS](#endless), [FCOMP](#fcomp) |
-| DRIVE | [DRIVE](#drive), [OPENRIG](#openrig), [METASONIX](#metasonix) |
-| MODULATION | [VACMOD](#vacmod), [PS-101](#ps-101), [CHORUZ](#choruz) |
+| DRIVE | [DRIVE](#drive), [OPENRIG](#openrig), [2K2DRIVE](#2k2drive), [METASONIX](#metasonix) |
+| MODULATION | [VACMOD](#vacmod), [PS-101](#ps-101), [CHORUZ](#choruz), [DING DONG](#ding-dong) |
 | SPACE | [REVERB](#reverb), [BBD](#bbd), [SPRING](#spring), [QUADRAVERB](#quadraverb), [LEX 224](#lex-224), [DELAY](#delay), and [JD-990](poly.md) |
 | RESONATORS | [T-RESONATOR](#t-resonator), [RESONATOR](#resonator), [COMB](#comb) |
 | LO-FI | [ALIENATOR](#alienator), [DROP](#drop) |
@@ -56,12 +56,13 @@ These are in most effects and mean the same everywhere, so the tables leave them
 
 ### Listening to another track
 
-COMP, 2K2M, 3630, RIOT, FCOMP, OPENFILTER, SHER, PS-101, CHORUZ and METASONIX can follow another track. Patch it on
+COMP, 2K2M, 3630, RIOT, FCOMP, OPENFILTER, SHER, PS-101, CHORUZ, 2K2DRIVE, DING DONG
+and METASONIX can follow another track. Patch it on
 [ROUTING](mix.md#sidechains).
 
 ### If it gets too much
 
-Each effect uses processor time. Watch the CPU card at the top of the screen. The heavy ones are METASONIX and SHER. One reverb on a
+Each effect uses processor time. Watch the CPU card at the top of the screen. The heavy ones are METASONIX, SHER and 2K2DRIVE. One reverb on a
 bus costs less than the same reverb on six strips.
 
 ## FILTER
@@ -482,6 +483,32 @@ Start from *Classic Green*, *Tight Metal* (green into black), *Black Box*, or *B
 
 More: [openrig](../brain/cells/openrig.md).
 
+## 2K2DRIVE
+
+![2K2DRIVE](images/fx-tube2k2drive.png)
+
+[![Listen: 2K2DRIVE, Crunch](sounds/fx-tube2k2drive.avif)](sounds/fx-tube2k2drive.webm)
+
+A distortion pedal with one Soviet valve at 150 volts. Turned up it goes from warm over crunch to a squashed fuzz. A lamp beside a
+light-sensitive resistor can turn the drive for you, so that loud playing distorts more.
+
+| Control | What it does |
+|---|---|
+| **INPUT** | how hot the sound goes in. Turn it down for a loud track that should stay clean |
+| **DRIVE** | how hard the valve is pushed. On the last stretch it chokes: the sound gets smaller and rougher |
+| **FOLLOW** | the loudness lights the lamp, and the lamp adds drive |
+| **CV** | lights the lamp by hand, or from a [modulation](mod.md) |
+| **RED**, **GREEN**, **BLUE** | the lamp's colour. Green acts most and quickest, red is softer, blue is weak and slow |
+| **TRACK**, **SIDE** | what the lamp follows: this track, or another one |
+| **SCREEN** | how the valve is fed. Low starves it: earlier and more crooked distortion |
+| **TREBLE**, **LOW**, **GAIN** | the tone and the level behind the valve |
+| **MONO**, **STEREO** | one pedal or two. MONO takes half the processor time |
+
+The pictures show the lamps, the valve and its voltages as they move. Start from *Edge of Breaking Up*, *Crunch* or *Fuzz on One Pentode*, *Drum
+Dirt* on drums, *Snap Green* for hits that bite.
+
+More: [2k2drive](../brain/cells/tube2k2drive.md).
+
 ## METASONIX
 
 ![METASONIX](images/fx-metasonix.png)
@@ -590,6 +617,32 @@ left is down.
 Start from *Slow Eighties* or *Wide Ensemble* on a pad, *Loud Is Dry* on a lead, *Bar Sweep* on hats, *Only This Note* on a bassline.
 
 More: [choruz](../brain/cells/choruz.md).
+
+## DING DONG
+
+![DING DONG](images/fx-dingdong.png)
+
+[![Listen: DING DONG, Church Bells on electric piano](sounds/fx-dingdong.avif)](sounds/fx-dingdong.webm)
+
+A ring modulator with two transformers and four diodes, as in the radios and studios of the fifties. It multiplies your sound by a
+second tone, the carrier. What you played is gone, and bells, robots and broken radios come out.
+
+| Control | What it does |
+|---|---|
+| **OSC**, **NOTE**, **SIDE** | the carrier: a tone of its own, a tone that follows the notes you play, or another track |
+| **FREQ** | the tone's pitch with OSC. Very low it is a tremolo |
+| **INTERVAL** | semitones away from the note, with NOTE. 12 and 19 stay in tune |
+| **GLIDE** | how slowly the pitch moves |
+| **WAVE** | the tone's shape: SINE is clear, SQUARE harsh |
+| **SPREAD** | a different pitch left and right |
+| **SIGNAL**, **CARRIER** | how hard each goes into the diodes. A weak carrier rasps |
+| **DIODES** | 1N34A is the old, soft one. BAT46 is cleaner. 1N4148 lets only loud sounds through |
+| **MISMATCH**, **NULL** | with diodes that are not alike, the carrier leaks through as a quiet tone. NULL finds the quietest point |
+
+With NOTE the notes come from the track's own synth. With SIDE and no cable it is silent. Start from *Church Bells* on a piano, *Robot at
+the Door* on a voice, *Gong* on drums, *Follow the Keys* on a synth.
+
+More: [dingdong](../brain/cells/dingdong.md).
 
 ## REVERB
 

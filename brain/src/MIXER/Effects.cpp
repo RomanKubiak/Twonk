@@ -70,6 +70,8 @@ const std::array<TypeInfo, typeCount>& types()
         t[fcomp].name = "FCOMP";
         t[pulteq].name = "PULTEQ";
         t[openfilter].name = "OPENFILTER";
+        t[tube2k2drive].name = "2K2DRIVE";
+        t[dingdong].name = "DING DONG";
         return t;
     }();
     return list;

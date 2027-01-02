@@ -106,11 +106,13 @@ void play(const std::string& cell, const std::string& program)
                 std::vector<float> l = l0, r = r0;
                 double beat = 0.0;
                 bool ok = true;
+                const bool keyed = p.name.find("Another Track") != std::string::npos;   // the same music as the other track: without one these are silent
                 for (std::size_t i = 0; i < l.size(); i += frames) {
                     cell::Transport t{};
                     t.beat = beat, t.tempo = 120.0, t.beatsPerFrame = 2.0 / 48000.0, t.frame = i, t.flags = cell::transportRunning;
                     CellHost::BlockOptions o;
                     o.deadlineNs = CellHost::nowNs() + 2000000000;
+                    o.sidechain = keyed ? &l0[i] : nullptr;
                     ok = host.process(0, &l[i], &r[i], frames, t, o) && ok;
                     beat += t.beatsPerFrame * frames;
                 }
@@ -136,7 +138,7 @@ int main(int argc, char** argv)
     // the inserts with presets of their own whose tests do not play them (QUADRAVERB, JD-990 and LEX 224 have their ROMs')
     std::vector<std::pair<std::string, std::string>> cells;
     for (const char* name : {"filter", "eq", "comp", "drive", "plate", "stardust_lpd", "alienator", "vacmod", "tube2k2m", "drop", "grains", "tresonator", "glitch", "openrig", "tuner",
-                             "spring", "bbd", "delay", "riot", "endless", "choruz", "fcomp", "pulteq", "openfilter", "ps101", "comb", "resonator", "metasonix", "comp3630", "bbe362"})
+                             "spring", "bbd", "delay", "riot", "endless", "choruz", "tube2k2drive", "dingdong", "fcomp", "pulteq", "openfilter", "ps101", "comb", "resonator", "metasonix", "comp3630", "bbe362"})
         cells.emplace_back(name, "./" + std::string(name) + "_test");
     std::set<std::string> only;
     for (int i = 1; i < argc; ++i)

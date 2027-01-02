@@ -1,8 +1,8 @@
 diff --git a/brain/CMakeLists.txt b/brain/CMakeLists.txt
-index fb82233a..e39c7ebb 100644
+index 60d1fa5..9df8e8f 100755
 --- a/brain/CMakeLists.txt
 +++ b/brain/CMakeLists.txt
-@@ -561,6 +561,7 @@ twonk_cell(comb SOURCES src/MIXER/COMB/main.cpp RACK LUA src/MIXER/COMB/panel.lu
+@@ -577,6 +577,7 @@ twonk_cell(comb SOURCES src/MIXER/COMB/main.cpp RACK LUA src/MIXER/COMB/panel.lu
  twonk_cell(delay SOURCES src/MIXER/DELAY/main.cpp RACK LUA src/MIXER/DELAY/panel.lua PRESETS src/MIXER/DELAY/presets.txt)
  # RIOT: a compressor for drums, with its own dirt; ENDLESS: a sustainer that holds a note's partials
  twonk_cell(riot SOURCES src/MIXER/RIOT/main.cpp RACK LUA src/MIXER/RIOT/panel.lua PRESETS src/MIXER/RIOT/presets.txt)
@@ -11,58 +11,58 @@ index fb82233a..e39c7ebb 100644
  # CHORUZ: a chorus, ensemble and flanger steered by the playing, after GreasyCratez' Choruz (MIT)
  twonk_cell(choruz SOURCES src/MIXER/CHORUZ/main.cpp RACK LUA src/MIXER/CHORUZ/panel.lua PRESETS src/MIXER/CHORUZ/presets.txt)
 diff --git a/brain/src/CELLS/CellRack.cpp b/brain/src/CELLS/CellRack.cpp
-index 496af2a4..206ba441 100644
+index 3bc0f07..efd91b2 100755
 --- a/brain/src/CELLS/CellRack.cpp
 +++ b/brain/src/CELLS/CellRack.cpp
 @@ -39,7 +39,7 @@ constexpr Program programs[] = {{fx::ladder, "filter", "ld"},       {fx::eq, "eq
                                 {fx::ps101, "ps101", "ps"},
                                 {fx::metasonix, "metasonix", "ms"},
                                 {fx::comp3630, "comp3630", "a3"}, {fx::bbe362, "bbe362", "be"}, {fx::quadraverb, "quadraverb", "qv"}, {fx::jd990, "jd990", "jd"},
--                               {fx::lex224, "lex224", "lx"}, {fx::delay, "delay", "dd"}, {fx::riot, "riot", "ri"}, {fx::endless, "endless", "en"}, {fx::choruz, "choruz", "cz"}, {fx::fcomp, "fcomp", "fc"}, {fx::pulteq, "pulteq", "pu"}};
-+                               {fx::lex224, "lex224", "lx"}, {fx::delay, "delay", "dd"}, {fx::riot, "riot", "ri"}, {fx::endless, "endless", "en"}, {fx::choruz, "choruz", "cz"}, {fx::fcomp, "fcomp", "fc"}, {fx::pulteq, "pulteq", "pu"}, {fx::trem, "trem", "tm"}};
+-                               {fx::lex224, "lex224", "lx"}, {fx::delay, "delay", "dd"}, {fx::riot, "riot", "ri"}, {fx::endless, "endless", "en"}, {fx::choruz, "choruz", "cz"}, {fx::fcomp, "fcomp", "fc"}, {fx::pulteq, "pulteq", "pu"}, {fx::openfilter, "openfilter", "of"}, {fx::tube2k2drive, "tube2k2drive", "kd"}, {fx::dingdong, "dingdong", "di"}};
++                               {fx::lex224, "lex224", "lx"}, {fx::delay, "delay", "dd"}, {fx::riot, "riot", "ri"}, {fx::endless, "endless", "en"}, {fx::choruz, "choruz", "cz"}, {fx::fcomp, "fcomp", "fc"}, {fx::pulteq, "pulteq", "pu"}, {fx::openfilter, "openfilter", "of"}, {fx::tube2k2drive, "tube2k2drive", "kd"}, {fx::dingdong, "dingdong", "di"}, {fx::trem, "trem", "tm"}};
  
  /// @brief The drum machines, as types past every insert's.
  constexpr int machineTypes = CellRack::machineType(0);
 diff --git a/brain/src/MIXER/Effects.cpp b/brain/src/MIXER/Effects.cpp
-index 34693951..e548a640 100644
+index e409be2..0e92770 100755
 --- a/brain/src/MIXER/Effects.cpp
 +++ b/brain/src/MIXER/Effects.cpp
-@@ -69,6 +69,7 @@ const std::array<TypeInfo, typeCount>& types()
-         t[choruz].name = "CHORUZ";
-         t[fcomp].name = "FCOMP";
-         t[pulteq].name = "PULTEQ";
+@@ -72,6 +72,7 @@ const std::array<TypeInfo, typeCount>& types()
+         t[openfilter].name = "OPENFILTER";
+         t[tube2k2drive].name = "2K2DRIVE";
+         t[dingdong].name = "DING DONG";
 +        t[trem].name = "TREM";
          return t;
      }();
      return list;
 diff --git a/brain/src/MIXER/Effects.hpp b/brain/src/MIXER/Effects.hpp
-index 1d09a26d..d6ab45ab 100644
+index 89ae864..3fdb30a 100755
 --- a/brain/src/MIXER/Effects.hpp
 +++ b/brain/src/MIXER/Effects.hpp
 @@ -24,7 +24,7 @@ constexpr int cellParams = 64;     ///< Values of a cell the mod matrix reaches,
  constexpr int paramsPerSlot = 6;   ///< Values a channel strip stage has (the EQ's and the compressor's six).
  
  /// @brief The effect types. Stored in sessions by number, so new ones go at the end.
--enum Type : int { none, ladder, eq, comp, drive, reverb, stardust, vacmod, bbd, tube2k2m, spring, alienator, drop, grains, tresonator, glitch, openrig, sher, external, tuner, resonator, comb, ps101, metasonix, comp3630, bbe362, quadraverb, jd990, lex224, delay, riot, endless, choruz, fcomp, pulteq, typeCount };
-+enum Type : int { none, ladder, eq, comp, drive, reverb, stardust, vacmod, bbd, tube2k2m, spring, alienator, drop, grains, tresonator, glitch, openrig, sher, external, tuner, resonator, comb, ps101, metasonix, comp3630, bbe362, quadraverb, jd990, lex224, delay, riot, endless, choruz, fcomp, pulteq, trem, typeCount };
+-enum Type : int { none, ladder, eq, comp, drive, reverb, stardust, vacmod, bbd, tube2k2m, spring, alienator, drop, grains, tresonator, glitch, openrig, sher, external, tuner, resonator, comb, ps101, metasonix, comp3630, bbe362, quadraverb, jd990, lex224, delay, riot, endless, choruz, fcomp, pulteq, openfilter, tube2k2drive, dingdong, typeCount };
++enum Type : int { none, ladder, eq, comp, drive, reverb, stardust, vacmod, bbd, tube2k2m, spring, alienator, drop, grains, tresonator, glitch, openrig, sher, external, tuner, resonator, comb, ps101, metasonix, comp3630, bbe362, quadraverb, jd990, lex224, delay, riot, endless, choruz, fcomp, pulteq, openfilter, tube2k2drive, dingdong, trem, typeCount };
  
  /// @brief Whether @p type, as an insert, runs as a cell (every type but none and external does).
  bool isCell(int type);
 diff --git a/brain/src/MIXER/InsertPresets.cpp b/brain/src/MIXER/InsertPresets.cpp
-index 9a2bdb63..10ce19ee 100644
+index 5293ccc..b18a9ea 100755
 --- a/brain/src/MIXER/InsertPresets.cpp
 +++ b/brain/src/MIXER/InsertPresets.cpp
-@@ -56,6 +56,7 @@ int InsertPresets::categoryOf(int type)
+@@ -60,6 +60,7 @@ int InsertPresets::categoryOf(int type)
      case fx::metasonix: return 2;
      case fx::vacmod:
      case fx::choruz:
 +    case fx::trem:
+     case fx::dingdong:
      case fx::ps101: return 3;
      case fx::reverb:
-     case fx::spring:
 diff --git a/brain/src/MIXER/TREM/main.cpp b/brain/src/MIXER/TREM/main.cpp
 new file mode 100644
-index 00000000..c8e7a0f7
+index 0000000..c8e7a0f
 --- /dev/null
 +++ b/brain/src/MIXER/TREM/main.cpp
 @@ -0,0 +1,89 @@
@@ -157,7 +157,7 @@ index 00000000..c8e7a0f7
 +int main(int argc, char** argv) { return cell::run(argc, argv, {describe, make}); }
 diff --git a/brain/src/MIXER/TREM/panel.lua b/brain/src/MIXER/TREM/panel.lua
 new file mode 100644
-index 00000000..cfeae1a0
+index 0000000..cfeae1a
 --- /dev/null
 +++ b/brain/src/MIXER/TREM/panel.lua
 @@ -0,0 +1,28 @@
@@ -191,7 +191,7 @@ index 00000000..cfeae1a0
 +function onDraw(w, h) full(w, h, view) end
 diff --git a/brain/src/MIXER/TREM/presets.txt b/brain/src/MIXER/TREM/presets.txt
 new file mode 100644
-index 00000000..a0da2f0c
+index 0000000..a0da2f0
 --- /dev/null
 +++ b/brain/src/MIXER/TREM/presets.txt
 @@ -0,0 +1,12 @@
@@ -208,19 +208,19 @@ index 00000000..a0da2f0c
 +depth 0.9
 +width 1
 diff --git a/brain/test/Makefile b/brain/test/Makefile
-index 5a0663f0..db74b743 100644
+index 60aea35..1d9ce92 100755
 --- a/brain/test/Makefile
 +++ b/brain/test/Makefile
 @@ -18,7 +18,7 @@ TESTS = test_locks test_xypad test_clockin test_keyarp test_recorder test_keytri
-         test_drone test_swarmatron test_proone test_proone_board test_mc202 test_wasp test_pif test_lama test_polyseq test_additive test_schaltwerk \
+         test_drone test_swarmatron test_proone test_proone_board test_mc202 test_wasp test_pif test_lama test_vcs3 test_polyseq test_ton4ble test_arrange test_additive test_schaltwerk \
          test_2k2m test_spring test_hive test_alienator test_mididecode test_videofx test_cell test_cellui \
          test_cellrack test_alienator_cell test_vacmod_cell test_2k2m_cell test_spring_cell test_bbd \
--        test_inserts_cell test_screens test_synth_cell test_roll test_drop test_grains test_tresonator test_glitch test_openrig test_sher test_tuner test_resonator test_comb test_delay test_riot test_endless test_choruz test_fcomp test_pulteq test_insert_sounds test_slicer test_ps101 test_filter test_metasonix test_lemus test_arcade test_machina test_machina_cell
-+        test_inserts_cell test_screens test_synth_cell test_roll test_drop test_grains test_tresonator test_glitch test_openrig test_sher test_tuner test_resonator test_comb test_delay test_riot test_endless test_choruz test_fcomp test_pulteq test_trem test_insert_sounds test_slicer test_ps101 test_filter test_metasonix test_lemus test_arcade test_machina test_machina_cell
+-        test_inserts_cell test_screens test_synth_cell test_roll test_drop test_grains test_tresonator test_glitch test_openrig test_sher test_tuner test_resonator test_comb test_delay test_riot test_endless test_choruz test_2k2drive test_dingdong test_fcomp test_pulteq test_openfilter test_insert_sounds test_slicer test_ps101 test_filter test_metasonix test_lemus test_arcade test_machina test_machina_cell
++        test_inserts_cell test_screens test_synth_cell test_roll test_drop test_grains test_tresonator test_glitch test_openrig test_sher test_tuner test_resonator test_comb test_delay test_riot test_endless test_choruz test_2k2drive test_dingdong test_fcomp test_pulteq test_openfilter test_trem test_insert_sounds test_slicer test_ps101 test_filter test_metasonix test_lemus test_arcade test_machina test_machina_cell
  
  # These need a ROM that is not in the repository (ROMS.md): left out without it.
  LX_BANKS = $(and $(wildcard ../src/MIXER/LEX224/upstream/native-hall/desktop/runtime.hpp),$(wildcard ../src/MIXER/LEX224/rom/lex224.bank),$(wildcard ../src/MIXER/LEX224/rom/lex224xl.bank))
-@@ -374,6 +374,10 @@ delay_test: ../src/MIXER/DELAY/main.cpp ../src/MIXER/DELAY/Delay.hpp ../src/MIXE
+@@ -383,6 +383,10 @@ delay_test: ../src/MIXER/DELAY/main.cpp ../src/MIXER/DELAY/Delay.hpp ../src/MIXE
  test_delay: test_delay.cpp ../src/CELLS/CellHost.cpp ../src/CELLS/CellHost.hpp ../src/CELLS/cell/Abi.hpp delay_test
  	$(PROGRAM) $(CXXFLAGS) -O2 $(SAN) $(INC) -o $@ test_delay.cpp ../src/CELLS/CellHost.cpp -lpthread
  # RIOT and ENDLESS: the drum compressor and the sustainer, through their cells
@@ -233,7 +233,7 @@ index 5a0663f0..db74b743 100644
  endless_test: ../src/MIXER/ENDLESS/main.cpp ../src/MIXER/ENDLESS/Endless.hpp ../src/CELLS/cell/Halfband.hpp ../src/MIXER/ENDLESS/presets.txt $(CELL_DEPS) sections_rack_endless.o
 diff --git a/brain/test/test_trem.cpp b/brain/test/test_trem.cpp
 new file mode 100644
-index 00000000..4dc0d80d
+index 0000000..4dc0d80
 --- /dev/null
 +++ b/brain/test/test_trem.cpp
 @@ -0,0 +1,24 @@

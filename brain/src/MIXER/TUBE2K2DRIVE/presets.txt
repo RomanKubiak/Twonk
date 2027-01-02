@@ -1,0 +1,89 @@
+# 2K2DRIVE's own presets, for the effect list. "preset NAME", then "id value"; a value not named is its default.
+preset Edge of Breaking Up
+drive 0.15
+input -6
+gain 0.65
+preset Crunch
+drive 0.4
+treble 0.6
+output -3
+preset Full Squash
+drive 0.9
+gain 0.45
+low 0.35
+output -2
+preset Fuzz on One Pentode
+drive 1
+input 12
+treble 0.7
+gain 0.4
+output -4
+preset Thick Lead
+drive 0.75
+treble 0.35
+low 0.7
+output -12
+preset Bass Grind
+drive 0.5
+low 0.9
+treble 0.4
+mix 0.65
+output -10
+preset Drum Dirt
+drive 0.55
+input -4
+mix 0.5
+preset Drum Ruin
+drive 1
+screen 0
+gain 0.5
+output -4
+preset Blooming Blue
+vactrol 2
+drive 0.1
+follow 0.8
+input -6
+gain 0.6
+output -4
+preset Snap Green
+vactrol 1
+drive 0.05
+follow 1
+input -8
+gain 0.65
+output -9
+preset Breathing Red
+vactrol 0
+drive 0.1
+follow 0.7
+input -6
+gain 0.6
+output -5
+preset Starved Screen
+screen 0
+drive 0.45
+gain 0.7
+output -7
+preset Soft Screen
+screen 1
+drive 0.3
+treble 0.45
+output -3
+preset Synth Warmth
+input -14
+drive 0.05
+gain 0.85
+mix 0.7
+output 4
+preset Opened by CV
+cv 3
+drive 0
+gain 0.5
+output -8
+preset Opened by Another Track
+key 1
+follow 1
+drive 0
+input -12
+gain 0.7
+output -9

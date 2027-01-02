@@ -73,7 +73,7 @@ int main()
     {
         CellCatalog catalog;
         catalog.scan("cells");
-        CHECK(catalog.entries().size() == 29u + (std::ifstream("./cells/jd990") ? 1u : 0u) + (std::ifstream("./cells/korgm1") ? 1u : 0u) + (std::ifstream("./cells/virusc") ? 1u : 0u) + (std::ifstream("./cells/ppg") ? 1u : 0u));
+        CHECK(catalog.entries().size() == 31u + (std::ifstream("./cells/jd990") ? 1u : 0u) + (std::ifstream("./cells/korgm1") ? 1u : 0u) + (std::ifstream("./cells/virusc") ? 1u : 0u) + (std::ifstream("./cells/ppg") ? 1u : 0u));
         CHECK(catalog.find("spring") && catalog.find("spring")->category == "reverb");
         CHECK(catalog.find("plate") && catalog.find("plate")->category == "reverb" && catalog.find("plate")->params == 6);
         CHECK(catalog.find("filter") && catalog.find("filter")->category == "filter");
@@ -97,7 +97,7 @@ int main()
         CHECK(vm && vm->error.empty() && vm->category == "ring modulator" && (vm->midiIn & cell::midiNote) && vm->params == 14);
         const CellCatalog::Entry* al = catalog.find("alienator");
         CHECK(al && al->error.empty() && al->category == "distortion" && al->params == 15 && al->meters == 16);
-        CHECK(catalog.byCategory().count("distortion") == 1 && catalog.byCategory().at("distortion").size() == 3);   // the ALIENATOR, the DRIVE and the OPENRIG
+        CHECK(catalog.byCategory().count("distortion") == 1 && catalog.byCategory().at("distortion").size() == 4);   // the ALIENATOR, the DRIVE, the OPENRIG and the 2K2DRIVE
         const CellCatalog::Entry* sd = catalog.find("stardust_lpd");
         CHECK(sd && sd->error.empty() && sd->category == "mastering" && !sd->deduced);
         CHECK(sd && sd->audioIn == 2 && sd->audioOut == 2 && sd->pairsIn == 1 && sd->pairsOut == 1 && sd->params == 22 && sd->meters == 13);
