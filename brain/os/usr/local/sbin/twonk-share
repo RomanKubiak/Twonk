@@ -13,9 +13,10 @@ fi
 # who logs in to the share: no shell, no home, no Unix password
 getent passwd twonk > /dev/null || useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin twonk
 install -d -m 755 /srv/twonk
-install -d -o "$user" -g "$user" "$home/twonk/cartridges" "$home/twonk/fv1" "$home/twonk/cells" "$home/twonk/cells/99E"
+install -d -o "$user" -g "$user" "$home/twonk/cartridges" "$home/twonk/fv1" "$home/twonk/avr" "$home/twonk/cells" "$home/twonk/cells/99E"
 ln -sfn "$home/twonk/cartridges" /srv/twonk/DX7
 ln -sfn "$home/twonk/fv1" /srv/twonk/FV-1
+ln -sfn "$home/twonk/avr" /srv/twonk/AVR
 ln -sfn "$home/twonk/cells" /srv/twonk/CELLS
 ln -sfn "$media/loops" /srv/twonk/LOOPS
 ln -sfn "$media/slicer" /srv/twonk/SLICER

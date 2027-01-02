@@ -59,15 +59,17 @@ public:
     static constexpr int lamaOut = rackOut + 1;   ///< The ACID page's Acid Lamas, one each.
     static constexpr int vcs3Out = lamaOut + synths::each;   ///< Its VCS3s, one each.
     static constexpr int manglerOut = vcs3Out + synths::each;   ///< Its MANGLERs, one each.
+    static constexpr int avrOut = manglerOut + synths::each;   ///< Its AVRs, one each.
     /// @brief How many destination numbers there are; the hub keeps a port for each.
-    static constexpr int allDestinations = manglerOut + synths::each;
+    static constexpr int allDestinations = avrOut + synths::each;
     /// @brief The destination of synth @p index (from 0) of @p kind (synths::Kind), of those that come and go.
     static constexpr int synthOut(int kind, int index)
     {
         if (kind == synths::lama) return lamaOut + index;
         if (kind == synths::vcs3) return vcs3Out + index;
         if (kind == synths::mangler) return manglerOut + index;
-        constexpr int first[synths::kinds] = {proOneOut, waspOut, pifOut, laikaOut, lamaOut, vcs3Out, manglerOut, polyOut};
+        if (kind == synths::avr) return avrOut + index;
+        constexpr int first[synths::kinds] = {proOneOut, waspOut, pifOut, laikaOut, lamaOut, vcs3Out, manglerOut, avrOut, polyOut};
         return index > 0 ? moreSynthsOut + synths::moreOf(kind, index) : first[kind];
     }
     /// @brief Which synth @p destination is, the other way round; kind -1 when it is none.

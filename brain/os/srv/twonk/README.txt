@@ -7,6 +7,10 @@ FV-1     Programs for the FV-1 module of the 99 rack: .spn (SpinASM), .bin, .hex
          Seen within a few seconds, under EFFECT > YOUR OWN. Saving one again
          changes it while it plays.
 
+AVR      Programs for the AVR on the ACID page: .hex files for an Arduino Uno or
+         Nano (the one without "with_bootloader"). Seen within two seconds, in the
+         list under its program's name. Saving one again restarts the chip with it.
+
 CELLS    The brain's instruments and effects, a program each: leave those alone, an
          update writes them again. Yours is the folder in it called 99E:
 
@@ -25,4 +29,4 @@ SLICER   The slicer's kit as it is now: its sample and kit.json with the slices.
          starts: copy it away to keep it.
 
 LOOPS and SLICER are on the brain's USB drive, and missing while that is unplugged.
-This text's own folder takes no files: put them into the five folders.
+This text's own folder takes no files: put them into the six folders.

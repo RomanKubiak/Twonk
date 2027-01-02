@@ -143,6 +143,7 @@ struct Engine::Impl {
     std::array<std::unique_ptr<SynthCell<Lama>>, synths::each> lamas = bank<Lama>("lama");
     std::array<std::unique_ptr<SynthCell<Vcs3>>, synths::each> vcs3s = bank<Vcs3>("vcs3");
     std::array<std::unique_ptr<SynthCell<Mangler>>, synths::each> manglers = bank<Mangler>("mangler", sizeof(Mangler::View));
+    std::array<std::unique_ptr<SynthCell<Avr>>, synths::each> avrs = bank<Avr>("avr", sizeof(Avr::View));
     std::array<InstrumentCell*, synths::poly * synths::each> comers{};   ///< all of those, by kind and index
     std::array<int, synths::poly * synths::each> comerTracks{};
     SlicerCell slicerCell;                                        ///< the LOOP page's SLICER
@@ -163,7 +164,7 @@ struct Engine::Impl {
                 const std::size_t at = static_cast<std::size_t>(k) * synths::each + i;
                 comers[at] = k == synths::proOne ? static_cast<InstrumentCell*>(proOnes[i].get()) : k == synths::wasp ? static_cast<InstrumentCell*>(wasps[i].get())
                            : k == synths::pif ? static_cast<InstrumentCell*>(pifs[i].get()) : k == synths::laika ? static_cast<InstrumentCell*>(laikas[i].get())
-                           : k == synths::lama ? static_cast<InstrumentCell*>(lamas[i].get()) : k == synths::vcs3 ? static_cast<InstrumentCell*>(vcs3s[i].get()) : static_cast<InstrumentCell*>(manglers[i].get());
+                           : k == synths::lama ? static_cast<InstrumentCell*>(lamas[i].get()) : k == synths::vcs3 ? static_cast<InstrumentCell*>(vcs3s[i].get()) : k == synths::mangler ? static_cast<InstrumentCell*>(manglers[i].get()) : static_cast<InstrumentCell*>(avrs[i].get());
                 comerTracks[at] = ChannelMixer::synthTrack(k, static_cast<int>(i));
             }
     }
@@ -1291,6 +1292,7 @@ SynthCell<Laika>& Engine::laika(int index) { return *impl->laikas[synthIndex(ind
 SynthCell<Lama>& Engine::lama(int index) { return *impl->lamas[synthIndex(index)]; }
 SynthCell<Vcs3>& Engine::vcs3(int index) { return *impl->vcs3s[synthIndex(index)]; }
 SynthCell<Mangler>& Engine::mangler(int index) { return *impl->manglers[synthIndex(index)]; }
+SynthCell<Avr>& Engine::avr(int index) { return *impl->avrs[synthIndex(index)]; }
 static_assert(CellRack::polySlot(0) == ChannelMixer::slotCount + Engine::droneCount, "the mod routes' slots: the drones, then the POLY page's synths");
 void Engine::setCells(CellRack* rack) { impl->cells.store(rack, std::memory_order_release); }
 SlicerCell& Engine::slicerCell() { return impl->slicerCell; }

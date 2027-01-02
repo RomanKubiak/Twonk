@@ -397,6 +397,58 @@ a line where `t` is now: a melody looks like a row of blocks.
 
 [![Listen: MANGLER, a tune of 42, an acid line, stairs](sounds/acid-mangler.avif)](sounds/acid-mangler.webm)
 
+### AVR
+
+![The AVR: the chip with its legs and its RAM, what comes out, and what its knobs do](images/acid-avr.png)
+
+**An Arduino that plays.** The brain runs a whole ATmega328P, the chip of the Arduino Uno and Nano, in software. You give it a
+program, a `.hex` file, and what the program does to its pins is what you hear. Eleven programs come with it, with 33 presets. Your own
+run as well.
+
+**The program** is the yellow name at the top. Its arrows go to the next one. Tap the name for the whole list.
+
+![The programs to choose from](images/acid-avr-programs.png)
+
+[![Listen: AVR, a chip's organ, its acid box, its drums, its strings](sounds/acid-avr.avif)](sounds/acid-avr.webm)
+
+#### Your own programs
+
+1. Write a sketch for the **Arduino Uno** or **Nano** that makes sound on a pin.
+2. In the Arduino IDE: **Sketch > Export Compiled Binary**. The `.hex` is then in the sketch's folder, under `build`. Take the one
+   without `with_bootloader` in its name.
+3. Put it into the folder `AVR` of the [brain's network share](../brain/share.md). It is in the list two seconds later.
+
+Save it again and the chip restarts with the new one. A file that cannot be read is red, and the chip says why when you choose it. There
+is room for 48. A program made for another chip (Mega, Leonardo, ESP, Pico) does not run.
+
+#### The chip
+
+| | |
+|---|---|
+| its legs | brighter the more of the time they are at 5 volts. Blue is an input, orange an output, pink one that a timer drives, yellow is where you listen |
+| tap D0 to D13 | connects the leg: **LOW** to ground, **HIGH** to 5 volts, or back to nothing. For programs that have buttons |
+| the window | its 2048 bytes of memory. What changes glows |
+| **RESET** | the button every board has |
+| ITS SERIAL PORT | what the program prints |
+
+#### The knobs and wires
+
+| Part | What it does |
+|---|---|
+| **A0 TO A7** | eight knobs on the analog inputs. Over them: what this program uses them for |
+| **CRYSTAL** | the speed of the chip. WARP turns it from there while it plays: everything gets higher and faster. KEYS WARP lets the keys do that, so that a program that knows nothing of notes can be played |
+| **JACK** | which pins you hear. AUTO finds them, and RESET lets it look again. RC is the resistor and capacitor after the pin: lower is softer, NONE lets the whistle of the PWM through |
+| **WIRES FROM THE KEYS** | MIDI TO D0: the keys as MIDI, into its serial port. GATE TO: a pin is HIGH (or LOW) while a key is held. PITCH TO and VELOCITY TO: voltages on an analog input, a volt an octave |
+| **CLOCK** | the brain's tempo as pulses on a pin |
+| **FILTER** | low, band or high pass after the jack, with an envelope |
+| **VCA** | GATE: OPEN hears the chip all the time, KEYS only while a key is held. RESET ON: a key also restarts the chip |
+| **BEND** | FLIPS: bits in the memory change by themselves. Sooner or later the program loses its mind. RESET brings it back |
+
+If you choose your own program and hear nothing: set **JACK** to the pin your sketch uses, **GATE** to OPEN, and look whether that leg is lit.
+If the keys do nothing: most sketches do not listen to MIDI. Turn **KEYS WARP** on, or send the pitch to the input the sketch reads.
+
+![The AVR over its sequencer](images/acid-avr-sequencer.png)
+
 ## The keyboard and its arpeggiator
 
 Under **KEYS** the synth has a keyboard, with `<` and `>` to move it. The row above is an arpeggiator. The same row is over the
@@ -417,8 +469,8 @@ Where the synth plays one note at a time, the key touched last is heard.
 
 ## The step sequencer
 
-The seven synths to add share a sequencer: 16 steps with a knob each, and three pages (A, B, C) of those knobs. A page can play the pitch, or
-move any other knob of the synth. The LAMA, the VCS3 and the MANGLER draw theirs as bars, and the labels differ a little.
+The eight synths to add share a sequencer: 16 steps with a knob each, and three pages (A, B, C) of those knobs. A page can play the pitch, or
+move any other knob of the synth. The LAMA, the VCS3, the MANGLER and the AVR draw theirs as bars, and the labels differ a little.
 
 | Control | What it does |
 |---|---|
@@ -461,4 +513,4 @@ synth whose tab you see.
 
 More: [the 303s' patterns](../brain/tb303.md) · [arpeggiator](../brain/arp.md) · [recording](../brain/recording.md) ·
 [PRO-ONE](../brain/cells/proone.md) · [WASP](../brain/cells/wasp.md) · [PIF](../brain/cells/pif.md) ·
-[LAIKA](../brain/cells/laika.md) · [ACID LAMA](../brain/cells/lama.md) · [VCS3](../brain/cells/vcs3.md) · [MANGLER](../brain/cells/mangler.md)
+[LAIKA](../brain/cells/laika.md) · [ACID LAMA](../brain/cells/lama.md) · [VCS3](../brain/cells/vcs3.md) · [MANGLER](../brain/cells/mangler.md) · [AVR](../brain/cells/avr.md)

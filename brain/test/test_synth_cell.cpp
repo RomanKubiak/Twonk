@@ -59,6 +59,7 @@ void bendOf(Laika& s, float v) { s.midiBend.store(v); }
 void bendOf(Lama& s, float v) { s.midiBend.store(v); }
 void bendOf(Vcs3& s, float v) { s.midiBend.store(v); }
 void bendOf(Mangler& s, float v) { s.midiBend.store(v); }
+void bendOf(Avr& s, float v) { s.midiBend.store(v); }
 void bendOf(Pif&, float) {}
 
 template <class S, class C> void same(C& there, const char* who)
@@ -212,6 +213,7 @@ int main()
     { SynthCell<Lama> s("lama", "lama"); same<Lama>(s, "lama"); }
     { SynthCell<Vcs3> s("vcs3", "vcs3"); same<Vcs3>(s, "vcs3"); }
     { SynthCell<Mangler> s("mangler", "mangler", sizeof(Mangler::View)); same<Mangler>(s, "mangler"); }
+    { SynthCell<Avr> s("avr", "avr", sizeof(Avr::View)); same<Avr>(s, "avr"); }
     memory();
     std::printf("%s\n", failures ? "FAILED" : "all ok");
     return failures ? 1 : 0;

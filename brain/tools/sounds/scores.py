@@ -179,6 +179,11 @@ example('acid-mangler', 'acid', 'MANGLER', 'MANGLER', 'a tune of 42, an acid lin
         dict(label='42 MELODY', seconds=5.0, score=['play acid mangler', 'preset 42 MELODY'] + notes('- 1')),
         dict(label='ACID SAW', seconds=5.5, score=['play acid mangler', 'preset ACID SAW', 'ramp 0 cutoff .2', 'ramp 8 cutoff .62'] + notes(','.join(['E2 .25, E2 .25, E3 .25, G2 .25, E2 .25, D3 .25, E2 .25, B2 .25'] * 5))),
         dict(label='LONG STAIRS', seconds=5.5, score=['play acid mangler', 'preset LONG STAIRS', 'ramp 0 cutoff .5'] + notes('- 1')), cell='mangler')
+example('acid-avr', 'acid', 'AVR', 'AVR', 'a chip\'s organ, its acid box, its drums, its strings', 124,
+        dict(label='UNO ORGAN', seconds=5.0, lead=1.0, score=['play acid avr', 'preset UNO ORGAN'] + notes('A3+C4+E4 1.5, G3+B3+D4 1, F3+A3+C4 1.5, E3+G3+B3 1, A3+C4+E4 3')),
+        dict(label='ACID BOX', seconds=5.5, lead=1.0, score=['play acid avr', 'preset ACID BOX', 'ramp 0 a0 .12', 'ramp 8 a0 .5'] + notes(','.join(['A1 .25, A1 .25, A2 .25, C2 .25, A1 .25, G2 .25, A1 .25, E2 .25'] * 5))),
+        dict(label='FOUR BIT BREAK', seconds=5.0, lead=1.0, score=['play acid avr', 'preset FOUR BIT BREAK'] + notes('- 1')),
+        dict(label='STRINGS OF RAM', seconds=5.0, lead=1.0, score=['play acid avr', 'preset STRINGS OF RAM'] + notes('E3 .5, B3 .5, E4 .5, G4 .5, D3 .5, A3 .5, D4 .5, F#4 .5, E3 .5, B3 .5, G4 3')), cell='avr')
 
 # ---- POLY ---------------------------------------------------------------------------------------------------------------
 

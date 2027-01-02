@@ -102,6 +102,9 @@ add_executable(twonk
     src/ACID/VCS3/Vcs3Panel.cpp
     src/ACID/MANGLER/Mangler.cpp
     src/ACID/MANGLER/ManglerPanel.cpp
+    src/ACID/AVR/Avr.cpp
+    src/ACID/AVR/AvrCore.cpp
+    src/ACID/AVR/AvrPanel.cpp
     src/ACID/MC202/Mc202.cpp
     src/ACID/MC202/Mc202Panel.cpp
     src/ACID/PIF/Pif.cpp
@@ -510,6 +513,10 @@ twonk_cell(lama SOURCES src/ACID/LAMA/main.cpp src/ACID/LAMA/Lama.cpp src/ACID/L
 twonk_cell(vcs3 SOURCES src/ACID/VCS3/main.cpp src/ACID/VCS3/Vcs3.cpp src/NOTES/StepSeq.cpp)
 twonk_cell(mangler SOURCES src/ACID/MANGLER/main.cpp src/ACID/MANGLER/Mangler.cpp src/NOTES/StepSeq.cpp)
 target_link_libraries(mangler PRIVATE mangler_limb)
+# the AVR: a microcontroller in software, its programs (programs/*.hex) carried in Avr.cpp
+file(GLOB AVR_PROGRAMS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/ACID/AVR/programs/*.hex)
+set_property(SOURCE src/ACID/AVR/Avr.cpp APPEND PROPERTY OBJECT_DEPENDS "${AVR_PROGRAMS}")
+twonk_cell(avr SOURCES src/ACID/AVR/main.cpp src/ACID/AVR/Avr.cpp src/ACID/AVR/AvrCore.cpp src/NOTES/StepSeq.cpp)
 # the LOOP page's SLICER (after INTERSECT, GPL-3.0): its kit in the shared memory, cell/Slicer.hpp
 twonk_cell(slicer SOURCES src/LOOP/SLICER/main.cpp)
 # the NOTES page's sequencers, as cells (src/CELLS/runtime/SeqProcessor.hpp): one process for each on the page.

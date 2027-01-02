@@ -15,7 +15,7 @@ cell = $(wildcard ../src/*/$(shell echo $(1) | tr a-z A-Z))
 
 TESTS = test_locks test_xypad test_clockin test_keyarp test_recorder test_keytrigger test_seqcell test_pads test_headphones test_thermal test_mediawatch test_insert_presets test_external test_groove test_blast test_rack test_drumcell test_drum_cells test_synth test_seq test_session test_presets test_linkwatch test_effects \
         test_modmatrix test_paths test_looper test_chip test_ctrlr test_vacmod test_transport test_mixer test_mod \
-        test_drone test_swarmatron test_proone test_proone_board test_mc202 test_wasp test_pif test_lama test_vcs3 test_mangler test_typing test_lanaudio test_polyseq test_ton4ble test_arrange test_additive test_schaltwerk \
+        test_drone test_swarmatron test_proone test_proone_board test_mc202 test_wasp test_pif test_lama test_vcs3 test_mangler test_avr test_typing test_lanaudio test_polyseq test_ton4ble test_arrange test_additive test_schaltwerk \
         test_2k2m test_spring test_hive test_alienator test_mididecode test_videofx test_cell test_cellui \
         test_cellrack test_alienator_cell test_vacmod_cell test_2k2m_cell test_spring_cell test_bbd \
         test_inserts_cell test_screens test_synth_cell test_roll test_drop test_grains test_tresonator test_glitch test_openrig test_sher test_tuner test_resonator test_comb test_delay test_riot test_endless test_choruz test_2k2drive test_dingdong test_fcomp test_pulteq test_openfilter test_insert_sounds test_slicer test_ps101 test_filter test_metasonix test_lemus test_arcade test_machina test_machina_cell
@@ -263,13 +263,15 @@ mangler.a: $(wildcard ../../limbs/mangler/pico/src/*.[ch])
 	cd manglerobj && $(call each,$(abspath $(foreach f,bytebeat fx dsp dsp_shape dsp_filter osc pitch stereo,../../limbs/mangler/pico/src/$(f).c)),$(CC) -O2 -Wall -Wextra,.c)
 	ar rcs $@ manglerobj/*.o
 
-SYNTH_UNITS = ../src/ACID/PROONE/ProOne.cpp ../src/ACID/PROONE/ProOneBoard.cpp ../src/ACID/WASP/Wasp.cpp ../src/ACID/PIF/Pif.cpp ../src/ACID/LAIKA/Laika.cpp ../src/ACID/LAMA/Lama.cpp ../src/ACID/LAMA/Voices.cpp ../src/ACID/VCS3/Vcs3.cpp ../src/ACID/MANGLER/Mangler.cpp ../src/NOTES/StepSeq.cpp ../src/MIXER/DRIVE/ToneBender.cpp mangler.a
+SYNTH_UNITS = ../src/ACID/PROONE/ProOne.cpp ../src/ACID/PROONE/ProOneBoard.cpp ../src/ACID/WASP/Wasp.cpp ../src/ACID/PIF/Pif.cpp ../src/ACID/LAIKA/Laika.cpp ../src/ACID/LAMA/Lama.cpp ../src/ACID/LAMA/Voices.cpp ../src/ACID/VCS3/Vcs3.cpp ../src/ACID/MANGLER/Mangler.cpp ../src/ACID/AVR/Avr.cpp ../src/ACID/AVR/AvrCore.cpp ../src/NOTES/StepSeq.cpp ../src/MIXER/DRIVE/ToneBender.cpp mangler.a
 synthcells/%: $$(call cell,$$*)/main.cpp ../src/CELLS/runtime/Instrument.hpp ../src/CELLS/cell/Instrument.hpp $(SYNTH_UNITS) $(CELL_DEPS) sections_empty.o
 	mkdir -p synthcells
 	$(PROGRAM) $(CXXFLAGS) $(INC) -I../src/CELLS/runtime -o $@ $< $(SYNTH_UNITS) ../src/CELLS/runtime/Cell.cpp sections_empty.o -lpthread
 LAMA_VOICES = ../src/ACID/LAMA/Voices.hpp $(wildcard ../src/ACID/LAMA/voices/*.voice)
 synthcells/lama: $(LAMA_VOICES)
-test_synth_cell: $(LAMA_VOICES) test_synth_cell.cpp ../src/CELLS/SynthCell.cpp ../src/CELLS/SynthCell.hpp ../src/CELLS/CellHost.cpp ../src/CELLS/CellHost.hpp $(SYNTH_UNITS) synthcells/proone synthcells/wasp synthcells/pif synthcells/laika synthcells/lama synthcells/vcs3 synthcells/mangler
+AVR_DEPS = $(wildcard ../src/ACID/AVR/*.[hc]pp ../src/ACID/AVR/programs/*.hex)
+synthcells/avr: $(AVR_DEPS)
+test_synth_cell: $(LAMA_VOICES) test_synth_cell.cpp ../src/CELLS/SynthCell.cpp ../src/CELLS/SynthCell.hpp ../src/CELLS/CellHost.cpp ../src/CELLS/CellHost.hpp $(SYNTH_UNITS) synthcells/proone synthcells/wasp synthcells/pif synthcells/laika synthcells/lama synthcells/vcs3 synthcells/mangler synthcells/avr
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_synth_cell.cpp ../src/CELLS/SynthCell.cpp ../src/CELLS/CellHost.cpp $(SYNTH_UNITS) -lpthread
 
 # the LOOP page's SLICER: its kit, and its cell playing it
@@ -717,6 +719,8 @@ test_lama: test_lama.cpp ../src/ACID/LAMA/Lama.cpp ../src/ACID/LAMA/Voices.cpp .
 
 test_mangler: test_mangler.cpp ../src/ACID/MANGLER/Mangler.cpp ../src/NOTES/StepSeq.cpp ../src/NOTES/StepSeq.hpp ../src/ACID/MANGLER/Mangler.hpp ../src/ACID/SovietParts.hpp mangler.a
 	$(PROGRAM) $(CXXFLAGS) -O2 $(SAN) $(INC) -o $@ test_mangler.cpp ../src/ACID/MANGLER/Mangler.cpp ../src/NOTES/StepSeq.cpp mangler.a
+test_avr: test_avr.cpp $(AVR_DEPS) avr/timers.hex ../src/NOTES/StepSeq.cpp ../src/NOTES/StepSeq.hpp ../src/ACID/SovietParts.hpp
+	$(PROGRAM) $(CXXFLAGS) -O2 $(SAN) $(INC) -o $@ test_avr.cpp ../src/ACID/AVR/Avr.cpp ../src/ACID/AVR/AvrCore.cpp ../src/NOTES/StepSeq.cpp -lpthread
 test_lanaudio: test_lanaudio.cpp ../src/NETWORK/LanAudio.cpp ../src/NETWORK/LanAudio.hpp ../src/AUDIO/MasterTap.hpp
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_lanaudio.cpp ../src/NETWORK/LanAudio.cpp -lpthread
 test_typing: test_typing.cpp ../src/UI/Widgets/Typing.cpp ../src/UI/Widgets/Typing.hpp ../src/MIDI/ComputerKeys.hpp
@@ -839,8 +843,8 @@ clean:
 	rm -f test_lex224 lex224_test sections_lx.o rom_lx.o
 	rm -f test_lemus comp3630_test bbe362_test sections_a3.o sections_be.o
 	rm -f test_machina test_machina_cell machina_test sections_ma.o test_synth_cell test_drop drop_test test_grains grains_test test_tresonator tresonator_test sections_tr.o test_glitch glitch_test sections_gl.o test_openrig openrig_test sections_or.o test_sher sher_test sections_sh.o sher_dsp.o test_tuner tuner_test sections_tu.o
-	rm -rf mangler.a manglerobj test_mangler test_typing test_lanaudio
-	rm -f test_arcade test_clockin test_keyarp test_recorder test_keytrigger test_seqcell test_pads test_headphones test_thermal test_seqinputs test_mediawatch test_midihotplug test_midiclock test_liveplay test_rtmidi.o test_screens test_cell test_cellui test_cellrack stardust_lpd_test sections.o alienator_test sections_al.o test_alienator_cell vacmod_test sections_vm.o test_vacmod_cell tube2k2m_test sections_tb.o test_2k2m_cell spring_test sections_sp.o bbd_test sections_bb.o test_spring_cell test_bbd test_inserts_cell $(INSERT_CELLS) sections_empty.o test_blast test_rack test_drumcell test_drum_cells drumcells/* geonkick.a geonkickobj/*.o test_mididecode test_net test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_lama test_vcs3 test_mangler test_typing test_polyseq test_ton4ble test_arrange test_additive bench_additive test_schaltwerk test_spring test_hive test_mod test_mixer test_transport open303.a open303obj/*.o test_vacmod test_ctrlr lua.a luaobj/*.o test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip chipemu.a chipobj/*.o
+	rm -rf mangler.a manglerobj test_mangler test_avr test_typing test_lanaudio
+	rm -f test_arcade test_clockin test_keyarp test_recorder test_keytrigger test_seqcell test_pads test_headphones test_thermal test_seqinputs test_mediawatch test_midihotplug test_midiclock test_liveplay test_rtmidi.o test_screens test_cell test_cellui test_cellrack stardust_lpd_test sections.o alienator_test sections_al.o test_alienator_cell vacmod_test sections_vm.o test_vacmod_cell tube2k2m_test sections_tb.o test_2k2m_cell spring_test sections_sp.o bbd_test sections_bb.o test_spring_cell test_bbd test_inserts_cell $(INSERT_CELLS) sections_empty.o test_blast test_rack test_drumcell test_drum_cells drumcells/* geonkick.a geonkickobj/*.o test_mididecode test_net test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_lama test_vcs3 test_mangler test_avr test_typing test_polyseq test_ton4ble test_arrange test_additive bench_additive test_schaltwerk test_spring test_hive test_mod test_mixer test_transport open303.a open303obj/*.o test_vacmod test_ctrlr lua.a luaobj/*.o test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip chipemu.a chipobj/*.o
 
 .PHONY: test build clean $(addprefix run-,$(TESTS))
 

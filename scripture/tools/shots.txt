@@ -33,6 +33,9 @@ acid-vcs3-sequencer|The VCS3 over its sequencer|brain/src/ACID/VCS3|TWONK_ACID_V
 acid-mangler|The MANGLER: its formula, the sound it makes and the bytes it writes|brain/src/ACID brain/src/ACID/MANGLER|TWONK_AUDIO=null TWONK_ACID_MANGLER=1 TWONK_MANGLER_PRESET=12|--view ACID --frames 240
 acid-mangler-write|Writing a formula|brain/src/ACID/MANGLER|TWONK_AUDIO=null TWONK_ACID_MANGLER=1 TWONK_MANGLER_PRESET=2 TWONK_MANGLER_EDIT='&t>>(3+p%'|--view ACID --frames 240
 acid-mangler-sequencer|The MANGLER over its sequencer|brain/src/ACID/MANGLER|TWONK_AUDIO=null TWONK_ACID_MANGLER=1 TWONK_MANGLER_PRESET=13 TWONK_MANGLER_SEQ=1|--view ACID --frames 240
+acid-avr|The AVR: the chip with its legs and its RAM, what comes out, and what its knobs do|brain/src/ACID brain/src/ACID/AVR|TWONK_AUDIO=null TWONK_ACID_AVR=1 TWONK_AVR_PRESET=12|--view ACID --frames 240
+acid-avr-programs|The programs to choose from|brain/src/ACID/AVR|TWONK_AUDIO=null TWONK_ACID_AVR=1 TWONK_AVR_PRESET=4 TWONK_AVR_LIST=1|--view ACID --frames 240
+acid-avr-sequencer|The AVR over its sequencer|brain/src/ACID/AVR|TWONK_AUDIO=null TWONK_ACID_AVR=1 TWONK_AVR_PRESET=8 TWONK_AVR_SEQ=1|--view ACID --frames 240
 poly-m1|The M1|brain/src/POLY/KORGM1||--view POLY --set poly.1.synth=2 --frames 200
 poly-virus|The VIRUS C|brain/src/POLY/VIRUSC||--view POLY --set poly.1.synth=3 --frames 200
 poly-valve|The VALVE|brain/src/POLY/VALVE||--view POLY --set poly.1.synth=4 --frames 200

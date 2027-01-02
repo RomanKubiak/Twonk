@@ -8,6 +8,7 @@
 #include "TB303/Tb303View.hpp"
 #include "VCS3/Vcs3Panel.hpp"
 #include "MANGLER/ManglerPanel.hpp"
+#include "AVR/AvrPanel.hpp"
 #include "UI/View.hpp"
 #include "WASP/WaspPanel.hpp"
 #include "UI/Widgets/DeviceTabs.hpp"
@@ -21,7 +22,7 @@
 /// @brief The ACID page: a tab for each instrument, and what is under it.
 
 /// @brief The ACID page: the four 303s on one page, which are always there, an MC-202, and as many
-///        Pro-Ones, Wasps, PIFs, Laikas, Acid Lamas, VCS3s and MANGLERs as were added (Synths.hpp), a tab each.
+///        Pro-Ones, Wasps, PIFs, Laikas, Acid Lamas, VCS3s, MANGLERs and AVRs as were added (Synths.hpp), a tab each.
 class AcidView : public View {
 public:
     /// @brief Over the 303s' page, the engine and the parameters (none owned).
@@ -62,6 +63,7 @@ private:
     std::array<std::unique_ptr<LamaPanel>, synths::each> lamas;
     std::array<std::unique_ptr<Vcs3Panel>, synths::each> vcs3s;
     std::array<std::unique_ptr<ManglerPanel>, synths::each> manglers;
+    std::array<std::unique_ptr<AvrPanel>, synths::each> avrs;
     Which which;
     widgets::DeviceTabs tabs;
     std::string wanted;                 ///< a name to select at the first draw (screenshots)

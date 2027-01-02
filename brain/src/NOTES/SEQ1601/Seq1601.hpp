@@ -57,7 +57,8 @@ public:
         lama1 = rack1 + e99::channels,                            ///< the ACID page's Acid Lamas
         vcs31 = lama1 + synths::each,                             ///< and its VCS3s
         mangler1 = vcs31 + synths::each,                          ///< and its MANGLERs
-        targetCount = mangler1 + synths::each
+        avr1 = mangler1 + synths::each,                           ///< and its AVRs
+        targetCount = avr1 + synths::each
     };
     /// @brief The target of a synth that comes and goes: @p kind a synths::Kind, @p index from 0.
     static constexpr int synthTarget(int kind, int index)
@@ -65,7 +66,8 @@ public:
         if (kind == synths::lama) return lama1 + index;
         if (kind == synths::vcs3) return vcs31 + index;
         if (kind == synths::mangler) return mangler1 + index;
-        constexpr int first[synths::kinds] = {proOne1, wasp, pif, laika, lama1, vcs31, mangler1, poly};
+        if (kind == synths::avr) return avr1 + index;
+        constexpr int first[synths::kinds] = {proOne1, wasp, pif, laika, lama1, vcs31, mangler1, avr1, poly};
         return index > 0 ? moreSynths + synths::moreOf(kind, index) : first[kind];
     }
     /// @brief The other way round: which synth @p target is, kind -1 when it is none that comes and goes.

@@ -9,7 +9,7 @@
 #include <memory>
 
 /// @file src/CELLS/runtime/Instrument.hpp
-/// @brief A synth (ProOne, Wasp, Pif, Laika, Lama, Vcs3, Mangler) as a cell: its controls from the panel block, its
+/// @brief A synth (ProOne, Wasp, Pif, Laika, Lama, Vcs3, Mangler, Avr) as a cell: its controls from the panel block, its
 ///        notes from the MIDI ring, what its screen shows back into the panel block.
 
 namespace cell {

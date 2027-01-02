@@ -194,6 +194,7 @@ public:
     SynthCell<Lama>& lama(int index);
     SynthCell<Vcs3>& vcs3(int index);
     SynthCell<Mangler>& mangler(int index);
+    SynthCell<Avr>& avr(int index);
     /// @}
     class NoteSampler& clipSampler();   ///< the same for the ARRANGE page's sound files
     unsigned stripsInUse() const;       ///< the racks' mixer tracks that sounds other than the racks' own are on, a bit each

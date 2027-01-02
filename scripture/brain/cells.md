@@ -216,7 +216,7 @@ through once; `restartPipe` does the same and clears the cell's state (`laneRese
 ## Instruments (ABI 10)
 
 Six of the ACID page's synths are cells too: [proone](cells/proone.md), [wasp](cells/wasp.md),
-[pif](cells/pif.md), [laika](cells/laika.md), [lama](cells/lama.md), the singing monk, [vcs3](cells/vcs3.md), the one of pins, and [mangler](cells/mangler.md), which plays a formula. They sit in no insert slot: each has its mixer track, its panel on
+[pif](cells/pif.md), [laika](cells/laika.md), [lama](cells/lama.md), the singing monk, [vcs3](cells/vcs3.md), the one of pins, [mangler](cells/mangler.md), which plays a formula, and [avr](cells/avr.md), which runs programs for an Arduino. They sit in no insert slot: each has its mixer track, its panel on
 the ACID page and its MIDI OUT destination, as it had when it ran inside the core.
 
 **They come and go.** An empty project has none of them, and none of the POLY page's: no cell runs. `+ ADD` on the

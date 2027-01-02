@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CellHost.hpp"
+#include "ACID/AVR/Avr.hpp"
 #include "ACID/LAIKA/Laika.hpp"
 #include "ACID/LAMA/Lama.hpp"
 #include "ACID/MANGLER/Mangler.hpp"
@@ -20,7 +21,7 @@
 
 /// @file SynthCell.hpp
 /// @brief The core's stand-ins for the synths that run as cells (the Pro-One, the Wasp, the PIF,
-///        the Laika, the Lama, the VCS3 and the MANGLER): the synth's own calls, and behind them a process.
+///        the Laika, the Lama, the VCS3, the MANGLER and the AVR): the synth's own calls, and behind them a process.
 
 /// @brief One instrument cell: started while it is on, stopped a few seconds after it is off and
 ///        silent.
