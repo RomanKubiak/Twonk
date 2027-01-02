@@ -27,7 +27,9 @@ on sending. The settings are `lan.on` and `lan.to`.
 ## The other end
 
 `listen.sh` runs a PipeWire client of its own with `module-rtp-source`, so nothing of the computer's own PipeWire is changed or
-restarted. That module follows the brain's clock: with a sender 200 parts in a million too fast, 9 seconds came through without a
+restarted. The latency it is given
+counts up to the ear. When the device alone needs more (Bluetooth headphones: 139 ms measured), the module plays nothing and logs *Delay to device (6678)
+is higher than the target buffer size*; `listen.sh` reads that number, adds 60 ms and starts the client again. That module follows the brain's clock: with a sender 200 parts in a million too fast, 9 seconds came through without a
 click. From the Pi 4 over a 1 Gbit/s
 switch, 5626 packets in 15 seconds came without a loss, none more than 5.4 ms later than the first to come.
 

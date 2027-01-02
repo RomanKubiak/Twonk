@@ -62,7 +62,7 @@ the shortest delay, about 25 ms, and keeps in time with the brain for as long as
 | `./listen.sh --source` | does not play it, but makes an input called **Twonk**, like a microphone, for a recorder or a DAW |
 | `./listen.sh --install` | plays it from every login on. Also with `--source` |
 | `./listen.sh --remove` | ends that |
-| `--latency 40` | waits 40 ms before playing instead of 20. For when it crackles |
+| `--latency 40` | waits 40 ms before playing instead of 20. For when it crackles. Bluetooth headphones need some 200; it finds that out by itself and says so |
 | `--rate 44100` | when the brain does not run at 48 kHz. It says what it runs at |
 | `--port 6000` | another port. Put the same one after the address on the brain |
 
@@ -199,6 +199,8 @@ Go through these in order:
 |---|---|
 | it crackles | a cable instead of Wi-Fi, then a longer delay: `--latency 40`, `--network-caching=200` |
 | it is too high or too low | the rate is wrong: `--rate`, or the number in `twonk.sdp`, must be what the brain says |
+| the log repeats *Delay to device is higher than the target buffer size*, and nothing is heard | an older `listen.sh` with Bluetooth headphones. Take the new one and run it again, with `--install` if you had |
+| it stays late after you changed from Bluetooth headphones to speakers | start it again: `systemctl --user restart twonk-lan` if it is installed |
 | it is too late to play along | that is the delay of the player. Play along with the brain's own outputs, and use this for listening and recording |
 | you hear an echo | the brain's own speakers are on as well |
 
